@@ -4,13 +4,12 @@
 from typing import TypedDict
 from langgraph.graph import StateGraph, START, END
 
-from rulebook import config
+from rulebook import config, store      
 from rulebook.search import retrieve
 from rulebook.choose import select
 from rulebook.verify import pick
 from rulebook.retry import hyde, research
 from rulebook.store import expand, heading, content, place
-
 
 class State(TypedDict, total=False):    # 노드끼리 주고받는 값
     question: str                       # 질문
@@ -25,6 +24,7 @@ class State(TypedDict, total=False):    # 노드끼리 주고받는 값
 
 
 def rulesearch(state):      # 노드: 룰북 검색 (번역 2종 + 6갈래 검색 → 후보 5개)
+    store.ready()           # 첫 질문이면 룰북 준비부터
     found, texts = retrieve(state["question"])
     return {"found": found, "texts": texts, "first": found}
 

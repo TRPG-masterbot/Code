@@ -6,6 +6,7 @@ import hashlib
 import numpy as np
 import chromadb
 from tqdm.auto import tqdm
+import threading
 
 from common import config as base
 from common import data
@@ -20,7 +21,7 @@ bm25 = None         # 키워드 검색
 heads = []          # (제목, 쪽)마다 첫 청크 하나
 headvec = None      # 제목 임베딩 (길이 1)
 parts = {}          # 나뉜 조각 모음: (제목, 쪽) → {조각 번호: 청크}
-
+LOADLOCK = threading.Lock()     # 첫 질문이 동시에 여러 개 와도 준비는 한 번만
 
 def read(path):                     # 청크 파일 → 규칙 청크만
     chunks = []
@@ -79,6 +80,9 @@ def collection(chunks, vecs):       # Chroma 컬렉션 (메모리에만, 있으�
 def load():                         # 청크 파일을 읽고 검색 준비를 모두 마치기
     global rulechunks, emb, rulebase, bm25, heads, headvec, parts
 
+    # 데이터 저장소에서 청크 파일 받기 (평가용 파일은 record.py에서)
+    data.fetch(config.FOLDER, [f"{config.CHUNK_NAME}.jsonl"])
+
     rulechunks = read(os.path.join(base.LOCAL, f"{config.CHUNK_NAME}.jsonl"))
     print("검색 대상 청크:", len(rulechunks))
 
@@ -118,6 +122,11 @@ def load():                         # 청크 파일을 읽고 검색 준비를 �
         if key not in parts:
             parts[key] = {}
         parts[key][meta["part"]] = c
+
+def ready():                        # 준비가 안 됐으면 준비하기 (처음 한 번만, 이후엔 바로 넘어감)
+    with LOADLOCK:
+        if not rulechunks:
+            load()
 
 
 # ── 청크 다루기 (검색은 나뉜 조각으로, 검증·GM 전달은 원본 전체로) ──

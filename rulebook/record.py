@@ -7,6 +7,7 @@ from collections import Counter
 import pandas as pd
 from tqdm.auto import tqdm
 
+from common import data
 from common import config as base
 from rulebook import config, store
 from rulebook.llm import CALLS, ask3
@@ -113,6 +114,12 @@ def gpumemory():                    # 지금 GPU 메모리 사용량 (MB, GPU가
 # ── 평가 · 기록 ──
 
 def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파일에 한 줄 → (기록 한 줄, 직접 볼 문항)
+    store.ready()                                      # 룰북 준비 (안 됐으면)
+    names = []                                         # 평가용 파일 중 아직 안 받은 것만
+    for file in [config.DEV_NAME, config.TABLE_NAME]:
+        if not os.path.exists(os.path.join(base.LOCAL, file)):
+            names.append(file)
+    data.fetch(config.FOLDER, names)
     devset = questions()
     titles = tabletitles()
     print("표가 들어간 규칙 제목:", len(titles))
