@@ -1,0 +1,212 @@
+# 채점 · 평가 · 기록 (v1.9 Ex03 · Ex04 · Ex18)
+import os
+import json
+import time
+import subprocess
+from collections import Counter
+import pandas as pd
+from tqdm.auto import tqdm
+
+from common import config as base
+from rulebook import config, store
+from rulebook.llm import CALLS, ask3
+from rulebook.titles import norm, hit
+from rulebook.graph import app
+
+
+# ── 채점 ──
+
+def wants(item):                    # 정답을 항상 리스트로: "Prone" → ["Prone"], None → []
+    want = item["want"]
+    if want is None:
+        return []
+    if isinstance(want, str):
+        return [want]
+    return want
+
+
+def rank(found, item):              # 정답 등수 (없으면 None) + 후보 제목 목록
+    titles = [c["meta"]["title"] for c in found]
+    for i, title in enumerate(titles):
+        if any(hit(title, w) for w in wants(item)):
+            return i + 1, titles
+    return None, titles
+
+
+def counts(ranks):                  # 순위 목록 → (1등, 3등 안, 5등 안) 개수
+    top1 = sum(1 for r in ranks if r == 1)
+    top3 = sum(1 for r in ranks if r is not None and r <= 3)
+    top5 = sum(1 for r in ranks if r is not None)
+    return (top1, top3, top5)
+
+
+def report(ranks):                  # 개수 · % · MRR 한 줄 출력
+    n = len(ranks)
+    top1, top3, top5 = counts(ranks)
+    mrr = sum(1 / r for r in ranks if r) / n    # MRR: 정답 순위의 역수 평균 (모두 1등이면 1.0)
+    print(f"1등 {top1} ({top1 / n:.1%}) | 3등 안 {top3} ({top3 / n:.1%}) | "
+          f"5등 안 {top5} ({top5 / n:.1%}) | MRR {mrr:.3f} | {n}문항")
+
+
+def judge(e, item):                 # evidence 결과 판정 → 정답 근거 / 다른 근거 / 거절 / 거절(맞음) / 통과(틀림)
+    if item["want"] is None:        # 답이 없는 질문
+        return "거절(맞음)" if e["status"] == "refuse" else "통과(틀림)"
+    if e["status"] == "refuse":
+        return "거절"
+    if any(hit(e["title"], w) for w in wants(item)):
+        return "정답 근거"
+    return "다른 근거"
+
+
+# ── 질문 세트 ──
+
+def questions():                    # 개발 질문 세트 읽기 + 정답 제목이 룰북에 있는지 검사
+    path = os.path.join(base.LOCAL, config.DEV_NAME)
+    if not os.path.exists(path):
+        print("질문 세트 없음:", path)
+        return []
+    devset = json.load(open(path, encoding="utf-8"))
+    answerable = [g for g in devset if g["want"] is not None]
+    print("devset:", len(devset), "문항 | 답 있음", len(answerable), "| 답 없음", len(devset) - len(answerable))
+
+    # 정답지의 정답 제목이 룰북 청크에 실제로 있는지 검사 (오타가 있으면 영원히 0점)
+    known = {norm(c["meta"]["title"]) for c in store.rulechunks}
+    miss = []
+    for g in devset:
+        for w in wants(g):
+            if norm(w) not in known:
+                miss.append(w)
+    print("룰북에 없는 정답 제목:", miss if miss else "없음")
+    return devset
+
+
+def tabletitles():                  # 표가 들어간 규칙 제목 (rules.jsonl의 meta "table"로 자동 판단, 사람이 고르지 않음)
+    path = os.path.join(base.LOCAL, config.TABLE_NAME)
+    titles = []
+    if os.path.exists(path):
+        for line in open(path, encoding="utf-8"):
+            c = json.loads(line)
+            if "table" in c["meta"]:
+                titles.append(c["meta"]["title"])
+    return titles
+
+
+def istable(item, titles):          # 정답 규칙에 표가 들어 있는 질문인지
+    for w in wants(item):
+        for t in titles:
+            if hit(t, w):
+                return True
+    return False
+
+
+def gpumemory():                    # 지금 GPU 메모리 사용량 (MB, GPU가 없으면 None)
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True).stdout.strip()
+    except FileNotFoundError:       # GPU 없는 런타임에는 nvidia-smi가 없음
+        return None
+    if not out:
+        return None
+    return int(out.splitlines()[0])
+
+
+# ── 평가 · 기록 ──
+
+def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파일에 한 줄 → (기록 한 줄, 직접 볼 문항)
+    devset = questions()
+    titles = tabletitles()
+    print("표가 들어간 규칙 제목:", len(titles))
+
+    ask3("안녕")                                       # 워밍업: 모델을 먼저 올려 둠 (시간에서 빠지게)
+    CALLS.clear()                                      # 호출 수는 평가 동안만 셈
+
+    normal = Counter()          # 답 있는 질문: 정답 근거 / 다른 근거 / 거절
+    refusal = Counter()         # 답 없는 질문: 거절(맞음) / 통과(틀림)
+    tables = Counter()          # 표 질문 판정
+    ranks = []                  # 검색 순위 (답 있는 질문만)
+    tableranks = []             # 표 질문 검색 순위
+    problems = []               # 직접 볼 문항
+    bytype = {}                 # 질문 종류별 판정
+    retried = 0                 # 재시도까지 간 질문 수
+    rescued = 0                 # 재시도로 통과한 질문 수
+
+    start = time.time()
+    for g in tqdm(devset):
+        state = app.invoke({"question": g["q"]})       # 검색 후보까지 받으려고 상태 전체
+        e = state["result"]
+        result = judge(e, g)
+
+        if g["want"] is None:                          # 답 없는 질문은 검색 채점에서 뺌
+            refusal[result] += 1
+        else:
+            normal[result] += 1
+            r, _ = rank(state["first"], g)             # 검색 순위는 첫 검색 후보로 (재시도 후보 X)
+            ranks.append(r)
+            if istable(g, titles):
+                tables[result] += 1
+                tableranks.append(r)
+
+        kind = g.get("type", "기존")
+        if kind not in bytype:
+            bytype[kind] = Counter()
+        bytype[kind][result] += 1
+
+        if e.get("tries"):
+            retried += 1
+            if e["status"] == "ok":
+                rescued += 1
+
+        if result not in ("정답 근거", "거절(맞음)"):
+            problems.append((result, g["q"], g["want"], e.get("title") or e.get("candidates")))
+    sec = (time.time() - start) / len(devset)
+
+    top1, top3, top5 = counts(ranks)
+    mrr = sum(1 / r for r in ranks if r) / len(ranks)
+    row = {
+        "날짜": time.strftime("%Y-%m-%d %H:%M"),
+        "이름": name,
+        "메모": note,
+        "청크": config.CHUNK_NAME,
+        "모델": base.GEN_MODEL,
+        "1등": top1, "3등 안": top3, "5등 안": top5, "MRR": round(mrr, 3),
+        "정답 근거": normal["정답 근거"], "다른 근거": normal["다른 근거"], "거절": normal["거절"],
+        "거절(맞음)": refusal["거절(맞음)"], "통과(틀림)": refusal["통과(틀림)"],
+        "표 질문": len(tableranks),
+        "표 1등": counts(tableranks)[0],
+        "표 정답 근거": tables["정답 근거"],
+        "재시도 상한": config.MAX_RETRY,
+        "재시도": retried,
+        "재시도 통과": rescued,
+        "질문당 초": round(sec, 2),
+        "번역 호출": CALLS["번역"],
+        "선택·검증 호출": CALLS["선택·검증"],
+        "임베딩 호출": CALLS["임베딩"],
+        "GPU MB": gpumemory(),
+    }
+
+    # 출력 (예전 실험1과 같은 모양)
+    print("[검색]")
+    report(ranks)
+    n = sum(normal.values())
+    print(f"[답 있는 질문] 정답 근거 {normal['정답 근거']} ({normal['정답 근거'] / n:.1%}) / "
+          f"다른 근거 {normal['다른 근거']} / 거절 {normal['거절']}")
+    print(f"[답 없는 질문] 거절(맞음) {refusal['거절(맞음)']} / 통과(틀림) {refusal['통과(틀림)']}")
+    print(f"[표 질문 {len(tableranks)}개] 1등 {row['표 1등']} / 정답 근거 {row['표 정답 근거']}")
+    print(f"[재시도] {retried}개 질문 → {rescued}개 통과 (상한 {config.MAX_RETRY}번)")
+    print(f"질문당 {sec:.2f}초 | 호출 번역 {CALLS['번역']} · 선택·검증 {CALLS['선택·검증']} · 임베딩 {CALLS['임베딩']} | GPU {row['GPU MB']} MB")
+
+    print("[종류별]")
+    for kind, c in bytype.items():
+        print(" ", kind, dict(c))
+
+    # 기록 파일에 한 줄 추가
+    path = os.path.join(base.LOCAL, config.LOG_NAME)
+    if os.path.exists(path):
+        log = pd.read_csv(path)
+    else:
+        log = pd.DataFrame()
+    log = pd.concat([log, pd.DataFrame([row])], ignore_index=True)
+    log.to_csv(path, index=False, encoding="utf-8-sig")   # utf-8-sig: 엑셀에서 한글이 안 깨짐
+    print("기록 저장:", path, f"({len(log)}줄)")
+
+    return row, problems

@@ -1,0 +1,67 @@
+# 근거 검증 (v1.9 Ex14)
+import re
+
+from rulebook import config
+from rulebook.llm import ask3, pool
+from rulebook.store import expand, place
+from rulebook.titles import norm
+
+VERIFY_TEMPLATE = """다음 D&D 규칙 질문과 근거입니다. 이 근거를 읽고 질문에 답할 수 있으면 '예', 다른 규칙을 설명하고 있어서 답할 수 없으면 '아니오'라고만 답하세요.
+질문은 한국어, 근거는 영어예요. 질문에 쓴 말과 근거의 이름이 달라도 같은 규칙이면 '예'예요.
+근거가 다른 규칙을 설명하면서 질문의 규칙을 지나가듯 언급만 하면 '아니오'예요.
+
+### 질문
+{question}
+(영어 검색어: {translation})
+
+### 근거
+{title}: {text}
+
+### 답 (예/아니오)"""
+
+
+def verify(question, chunk, translation):   # LLM 검증: 근거가 질문에 맞으면 True ("**예**" → True)
+    prompt = VERIFY_TEMPLATE.format(question=question, translation=translation,
+                                    title=chunk["meta"]["title"],
+                                    text=chunk["text"][:config.RULE_CHARS])
+    out = ask3(prompt)
+    out = re.sub(r"[\s\*'\"]", "", out)               # 공백·별표·따옴표 지우기
+    return out.startswith(("예", "네", "yes", "Yes"))
+
+
+def match(texts, chunk):            # 근거 제목이 번역① 안에 그대로 있는지: "Prone" in "Prone condition effects" → True
+    t = norm(chunk["meta"]["title"])
+    if re.search(r"\b" + re.escape(t) + r"\b", texts[1].lower()):
+        return True
+    return False
+
+
+def verify2(question, chunk, texts):    # 근거 통과 여부: 제목이 번역①에 있으면 바로 통과, 아니면 LLM 검증
+    return match(texts, chunk) or verify(question, chunk, texts[1])
+
+
+def pick(question, found, texts, n):    # 고른 근거부터 검증 → 처음 통과한 번호 (모두 실패면 None)
+    seen = set()                        # 이미 검증한 규칙
+    # 1단계: 고른 근거(원본 전체)부터 검증
+    if n is not None and 1 <= n <= len(found):
+        seen.add(place(found[n - 1]))
+        if verify2(question, expand(found[n - 1]), texts):
+            return n
+
+    # 2단계: 아직 안 본 규칙만 모아서 동시에 검증, 검색 순위가 높은 것부터 확인
+    others = []
+    for i in range(1, len(found) + 1):
+        p = place(found[i - 1])
+        if p in seen:
+            continue
+        seen.add(p)
+        others.append(i)
+
+    jobs = []
+    for i in others:
+        jobs.append(pool.submit(verify, question, expand(found[i - 1]), texts[1]))
+
+    for i, job in zip(others, jobs):
+        if job.result():
+            return i
+    return None
