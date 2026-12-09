@@ -12,6 +12,7 @@ searchcards = []    # 검색 대상 카드 (player_text가 있는 카드)
 chunks = []         # 검색용 청크 (카드 1장 = 1개)
 card_by_id = {}     # id로 카드 원본을 바로 찾기 위한 사전
 collection = None   # Chroma 컬렉션
+client = None       # Chroma 클라이언트 (입력 파트의 의도 인덱스도 같은 클라이언트를 씀)
 
 
 def embed(texts, kind="passage"):   # 글 여러 개 → 벡터 여러 개. 모델을 바꾸려면 이 함수만 고치면 됨
@@ -25,7 +26,7 @@ def embed(texts, kind="passage"):   # 글 여러 개 → 벡터 여러 개. 모�
 
 
 def ready():                        # 카드 읽기 → 나누기 → 청크 → 임베딩 → Chroma (메모리에만 저장)
-    global allcards, rooms, searchcards, chunks, card_by_id, collection
+    global allcards, rooms, searchcards, chunks, card_by_id, collection, client
 
     allcards, rooms = cards.load()
     searchcards = split.split(allcards)
