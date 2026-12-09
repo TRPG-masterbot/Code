@@ -1,13 +1,13 @@
 # AI 모델·생성 설정 관리
 # 모델·서버 주소와 출력 길이의 기본값을 관리합니다.
-# 출력 — 배준호 · 마지막 수정: 2026-12-09 11:59 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-09 15:45 (한국시간)
 from collections.abc import Mapping
 import importlib
 
-OUTPUT_VERSION = "output-code-migration-20261209"
+OUTPUT_VERSION = "output-device-portable-20261209"
 BASELINE_VERSION = "output-structural-fixes-20261207"
-LAST_MODIFIED_KST = "2026-12-09 11:59"
-RUNTIME_MANIFEST_SHA256 = "b73352c188c630f9895457248363d73ce7fa8841389c7c6ec87c248db4688ecd"
+LAST_MODIFIED_KST = "2026-12-09 15:45"
+RUNTIME_MANIFEST_SHA256 = "cfe15e2b3c09fec6dee8efa6aa597911df0d6387f1fa59e5c6fc2ca1effa020b"
 
 # 팀 공통 코드에 없는 출력 설정입니다. 새 모델을 설치하거나 GPU를 변경하지 않습니다.
 DEFAULTS = {
