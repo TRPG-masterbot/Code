@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="moonbeam" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="#b9c6e6" stop-opacity=".45"/><stop offset="1" stop-color="#b9c6e6" stop-opacity="0"/></linearGradient>
+<radialGradient id="candle" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd27a" stop-opacity=".6"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="1600" height="900" fill="#14111a"/>
+<rect x="1080" y="120" width="300" height="380" fill="#1f2a44"/><path d="M1080 120 H1380 V500 H1080Z M1230 120 V500 M1080 310 H1380" stroke="#0c0a0f" stroke-width="14" fill="none"/>
+<circle cx="1300" cy="210" r="34" fill="#e9e1c8" opacity=".85"/>
+<path d="M1080 120 L1380 120 L1000 900 L360 900Z" fill="url(#moonbeam)"/>
+<g fill="#1b1720"><rect x="80" y="80" width="420" height="640"/></g>
+<g fill="#2a2330"><rect x="100" y="110" width="380" height="18"/><rect x="100" y="270" width="380" height="18"/><rect x="100" y="430" width="380" height="18"/><rect x="100" y="590" width="380" height="18"/></g>
+<g fill="#3d3027"><rect x="110" y="190" width="26" height="80"/><rect x="140" y="200" width="30" height="70"/><rect x="176" y="185" width="22" height="85"/><rect x="230" y="210" width="80" height="60"/><rect x="330" y="195" width="24" height="75"/><rect x="120" y="360" width="140" height="70"/><rect x="300" y="350" width="34" height="80"/><rect x="340" y="370" width="110" height="60"/><rect x="120" y="520" width="60" height="70"/><rect x="200" y="530" width="210" height="60"/></g>
+<rect x="520" y="560" width="620" height="40" fill="#3a2b20"/><rect x="540" y="600" width="40" height="230" fill="#2a1f17"/><rect x="1080" y="600" width="40" height="230" fill="#2a1f17"/>
+<rect x="760" y="600" width="200" height="110" fill="#2f2219"/><rect x="770" y="612" width="180" height="86" fill="#36281d"/><circle cx="860" cy="655" r="9" fill="#a8873f"/><rect x="856" y="660" width="8" height="16" fill="#a8873f"/>
+<g fill="#cbbf9f" opacity=".85"><path d="M600 548 L720 535 L735 556 L612 566Z"/><path d="M640 540 L780 530 L790 552 L650 560Z" opacity=".7"/><path d="M900 545 L1030 540 L1036 558 L905 562Z"/></g>
+<circle cx="980" cy="520" r="120" fill="url(#candle)"/><rect x="972" y="500" width="16" height="44" fill="#d9cdb0"/><path d="M980 482 Q988 494 980 502 Q972 494 980 482Z" fill="#ffd27a"/>
+<rect y="830" width="1600" height="70" fill="#0d0b10"/>
+</svg>

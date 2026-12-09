@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+<radialGradient id="pit" cx=".5" cy=".62" r=".55"><stop offset="0" stop-color="#000"/><stop offset=".55" stop-color="#07070b"/><stop offset="1" stop-color="#1e1b24" stop-opacity="0"/></radialGradient>
+<radialGradient id="sky" cx=".5" cy="0" r=".6"><stop offset="0" stop-color="#9aa6c8" stop-opacity=".35"/><stop offset="1" stop-color="#9aa6c8" stop-opacity="0"/></radialGradient>
+<radialGradient id="torch" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb35a" stop-opacity=".5"/><stop offset="1" stop-color="#ffb35a" stop-opacity="0"/></radialGradient>
+<pattern id="ashlar" width="140" height="56" patternUnits="userSpaceOnUse"><rect width="140" height="56" fill="#34303a"/><path d="M0 0H140M0 28H140M70 0V28M0 28V56M140 28V56" stroke="#1d1a21" stroke-width="5"/><circle cx="30" cy="14" r="3" fill="#3f5a3a" opacity=".6"/><circle cx="104" cy="42" r="4" fill="#3f5a3a" opacity=".5"/></pattern>
+<linearGradient id="rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26222b"/><stop offset="1" stop-color="#0d0c10"/></linearGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#rock)"/>
+<path d="M0 0H1600V330Q800 260 0 330Z" fill="url(#ashlar)"/>
+<path d="M0 330Q800 260 1600 330" stroke="#15131a" stroke-width="10" fill="none"/>
+<ellipse cx="800" cy="40" rx="700" ry="220" fill="url(#sky)"/>
+<g fill="none" stroke="#1a171f" stroke-width="18" opacity=".8"><path d="M120 900Q260 600 420 360"/><path d="M1480 900Q1340 600 1180 360"/><path d="M380 900Q470 650 560 420"/><path d="M1220 900Q1130 650 1040 420"/></g>
+<ellipse cx="800" cy="600" rx="520" ry="330" fill="url(#pit)"/>
+<g stroke="#6a5a48" stroke-width="9" stroke-linecap="round"><path d="M700 120H900"/><path d="M710 190H890"/><path d="M720 260H880"/></g>
+<g stroke="#4a3e33" stroke-width="5"><path d="M700 112V128M900 112V128M710 182V198M890 182V198M720 252V268M880 252V268"/></g>
+<g fill="none" stroke="#7a7068" stroke-width="10"><circle cx="420" cy="230" r="26"/><circle cx="1180" cy="230" r="26"/></g>
+<g fill="#4e4a4a"><rect x="410" y="196" width="20" height="16"/><rect x="1170" y="196" width="20" height="16"/></g>
+<circle cx="300" cy="420" r="170" fill="url(#torch)"/>
+<g fill="#9eb0d6" opacity=".55"><circle cx="560" cy="300" r="2.2"/><circle cx="980" cy="290" r="2"/><circle cx="1110" cy="310" r="1.6"/><circle cx="640" cy="318" r="1.6"/></g>
+<path d="M800 0Q806 300 798 600" stroke="#2b2620" stroke-width="3" opacity=".5" fill="none"/>
+</svg>

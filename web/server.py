@@ -1,0 +1,543 @@
+"""웹 화면(web/)을 팀 게임 진행(gameplay.PlaySessions)에 붙이는 서버. 표준 라이브러리만 쓴다.
+
+  - 판정·이동·대화·추천은 모두 팀 gameplay.PlaySession이 한다. 여기서는 부르고 결과를 JSON으로 바꿀 뿐이다.
+  - 화면 파일(index.html, app.js …)은 이 파일과 같은 web/ 폴더에 있다.
+
+main.ipynb에서 쓰는 법:
+    from web import server
+    server.launch()                 # 팀 출력 준비(app.prepare)를 이미 했으면 server.launch(output_context)
+"""
+import json
+import re
+import threading
+import traceback
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: F401  (노트북 셀이 같이 쓴다)
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import sys
+
+WEB = Path(__file__).resolve().parent          # 화면 파일이 든 폴더 (이 파일과 같은 web/)
+_RUNTIME = Path(__file__).resolve().parents[1] / "outputs" / "_runtime"
+if _RUNTIME.is_dir() and str(_RUNTIME) not in sys.path:     # 팀 game·gameplay 모듈을 최상위 이름으로 찾게 한다
+    sys.path.insert(0, str(_RUNTIME))
+
+from game.engine import SKILL_KO, fmt_money
+from game.model import ABILITIES, ABILITY_KO
+MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+        ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json; charset=utf-8", ".ico": "image/x-icon",
+        ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".mp4": "video/mp4", ".webm": "video/webm",
+        ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav"}
+# 저장해 둬도 되는 파일(그림·영상·소리). 코드(html/js/css)는 포함하지 않는다.
+MEDIA_SUFFIXES = {".svg", ".png", ".webp", ".jpg", ".jpeg", ".mp4", ".webm", ".mp3", ".ogg", ".wav", ".ico"}
+
+# ---------------------------------------------------------------- 화면 표시용 정리 (규칙 아님)
+CONDITION_KO = {"poisoned": "중독", "antitoxin": "해독제 효과", "restrained": "포박(Restrained)", "grappled": "붙잡힘",
+                "dying": "빈사", "stable": "안정(의식 없음)", "dead": "사망", "in_pit": "구덩이에 빠짐",
+                "protection_from_evil_and_good": "보호의 결계(집중)", "incapacitated": "행동 불능",
+                "frightened": "겁에 질림", "turned": "퇴치됨", "hidden": "숨음"}
+FLAG_KO = {"got_rina_doll": "리나의 인형을 받았다", "opened_chest": "할빅 서재의 서랍을 열었다",
+           "heard_lullaby": "메라의 자장가를 끝까지 들었다", "well_entrance_known": "우물 입구를 확인했다",
+           "bell_chamber_known": "종실의 존재를 알았다", "tracked_rats": "쥐 떼의 흔적을 쫓았다",
+           "ooze_noticed": "물속의 점액을 알아챘다",
+           # 장면 3 (chapter3/scene3.json)
+           "opened_infirmary": "수도원 약품실의 문을 열었다", "found_quarry_passage": "약품실 뒤의 보급 통로를 찾았다",
+           "got_wax_plugs": "밀랍 귀마개를 얻었다", "took_garen_tools": "가렌의 도구를 챙겼다",
+           "got_gloves": "헤엄·등반용 가죽 장갑을 얻었다", "got_luckstone": "행운의 돌 조각을 얻었다",
+           "got_periapt_health": "건강의 펜던트를 얻었다"}
+VAR_KO = {"quest_accepted": "할빅의 의뢰를 받았다", "halvik_lie_noticed": "할빅의 말이 어딘가 어긋난다고 느꼈다",
+          "ev_body_marks": "할빅의 손에서 수상한 흔적을 보았다", "needle_found": "서랍 자물쇠의 독침을 발견했다",
+          "well_recently_opened": "우물 뚜껑이 최근에 열린 흔적을 찾았다", "rope_anchored": "갱도에 밧줄과 피톤을 고정했다",
+          "water_cut_noticed": "측면 물길이 누군가 뚫은 것임을 알아챘다", "rats_driven": "측면 통로의 쥐 떼를 몰아냈다",
+          "shrieker_resolved": "100피트 지점의 버섯 무리를 지나왔다", "shrieker_alerted": "버섯의 비명이 갱도 아래까지 울려 퍼졌다",
+          # 장면 3 (chapter3/scene3.json)
+          "crabs_resolved": "회랑 입구의 거대 게를 지나왔다", "ooze_resolved": "회랑 중간의 점액을 따돌렸다",
+          "moss_door_found": "서쪽 벽의 이끼 문을 찾았다", "bodies_identified": "물속 시신이 실종자 셋임을 확인했다",
+          "has_infirmary_key": "약품실 열쇠를 얻었다", "got_clapper": "닳은 종채를 얻었다",
+          "zombies_resolved": "수도사 숙소의 시신을 쓰러뜨렸다", "pit_safe": "약품실 바닥의 구덩이를 피했다",
+          "scriptorium_door_open": "필사실 문을 열었다", "roof_trap_disarmed": "회랑 천장의 붕괴 장치를 풀었다",
+          "bodies_not_drowned": "시신들이 익사한 것이 아님을 확인했다"}
+# 화자 이름 → 우리 화면의 초상화 키 (assets/portraits/<키>.svg). 없는 인물은 그림 없이 이름만 나온다.
+PORTRAIT_KEY = {"할빅": "halvik", "메라": "mera", "세라": "sera", "그란": "gran", "오단": "odan"}
+FAIL_PREFIXES = ("실행 실패", "이야기 생성에 실패", "응답 대기", "응답 처리")
+# 엔진 사건 중 화면에 글로는 이미 messages로 나가고, 주사위·효과음·결과 창 판단에만 쓰는 종류
+SILENT_KINDS = {"check", "damage", "status", "combat", "end", "item", "trap"}
+
+
+def _plain(d):
+    try:
+        json.dumps(d)
+        return d
+    except TypeError:
+        return {k: str(v) for k, v in d.items()}
+
+
+def _title(text, fallback):
+    head = re.split(r"[.。]", text or "", maxsplit=1)[0]
+    if head.startswith("소문 —"):
+        return head[:24]
+    head = head.split(" — ")[0]
+    return head[:24] if head else fallback
+
+
+def _resources_ko(r):
+    names = {"second_wind": "Second Wind", "action_surge": "Action Surge", "channel_divinity": "Channel Divinity",
+             "arcane_recovery": "Arcane Recovery"}
+    out = []
+    for k, v in r.items():
+        if k == "slots":
+            out.append("주문 슬롯 " + " / ".join(f"{i + 1}레벨 {n}" for i, n in enumerate(v)))
+        else:
+            out.append(f"{names.get(k, k)} {v}회")
+    return out
+
+
+def _group(cid):
+    """선택지 id → 화면 구역 (web/app.js GROUP_ORDER·GROUP_LABEL과 짝)."""
+    kind = cid.split(":")[0]
+    if kind == "cmb":
+        sub = cid.split(":")[1] if ":" in cid else ""
+        if sub in ("use", "wind") or cid.endswith(":healing_word:self"):
+            return "bonus"
+        if sub in ("option", "end", "surge"):
+            return "combat_other"
+        return "combat_action"
+    return {"move": "move", "travel": "move", "meet": "move", "buy": "shop", "use": "item", "rest": "rest",
+            "talk": "talk", "offer": "talk", "revisit": "action", "inspire": "pending", "hd": "pending",
+            "wake": "pending", "kit": "pending", "aid": "pending"}.get(kind, "action")
+
+
+def _body(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(b["text"] for b in content if isinstance(b, dict) and isinstance(b.get("text"), str))
+    return ""
+
+
+class BaeWeb:
+    """브라우저 요청 하나하나를 팀 PlaySessions의 호출로 바꾼다. sid = PlaySessions 토큰."""
+
+    def __init__(self, sessions):
+        self.sessions = sessions
+        self.content = sessions.content
+
+    # ------------------------------------------------------------ 메타
+    def meta(self):
+        from gameplay import GameEngine                # 팀 코드 (노트북에서 이미 불러온 것)
+        c = self.content
+        chars = []
+        for ch in c._chars:
+            e = GameEngine(content=c, char_id=ch["id"])    # 임시 엔진: HP·AC는 엔진 계산값을 그대로 쓴다
+            h = e.hero
+            chars.append({
+                "id": h.id, "name": h.name, "cls": h.cls, "cls_ko": h.cls_ko, "species": h.species,
+                "background": h.background, "hp": h.max_hp, "ac": e.armor_class(h),
+                "abilities": [{"id": a, "ko": ABILITY_KO[a], "score": h.score(a), "mod": h.mod(a)} for a in ABILITIES],
+                "skills": [SKILL_KO[s] for s in h.skill_profs],
+                "weapons": [c.rules["weapons"][w]["name"] for w in h.weapons],
+                "spells": [c.rules["spells"][s]["name"] for s in h.cantrips + h.spells],
+                "darkvision": h.darkvision})
+        return {"characters": chars, "encounters": [], "save_available": False, "bae": True,
+                "scenes": {str(k): {"title": v, "status": c.scene_status[k]} for k, v in c.scene_titles.items()}}
+
+    # ------------------------------------------------------------ 세션·실행
+    def get(self, sid):
+        try:
+            return self.sessions.get(sid)
+        except ValueError as err:                      # 없는 토큰 → 404
+            raise KeyError(str(err))
+
+    def _run(self, sid, op, label=None):
+        """게임 하나를 잠그고 op(game)을 실행한 뒤 '새로 생긴 글·사건'만 담아 돌려준다."""
+        with self.sessions.lock:
+            game = self.get(sid)
+            mark = (len(game.messages), len(game.audit))
+            game.cancel_recommendations()
+            try:
+                op(game)
+            except (ValueError, KeyError):
+                raise
+            except Exception as err:                   # 모델·검색 실패: 게임은 계속, 화면에 알린다
+                traceback.print_exc()
+                game.last_status = "실행 실패: " + str(err)
+            self._launch_recommendations(game)
+            return self.reply(sid, game, mark)
+
+    def _launch_recommendations(self, game):
+        """본문 뒤의 '다음에 할 만한 것' 추천은 따로 만든다 (느림). 화면은 /api/state를 다시 불러 가져간다."""
+        job = game.take_recommendation_job()
+        if job is None:
+            return
+
+        def run():
+            try:
+                value = game.generate_recommendations(job)
+            except Exception as err:
+                value = {"error": repr(err), "suggestions": []}
+            with self.sessions.lock:
+                game.apply_recommendations(job, value)
+        threading.Thread(target=run, name="web-recommendations", daemon=True).start()
+
+    def new(self, body):
+        sid = self.sessions.start(body["char"], seed=body.get("seed"))
+        with self.sessions.lock:
+            game = self.get(sid)
+            self._launch_recommendations(game)
+            return self.reply(sid, game, (0, 0))
+
+    def choose(self, body):
+        cid = body["id"]
+
+        def op(game):
+            if cid == "__resolve__":
+                game.resolve_pending()
+            elif cid == "__cancel__":
+                game.pending = None
+                game.last_status = "행동을 취소했습니다."
+                game.refresh_suggestions()
+            else:
+                game.propose(cid, direct=True)
+                if game.pending:                      # 주사위가 필요한 행동은 누른 즉시 굴린다 (판정 방법은 추천값)
+                    game.resolve_pending()
+        return self._run(body["sid"], op)
+
+    def free(self, body):
+        text = (body.get("text") or "").strip()
+        out = self._run(body["sid"], lambda game: game.send(text))
+        out["free"] = {"engine": "bae", "matched": text, "suggestions": [], "cards": [], "rag_id": None, "message": ""}
+        return out
+
+    def suggest(self, body):
+        return self._run(body["sid"], lambda game: game.choose_suggestion(int(body["index"])))
+
+    def talk(self, body):
+        return self._run(body["sid"], lambda game: game.talk_to(body.get("name") or ""))
+
+    def restart(self, body):
+        """체크포인트 저장은 팀 쪽에 없으므로 같은 모험가로 처음부터 다시 시작한다."""
+        game = self.get(body["sid"])
+        char = game.engine.hero.id
+        with self.sessions.lock:
+            sid = self.sessions.start(char, previous=body["sid"])
+            game = self.get(sid)
+            self._launch_recommendations(game)
+            return self.reply(sid, game, (0, 0))
+
+    def transcript(self, sid):
+        """/api/transcript: 지금까지의 공개 대화를 글 하나로 (복사·저장용). 진단 정보는 넣지 않는다.
+        형식은 BAE의 build_plain_conversation과 같다: 화자 이름 줄 + 내용, 발화 사이는 빈 줄.
+        게임 잠금을 잡지 않아 서술 중에도 받을 수 있다(목록만 읽는다)."""
+        game = self.get(sid)
+        blocks = []
+        for m in list(game.messages):
+            if not isinstance(m, dict) or m.get("role") not in ("user", "assistant", "system"):
+                continue
+            body = _body(m.get("content"))
+            if not body:
+                continue
+            name = "플레이어" if m["role"] == "user" else (m.get("speaker") or "게임 마스터")
+            blocks.append(" ".join(str(name).split()) + "\n" + body)
+        return {"text": "\n\n".join(blocks), "count": len(blocks)}
+
+    def diagnostics(self, sid):
+        """/api/diagnostics: 대화 + 턴별 진단(분류·검색·본문 시간, 토큰, 모델에 간 근거 카드, 검사 결과)을 글 하나로.
+        BAE의 '전체 진단 복사'(diagnostic_export.build_copy_report)를 그대로 쓴다. 게임이 턴마다 스스로 쌓는
+        game.turn_records를 읽을 뿐이라 BAE 코드는 바뀌지 않는다. 진행 중 요청 정보(live)는 Gradio 화면만 모으므로 빠진다."""
+        from copy import deepcopy
+        from diagnostic_export import build_copy_report            # 팀 코드 (src/ 가 이미 import 경로에 있다)
+        game = self.get(sid)
+        for attempt in (0, 1):                                      # 서술 중 목록이 바뀌며 복사가 실패하면 한 번 더
+            try:
+                messages, records = deepcopy(list(game.messages)), deepcopy(list(game.turn_records))
+                meta, state = deepcopy(game.diagnostics_meta), deepcopy(game.rag_state())
+                break
+            except RuntimeError:
+                if attempt:
+                    raise
+        reader = (getattr(game, "api", None) or {}).get("diagnostics_metadata")
+        if callable(reader):
+            try:
+                meta.update(reader())
+            except Exception as err:
+                meta["runtime_observation_error"] = str(err)
+        text = build_copy_report(messages, records, meta, state)
+        return {"text": text, "count": len(records)}
+
+    def state(self, sid):
+        """/api/state: 새 글 없이 현재 상태만 (추천이 늦게 도착했는지 화면이 다시 읽을 때). 생성 중이면 busy."""
+        if not self.sessions.lock.acquire(timeout=0.3):
+            return {"busy": True}
+        try:
+            game = self.get(sid)
+            return self.reply(sid, game, (len(game.messages), len(game.audit)))
+        finally:
+            self.sessions.lock.release()
+
+    # ------------------------------------------------------------ 응답 만들기
+    def reply(self, sid, game, mark):
+        events = []
+        new_messages = game.messages[mark[0]:]
+        for m in new_messages:
+            if m.get("role") != "assistant":
+                continue
+            ev = self._message_event(m)
+            if ev and ev["text"].startswith("**행동 확인**") and game.pending is None:
+                continue                                # 바로 굴려 끝난 행동의 확인 안내는 필요 없다
+            if ev:
+                events.append(ev)
+            if ev and m.get("response_origin") == "confirmed_action_summary":
+                extra = self._engine_result_text(game, new_messages, game.audit[mark[1]:])
+                if extra:
+                    events.append({"kind": "narr", "text": extra})
+        for a in game.audit[mark[1]:]:
+            if a.get("kind") in SILENT_KINDS:          # 글은 위 messages로 이미 나갔다. 주사위·소리·결과 창용
+                events.append({"kind": a["kind"], "text": a.get("text", ""), "data": _plain(a.get("data") or {}),
+                               "silent": True})
+        notice = game.last_status if str(game.last_status).startswith(FAIL_PREFIXES) else None
+        return {"sid": sid, "mode": "story", "events": events, "narration": None, "notice": notice,
+                "state": self.snapshot(game)}
+
+    def _engine_result_text(self, game, new_messages, new_audit):
+        """출력 모델이 결과 글을 못 만들어 '행동 반영: …'만 남았을 때, 엔진이 이미 확정한 결과 문장(판정 뒤의 성공·실패 서술 등)을
+        그대로 덧붙인다. 모델이 정상으로 글을 썼으면 이 함수는 불리지 않는다. 같은 문장이 이미 화면에 나갔으면 다시 붙이지 않는다."""
+        shown = "\n".join(_body(m.get("content", "")) for m in new_messages)
+        present = getattr(game, "_presentation_text", lambda t: t)
+        rows = [r for r in (game.last_result or {}).get("public_event_records", []) if r.get("kind") in ("say", "scene_cue")]
+        rows += [r for r in new_audit if r.get("kind") == "card"]       # 카드 문장은 공개 기록에 없고 감사 기록(audit)에만 남는다
+        out = []
+        for row in rows:
+            if isinstance(row.get("text"), str):
+                text = present(row["text"]).strip()
+                if row.get("kind") == "card":              # '[단서] (브란만 알아챘다) …' → 앞 꼬리표 '[단서]'만 뗀다
+                    text = re.sub(r"^\[[^\]]{1,12}\]\s*", "", text)
+                if text and text not in shown and text not in out:
+                    out.append(text)
+        return "\n\n".join(out)
+
+    def _message_event(self, m):
+        text = _body(m.get("content", "")).strip()
+        speaker = (m.get("speaker") or "").strip() if isinstance(m.get("speaker"), str) else ""
+        if speaker and text.startswith("**" + speaker + "**"):
+            text = text.split("\n", 1)[1].strip() if "\n" in text else ""
+        if not text:
+            return None
+        if text.startswith("=="):
+            return {"kind": "move", "text": text}
+        if speaker and speaker != "게임 마스터":
+            return {"kind": "say", "text": text, "speaker": PORTRAIT_KEY.get(speaker, ""), "speaker_name": speaker}
+        if m.get("kind") == "narration":
+            return {"kind": "narr", "text": text}
+        return {"kind": "say", "text": text}
+
+    def snapshot(self, game):
+        """화면이 그리는 상태 전체. web/app.js renderState()가 읽는다 (우리 서버와 같은 모양 + 추가 칸)."""
+        e, c = game.engine, self.content
+        s, h = e.s, e.hero
+        clues = []
+        for cid in e.player_known_cards(h.id):
+            card = c.cards[cid]
+            if card["kind"] in ("clue", "rumor", "npc"):
+                text = e._view_text(cid)[0]
+                clues.append({"id": cid, "kind": card["kind"], "label": _title(text, card["label"]), "text": text,
+                              "room": c.room_name(card["room"]) if card["room"] else ""})
+        progress = [FLAG_KO[f] for f in sorted(s.flags) if f in FLAG_KO] + [VAR_KO[k] for k in VAR_KO if s.vars.get(k)]
+        combat = None
+        if s.combat:
+            cb = s.combat
+            enemies = []
+            for m in cb["enemies"].values():
+                md = c.monsters[m["kind"]]
+                enemies.append({"id": m["id"], "kind": m["kind"], "name": m["name"],
+                                "wound": e.wound_text(m) if not m["out"] else ("쓰러짐" if m["out"] == "dead" else "달아남"),
+                                "out": m["out"], "ac": md["ac"], "type": md["type"],
+                                "conditions": [CONDITION_KO.get(k, k) for k in m["conditions"]],
+                                "bloodied": m["hp"] * 2 <= m["hp_max"]})
+            order = [h.name if o == "hero" else cb["enemies"][o]["name"] for o in cb["order"]]
+            combat = {"encounter": cb["enc"], "name": c.encounters[cb["enc"]]["name"], "round": cb["round"],
+                      "enemies": enemies, "order": order, "turn_index": cb["idx"], "turn": cb["turn"],
+                      "dodging": cb["dodging"]}
+
+        pending = game.pending
+        if pending:                                    # 확인 대기: 실행 / 취소 두 버튼만
+            choices = [{"id": "__resolve__", "key": "1", "label": "실행: " + str(pending.get("label", "")),
+                        "check": pending.get("check_text") or "", "group": "pending"},
+                       {"id": "__cancel__", "key": "2", "label": "취소", "check": "", "group": "pending"}]
+        else:
+            choices = []
+            for i, v in enumerate(game.choices()):
+                choices.append({"id": v.id, "key": v.key or (str(i + 1) if i < 9 else ""), "label": v.label,
+                                "check": v.check_text, "group": _group(v.id)})
+        inv = [{"id": i, "name": c.items[i]["name"], "count": n, "quest": bool(c.items[i].get("quest"))}
+               for i, n in s.inventory.items() if n]
+        room = c.encounters[s.combat["enc"]]["room"] if s.combat else s.room
+        try:
+            people = [name for name, _cid in game.nearby_npcs()]
+        except Exception:
+            people = []
+        suggestions = []
+        if not (pending or s.combat or s.ended):
+            for index, item in enumerate((game.suggestions or [])[:3]):
+                if item.get("action_id"):
+                    suggestions.append({"index": index, "kind": "action", "label": item.get("label") or item.get("text")})
+                elif isinstance(item.get("text"), str):
+                    suggestions.append({"index": index, "kind": "dialogue", "label": item["text"]})
+        return {
+            "scene": s.scene, "scene_title": c.scene_titles[s.scene], "scene_status": c.scene_status.get(s.scene),
+            "room": room, "room_name": c.room_name(room), "minutes": s.minutes, "gold": fmt_money(s.gold_cp),
+            "ended": s.ended, "checkpoint": "처음 시작",
+            "hero": {"id": h.id, "name": h.name, "cls": h.cls, "cls_ko": h.cls_ko, "species": h.species, "level": h.level,
+                     "hp": h.hp, "max_hp": h.max_hp, "ac": e.armor_class(h),
+                     "abilities": [{"id": a, "ko": ABILITY_KO[a], "score": h.score(a), "mod": h.mod(a)} for a in ABILITIES],
+                     "conditions": [CONDITION_KO.get(k, k) for k in h.conditions],
+                     "hd": f"{h.hd_left}/{h.hd_max} (d{h.hit_die})", "inspiration": h.heroic_inspiration,
+                     "resources": _resources_ko(h.resources), "down": h.down,
+                     "death_saves": h.conditions.get("dying") if isinstance(h.conditions.get("dying"), dict) else None},
+            "inventory": inv, "clues": clues, "progress": progress,
+            "visited": [c.room_name(r) for r in sorted(s.visited)], "visited_ids": sorted(s.visited),
+            "combat": combat, "choices": choices, "pending": (pending or {}).get("type"),
+            # 통합 노트북에서만 있는 칸
+            "npc": game.npc, "people": people, "suggestions": suggestions, "status": game.last_status}
+
+
+# ---------------------------------------------------------------- HTTP
+def make_handler(web, web_dir=None):
+    root = Path(web_dir or WEB).resolve()
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, code, body, ctype="application/json; charset=utf-8"):
+            data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionResetError):
+                print("[연결 끊김] 응답을 보내기 전에 브라우저가 연결을 닫았습니다.", flush=True)
+
+        def do_GET(self):
+            url = urlparse(self.path)
+            try:
+                if url.path == "/api/meta":
+                    return self._send(200, web.meta())
+                if url.path == "/api/state":
+                    return self._send(200, web.state(parse_qs(url.query).get("sid", [""])[0]))
+                if url.path == "/api/diagnostics":
+                    return self._send(200, web.diagnostics(parse_qs(url.query).get("sid", [""])[0]))
+                if url.path == "/api/transcript":
+                    return self._send(200, web.transcript(parse_qs(url.query).get("sid", [""])[0]))
+            except KeyError as err:
+                return self._send(404, {"error": str(err)})
+            path = (root / url.path.lstrip("/")).resolve() if url.path != "/" else root / "index.html"
+            if not str(path).startswith(str(root)) or not path.is_file():
+                return self._send(404, {"error": "not found"})
+            return self._send_file(path)
+
+        def _send_file(self, path):
+            """화면 파일 전송. 영상·그림·소리는 브라우저가 저장해 두고 구간 요청(Range)도 받는다.
+            (전부 no-store에 통째로만 보내면 메인 영상이 반복될 때마다 다시 받느라 터널 위에서 멈춘다.)
+            html·js·css는 고친 내용이 바로 보이도록 예전처럼 저장하지 않는다."""
+            data = path.read_bytes()
+            total = len(data)
+            ctype = MIME.get(path.suffix, "application/octet-stream")
+            media = path.suffix.lower() in MEDIA_SUFFIXES
+            code, start, end = 200, 0, total - 1
+            rng = self.headers.get("Range", "")
+            if media and rng.startswith("bytes=") and "," not in rng:
+                a, _, b = rng[6:].partition("-")
+                try:
+                    if a == "":                                   # bytes=-N : 끝에서 N바이트
+                        start, end = max(total - int(b), 0), total - 1
+                    else:
+                        start, end = int(a), (int(b) if b else total - 1)
+                    end = min(end, total - 1)
+                    if start > end or start >= total:
+                        raise ValueError
+                    code = 206
+                except ValueError:
+                    try:
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{total}")
+                        self.send_header("Content-Length", "0")
+                        self.end_headers()
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass
+                    return
+            body = data[start:end + 1]
+            try:
+                self.send_response(code)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "public, max-age=3600" if media else "no-store")
+                if media:
+                    self.send_header("Accept-Ranges", "bytes")
+                if code == 206:
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+                self.end_headers()
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass                                              # 영상 재생 중 브라우저가 구간 요청을 끊는 건 흔한 일이다
+
+        def do_POST(self):
+            url = urlparse(self.path)
+            try:
+                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                route = {"/api/new": web.new, "/api/choose": web.choose, "/api/restart": web.restart,
+                         "/api/free": web.free, "/api/suggest": web.suggest, "/api/talk": web.talk}.get(url.path)
+                if not route:
+                    return self._send(404, {"error": "not found"})
+                return self._send(200, route(body))
+            except KeyError as err:
+                return self._send(404, {"error": str(err)})
+            except (ValueError, RuntimeError, TypeError) as err:
+                return self._send(400, {"error": str(err)})
+
+    return Handler
+
+
+# ---------------------------------------------------------------- 실행 (main.ipynb에서 부르는 함수)
+_server = None
+
+
+def _open_tunnel(port):
+    """Colab에서 밖에서도 열리는 주소를 만든다 (cloudflared, 가입·토큰 필요 없음)."""
+    import os, re, subprocess, time
+    if not os.path.exists("/content/cloudflared"):
+        subprocess.run("wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/"
+                       "cloudflared-linux-amd64 -O /content/cloudflared && chmod +x /content/cloudflared",
+                       shell=True, check=True)
+    subprocess.run("pkill -f 'cloudflared tunnel' || true", shell=True)      # 이전 터널이 있으면 끈다
+    time.sleep(1)
+    subprocess.Popen(f"/content/cloudflared tunnel --url http://localhost:{port} > /content/tunnel.log 2>&1", shell=True)
+    for _ in range(40):
+        time.sleep(2)
+        found = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", open("/content/tunnel.log").read())
+        if found:
+            return found.group(0)
+    return None
+
+
+def launch(context=None, port=8000, tunnel=True):
+    """팀 출력 준비 → 게임 진행 객체 → 웹 서버 켜기. 주소를 돌려준다."""
+    global _server
+    from outputs import app
+    sessions = (app.create_sessions(context=context, load_model=False) if context is not None
+                else app.create_sessions())
+    web = BaeWeb(sessions)
+    if _server is not None:                                 # 이전에 켠 서버가 있으면 끈다
+        _server.shutdown()
+        _server.server_close()
+    ThreadingHTTPServer.allow_reuse_address = True
+    _server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(web))
+    threading.Thread(target=_server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{port}"
+    if tunnel and "google.colab" in sys.modules:
+        url = _open_tunnel(port) or url
+        print("※ 주소를 아는 사람은 누구나 이 Colab의 모델을 씁니다. 팀 안에서만 공유하세요.")
+    print("게임 주소:", url)
+    return url
