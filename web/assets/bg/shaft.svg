@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+<radialGradient id="depth" cx=".5" cy=".55" r=".55"><stop offset="0" stop-color="#000"/><stop offset=".5" stop-color="#0a0a10"/><stop offset="1" stop-color="#2a2630"/></radialGradient>
+<radialGradient id="torch" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffb35a" stop-opacity=".55"/><stop offset="1" stop-color="#ffb35a" stop-opacity="0"/></radialGradient>
+<pattern id="bricks" width="120" height="60" patternUnits="userSpaceOnUse"><rect width="120" height="60" fill="#2b2630"/><path d="M0 0 H120 M0 30 H120 M60 0 V30 M0 30 V60 M120 30 V60" stroke="#18151b" stroke-width="4"/></pattern>
+</defs>
+<rect width="1600" height="900" fill="url(#bricks)"/>
+<ellipse cx="800" cy="500" rx="700" ry="520" fill="url(#depth)"/>
+<g fill="none" stroke="#3a3440" stroke-width="10" opacity=".55"><ellipse cx="800" cy="500" rx="560" ry="420"/><ellipse cx="800" cy="510" rx="420" ry="310"/><ellipse cx="800" cy="520" rx="290" ry="210"/><ellipse cx="800" cy="530" rx="180" ry="128"/><ellipse cx="800" cy="535" rx="96" ry="68"/></g>
+<path d="M800 0 Q812 300 806 540" stroke="#7a6650" stroke-width="6" fill="none"/>
+<path d="M200 720 Q500 640 820 690 Q1100 730 1400 680 L1600 700 V900 H0 V760Z" fill="#17141b"/>
+<path d="M200 720 Q500 640 820 690 Q1100 730 1400 680" stroke="#3d3644" stroke-width="6" fill="none"/>
+<g fill="#2a2430"><rect x="320" y="650" width="90" height="40" rx="6"/><rect x="420" y="660" width="60" height="30" rx="6"/><rect x="1150" y="690" width="80" height="34" rx="6"/></g>
+<circle cx="250" cy="600" r="150" fill="url(#torch)"/><rect x="244" y="590" width="12" height="70" fill="#3b2a1d"/><path d="M250 560 Q264 582 250 594 Q236 582 250 560Z" fill="#ffc46a"/>
+<g fill="#9eb0d6" opacity=".5"><circle cx="980" cy="300" r="2"/><circle cx="640" cy="420" r="1.6"/><circle cx="900" cy="620" r="1.4"/></g>
+</svg>

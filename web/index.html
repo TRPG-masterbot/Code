@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>잠긴 종</title>
+<link rel="icon" href="assets/icons/bell.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- 화면 4개(section.screen) 중 하나만 .active로 보인다 (app.js show()). 내용은 대부분 app.js가 서버 응답으로 채운다.
+     id 이름은 app.js가 그대로 찾으므로 바꾸면 안 된다. 배경 두 장(bg-a/bg-b)은 setBg()가 번갈아 쓴다. -->
+<div id="bg" class="bg"><div class="bg-layer" id="bg-a"></div><div class="bg-layer" id="bg-b"></div><div class="vignette"></div><div class="fog"></div></div>
+
+<!-- 물 일렁임용 왜곡 필터(장식): 잔물결 노이즈의 주파수를 천천히 바꿔 가며 그림을 살짝 밀고 당긴다 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="water-warp" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency="0.006 0.018" numOctaves="2" seed="4" result="n"><animate attributeName="baseFrequency" dur="16s" values="0.006 0.018;0.009 0.024;0.006 0.018" repeatCount="indefinite"/></feTurbulence>
+  <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G"/>
+</filter></svg>
+<!-- 메인 메뉴 -->
+<section id="screen-menu" class="screen active">
+  <!-- 메뉴 배경 그림(우물 바닥의 종) + 움직임 층들. 장식 전용이라 app.js와 무관 -->
+  <div class="menu-art" aria-hidden="true"><div class="art-stage">
+    <div class="art-img"></div><div class="art-water"></div><div class="art-fog"></div><div class="art-rays r1"></div><div class="art-rays r2"></div>
+    <div class="art-glow"></div><div class="art-ripples"><i></i><i></i><i></i></div><div class="art-sheen"></div><div class="art-dust d1"></div><div class="art-dust d2"></div>
+  </div><div class="art-shade"></div></div>
+  <div class="menu-wrap">
+    <img class="menu-bell" src="assets/icons/bell.svg" alt="">
+    <h1 class="title">잠긴 종</h1>
+    <p class="subtitle">말라붙은 우물 아래, 누군가 아직 종을 울리고 있다</p>
+    <nav class="menu-buttons">
+      <button class="btn primary" data-go="charselect">새 게임</button>
+      <button class="btn" id="btn-continue" disabled title="저장 기능은 아직 구현되지 않았습니다 (W10)">이어하기 <small>준비 중</small></button>
+      <button class="btn" data-go="arena">전투 시험장 <small>W6 전투 엔진</small></button>
+      <button class="btn ghost" id="btn-sound-menu">소리 켜기</button>
+    </nav>
+    <p class="menu-note" id="menu-note">SRD 5.2 기반 1인 텍스트 어드벤처 · MVP (장면 1 → 장면 2 입구)</p>
+  </div>
+</section>
+
+<!-- 캐릭터 선택 -->
+<section id="screen-charselect" class="screen">
+  <header class="screen-head"><button class="btn ghost small" data-go="menu">← 메뉴</button><h2>모험가를 고르세요</h2><span></span></header>
+  <div id="char-list" class="char-list"></div>
+  <div class="charselect-foot">
+    <label class="seed">주사위 시드 <input id="seed-input" type="number" placeholder="무작위"></label>
+    <button class="btn primary" id="btn-start" disabled>이 모험가로 시작</button>
+  </div>
+</section>
+
+<!-- 전투 시험장 -->
+<section id="screen-arena" class="screen">
+  <header class="screen-head"><button class="btn ghost small" data-go="menu">← 메뉴</button><h2>전투 시험장</h2><span class="tag">장면 연결 전 W6 조우 시험</span></header>
+  <div class="arena-body">
+    <div><h3>조우</h3><div id="enc-list" class="enc-list"></div></div>
+    <div><h3>모험가</h3><div id="arena-chars" class="arena-chars"></div>
+      <label class="seed">시작 물약 <input id="arena-potions" type="number" min="0" max="5" value="0"></label>
+      <p class="hint">레벨은 원본 장면 레벨에 맞춰 자동으로 올라갑니다.</p>
+      <button class="btn primary" id="btn-arena-start" disabled>전투 시작</button></div>
+  </div>
+</section>
+
+<!-- 게임 화면 -->
+<section id="screen-game" class="screen">
+  <header class="topbar">
+    <div class="loc"><div class="scene-name" id="scene-name"></div><div class="room-name" id="room-name"></div></div>
+    <div class="meta"><span id="clock"></span><span id="checkpoint"></span></div>
+    <div class="top-actions">
+      <button class="btn ghost small" id="btn-bg" title="뒷배경 그림 켜기/끄기 (글이 읽기 어려울 때)">배경: 켜짐</button>
+      <button class="btn ghost small" id="btn-copy" title="지금까지의 대화를 글로 복사 (문제를 팀에 전달할 때)">대화 복사</button>
+      <button class="btn ghost small" id="btn-diag" title="대화와 턴별 진단(시간·근거 카드·검사 결과)을 함께 복사 (문제를 BAE에 전달할 때)">진단 복사</button>
+      <button class="btn ghost small" id="btn-dev" title="근거 카드·서술 시간 등 개발용 정보 표시">개발자 보기: 꺼짐</button>
+      <button class="icon-btn" id="btn-sound" title="소리"><img src="assets/icons/sound.svg" alt="소리"></button>
+      <button class="icon-btn" id="btn-panel" title="상태창"><img src="assets/icons/sheet.svg" alt="상태창"></button>
+      <button class="icon-btn" id="btn-menu" title="메뉴"><img src="assets/icons/menu.svg" alt="메뉴"></button>
+    </div>
+  </header>
+
+  <main class="game-main">
+    <div class="center">
+      <!-- [임시 테스트] 텍스트 박스 위에 고정된 장소 그림 칸. app.js showPlaceView()가 장소가 바뀔 때 그림·이름을 바꾼다 -->
+      <div id="place-view" class="place-view" aria-live="polite"><span class="pv-name" id="pv-name"></span></div>
+      <div id="combat-panel" class="combat-panel hidden">
+        <div class="combat-head"><span class="combat-title" id="combat-title"></span><span id="combat-round"></span></div>
+        <div id="enemy-row" class="enemy-row"></div>
+        <div id="turn-order" class="turn-order"></div>
+      </div>
+      <div id="log" class="log" aria-live="polite"></div>
+      <div id="dialogue" class="dialogue hidden">
+        <img id="dlg-portrait" alt="">
+        <div><div class="dlg-name" id="dlg-name"></div><div class="dlg-text" id="dlg-text"></div></div>
+        <button class="dlg-close" id="dlg-close" title="닫기">×</button>
+      </div>
+      <div class="action-area">
+        <div id="choices" class="choices"></div>
+        <div id="talk-bar" class="chip-row hidden"></div>
+        <div id="suggest" class="chip-row hidden"></div>
+        <form id="free-form" class="free-form" autocomplete="off">
+          <input id="free-input" placeholder="자유 행동 입력 (예: 할빅에게 실종자에 대해 묻는다) — 현재 선택지와 연결되는 행동만 처리됩니다">
+          <button class="btn small" type="submit">행동</button>
+        </form>
+      </div>
+    </div>
+
+    <aside id="sheet" class="sheet">
+      <div class="hero-card">
+        <img id="hero-portrait" alt="">
+        <div class="hero-id"><div class="hero-name" id="hero-name"></div><div class="hero-class" id="hero-class"></div></div>
+      </div>
+      <div class="hpbar"><div class="hpfill" id="hp-fill"></div><span id="hp-text"></span></div>
+      <div class="quick"><div><b id="ac">-</b><span>AC</span></div><div><b id="hd">-</b><span>Hit Dice</span></div><div><b id="gold">-</b><span>소지금</span></div></div>
+      <nav class="tabs"><button class="tab active" data-tab="stats">능력</button><button class="tab" data-tab="items">소지품</button><button class="tab" data-tab="clues">단서</button><button class="tab" data-tab="progress">진행</button><button class="tab" data-tab="map">지도</button></nav>
+      <div class="tab-body active" id="tab-stats"></div>
+      <div class="tab-body" id="tab-items"></div>
+      <div class="tab-body" id="tab-clues"></div>
+      <div class="tab-body" id="tab-progress"></div>
+      <div class="tab-body" id="tab-map"></div>
+    </aside>
+  </main>
+</section>
+
+<div id="dice" class="dice hidden"><div class="die"><img src="assets/icons/d20.svg" alt=""><span id="die-num"></span></div><div class="dice-text" id="dice-text"></div></div>
+
+<div id="modal" class="modal hidden"><div class="modal-box"><h2 id="modal-title"></h2><p id="modal-text"></p><div class="modal-buttons" id="modal-buttons"></div></div></div>
+
+<!-- audio.js(window.Sound)를 먼저 불러와야 app.js가 쓸 수 있다 -->
+<div id="hit-fx" aria-hidden="true"></div>
+<script>
+// 메인화면은 물에 잠긴 종 하나로 통일했다 (예전 ?menu=water 비교용 분기는 없앴다). 영상은 소리 없이 반복한다.
+{
+  const menu = document.getElementById("screen-menu"); menu.classList.add("menu-water");
+  // 같은 영상 두 개를 겹쳐 두고, 앞 영상이 끝나기 FADE초 전에 뒤 영상을 처음부터 틀어 서서히 덮는다 (끝→처음이 녹아서 이어진다).
+  const FADE = 1.3;
+  const mk = () => {
+    const v = document.createElement("video");
+    v.className = "art-video"; v.src = "assets/bg/menu_water.mp4"; v.poster = "assets/bg/menu_water.webp";
+    v.muted = true; v.defaultMuted = true; v.volume = 0; v.playsInline = true; v.preload = "auto"; v.disablePictureInPicture = true;   // 소리 없음, loop는 쓰지 않는다
+    v.setAttribute("muted", ""); v.setAttribute("aria-hidden", "true");
+    return v;
+  };
+  const A = mk(), B = mk(); let cur = A, z = 1;
+  A.addEventListener("playing", () => menu.classList.add("has-video"), { once: true });
+  menu.querySelector(".art-img").after(A, B);
+  A.classList.add("on"); A.play().catch(() => {});
+  setInterval(() => {
+    if (!cur.duration || cur.paused || cur.duration - cur.currentTime > FADE) return;
+    const out = cur, inc = cur === A ? B : A; cur = inc;
+    inc.currentTime = 0; inc.style.zIndex = ++z; inc.play().catch(() => {}); inc.classList.add("on");
+    setTimeout(() => { out.classList.remove("on"); out.pause(); }, FADE * 1000 + 200);        // 완전히 덮인 뒤에 치운다
+  }, 100);
+}
+</script>
+<script src="audio.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

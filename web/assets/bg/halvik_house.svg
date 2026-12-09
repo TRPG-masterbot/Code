@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs>
+<radialGradient id="fire" cx=".5" cy=".75" r=".7"><stop offset="0" stop-color="#ffb35a" stop-opacity=".75"/><stop offset=".4" stop-color="#b8541f" stop-opacity=".35"/><stop offset="1" stop-color="#2a1610" stop-opacity="0"/></radialGradient>
+<linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a1215"/><stop offset="1" stop-color="#2b1d1a"/></linearGradient>
+<linearGradient id="flame" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff0b0"/><stop offset=".4" stop-color="#ff9d3a"/><stop offset="1" stop-color="#b53a14" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#wall)"/>
+<g stroke="#140d0e" stroke-width="3" opacity=".7"><path d="M0 160 H1600"/><path d="M0 300 H1600"/><path d="M0 440 H1600"/><path d="M120 160 V300"/><path d="M420 300 V440"/><path d="M1180 160 V300"/><path d="M1460 300 V440"/></g>
+<rect x="0" y="0" width="1600" height="70" fill="#0d0809"/><rect x="200" y="0" width="60" height="120" fill="#120b0b"/><rect x="1340" y="0" width="60" height="120" fill="#120b0b"/>
+<rect x="0" y="80" width="1600" height="40" fill="#160e0d"/>
+<ellipse cx="800" cy="640" rx="760" ry="420" fill="url(#fire)"/>
+<path d="M560 820 V430 H1040 V820 H930 V560 Q800 500 670 560 V820Z" fill="#3b3130"/>
+<rect x="520" y="400" width="560" height="40" fill="#4a3d38"/>
+<path d="M670 820 V560 Q800 500 930 560 V820Z" fill="#0d0706"/>
+<path d="M720 820 Q740 700 790 650 Q770 720 800 700 Q820 620 860 600 Q840 700 880 690 Q890 760 870 820Z" fill="url(#flame)"/>
+<rect x="690" y="800" width="220" height="20" fill="#2a1b14"/>
+<rect x="680" y="250" width="240" height="130" rx="6" fill="#5a524c"/><rect x="694" y="264" width="212" height="102" fill="#4a433e"/>
+<g fill="none" stroke="#2f2a27" stroke-width="5"><circle cx="800" cy="315" r="34"/><path d="M800 281 V349 M766 315 H834"/><path d="M776 291 L824 339"/></g>
+<rect x="1150" y="470" width="300" height="230" fill="#1a1110"/><rect x="1170" y="490" width="80" height="60" fill="#2b2220"/><rect x="1270" y="490" width="160" height="60" fill="#2b2220"/>
+<path d="M140 900 V560 Q140 520 180 520 H380 Q420 520 420 560 V900Z" fill="#150d0c"/>
+<rect x="0" y="820" width="1600" height="80" fill="#120a09"/><g stroke="#1d1210" stroke-width="2"><path d="M0 850 H1600"/></g>
+<path d="M1060 800 Q1062 780 1080 780 H1130 V660 H1145 V780 H1180 Q1200 780 1200 800Z" fill="#0f0909"/>
+</svg>
