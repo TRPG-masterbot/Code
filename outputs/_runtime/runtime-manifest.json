@@ -1,6 +1,6 @@
 {
   "schema": "bae_runtime_files.v20",
-  "version": "output-structural-fixes-20261207",
+  "version": "output-device-portable-20261209",
   "files": {
     "action_intents.py": {
       "bytes": 12753,
@@ -83,8 +83,8 @@
       "sha256": "839c6d8b4a386f017994ccdfed1ac4ce6554d619ecf854938ea3e3f16ec70341"
     },
     "execution_environment.py": {
-      "bytes": 1858,
-      "sha256": "2d00223f9812f3fcc0dd0bec040e3811e2d3f95a8c775364c785bdef338b18ef"
+      "bytes": 1478,
+      "sha256": "e7e43db69c9083ae71049d341a0c26590e543060d372c15455f1cb6cd4f96c05"
     },
     "game/__init__.py": {
       "bytes": 1163,
