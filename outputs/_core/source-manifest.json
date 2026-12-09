@@ -1,0 +1,44 @@
+{
+  "schema": "output_core_sources.v1",
+  "version": "output-code-migration-20261209",
+  "modified_kst": "2026-12-09 11:20",
+  "baseline_version": "output-structural-fixes-20261207",
+  "baseline_notebook_sha256": "bd22514d51dc97f1fa5714498905030ea30c3b8d5710e4cb339f5f62a5903597",
+  "files": {
+    "_core/configuration.py": {
+      "bytes": 1987,
+      "sha256": "5309874939917846d833eaba18ad7b5d0852dcb106f6d5d782f61dec0bc2232e",
+      "baseline_role": "bae-core-01",
+      "baseline_source_sha256": "cb3f4a8d957ac9f8d3785eed92479f1a673d2aeaf51fa84c6d23562ba57a9b9c",
+      "change": "removed_notebook_download_prefix"
+    },
+    "_core/connection.py": {
+      "bytes": 6294,
+      "sha256": "f8a11a7fd8aa2a8f43d8ae41c3e7a10b99012b652ad2cfd6a8b2ea80d36aaf19",
+      "baseline_role": "bae-core-02",
+      "baseline_source_sha256": "26b50857ad889926de043844701bea0ec33b90f6b493af22d739c10a0547bfb6",
+      "change": "header_only"
+    },
+    "_core/conversation.py": {
+      "bytes": 21616,
+      "sha256": "7edf57ccbe5ee9e2a2571e6e4866168dcf375409869200d99477cb3b6e3acd7b",
+      "baseline_role": "bae-core-03",
+      "baseline_source_sha256": "e2482a844823206f69329b0ea3551094c9dc0b7faf03186074bd17b4c4251ff0",
+      "change": "header_only"
+    },
+    "_core/generation.py": {
+      "bytes": 9571,
+      "sha256": "9cfd574bb6bf720e7c8ae49873a2359311d0bce78a60120d067b29f8c30deeb1",
+      "baseline_role": "bae-core-04",
+      "baseline_source_sha256": "a423d1b055e7779397c5951750849fb40ff4f93282ae08f4dac349b320636e7c",
+      "change": "header_only"
+    },
+    "_core/recommendations.py": {
+      "bytes": 4667,
+      "sha256": "68b9531ed6dc3b121fd0a83078c8062391cf73b3414f7385961aa27135139863",
+      "baseline_role": "bae-core-05",
+      "baseline_source_sha256": "481f5cd2595924d9542862e0aeb727e1a23c041b64b1b2a39d7730a4e7d140a4",
+      "change": "header_only"
+    }
+  }
+}

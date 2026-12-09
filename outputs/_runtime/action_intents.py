@@ -1,0 +1,218 @@
+"""자연어의 질문·준비 조회·실행 선언을 분리하는 출력 어댑터입니다.
+
+모델이 고른 행동 ID는 사용자의 실행 동의를 대신하지 않습니다. 이 모듈은
+공개 상품/선택지와 문장의 형태만 읽으며 게임 상태를 바꾸지 않습니다.
+"""
+import re
+import unicodedata
+
+
+def plain_text(message):
+    return re.sub(r"^\s*\[(?:행동|대화|이동|판정)\]\s*", "", message.strip().strip("*").strip())
+
+
+def nonexecution_reason(message):
+    """질문·조건부·가정은 **행동** 표지가 있어도 실행 승인이 아닙니다."""
+    text = plain_text(message).strip('"“”‘’')
+    if re.search(r"안\s*(?:사|삽|살|샀|구매|구입|받|맡|수락)|(?:사|구매|구입|수락|받아들이|맡|도와).{0,8}(?:않|싫)|지\s*마(?:세요|십시오|라|요)?|하지\s*말|거절", text):
+        return "decline"
+    if re.search(r'''["“‘'].{0,120}(?:사겠습니다|수락한다|수락하겠습니다|구매한다|받겠습니다)["”’']''', plain_text(message)):
+        return "quoted_command"
+    if re.search(r"(?:알려|설명해|말씀해|확인해)\s*(?:줘|주세요|주시오|주십시오|줄|주실)", text):
+        return "information_request"
+    if re.search(r"[?？]\s*$|(?:습니까|입니까|겁니까|인가요|나요|까요|는지요|은지요|인지요|느냐|냐)[.!。！]?\s*$", text):
+        return "question"
+    if re.search(r"(?:만약|가정하면|예를\s*들어|(?:수락|구입|구매|받아들이|받|사|내려가|올라가|들어가|맡|하)(?:ㄴ다면|는다면|다면|으면|면)|할\s*경우|살\s*경우)", text):
+        return "conditional"
+    remainder = re.sub(r"^(?:그럼|그러면|그렇다면)[,\s]+", "", text)
+    if re.search(r"[가-힣]+(?:으면|면)(?:\s|[,，]|$)", remainder):
+        return "conditional"
+    if re.search(r"(?:얼마|몇\s*(?:개|골드|gp|sp)|뭘|무엇|어떤|언제|어떻게).*(?:주|받|비용|가격|필요|가능|돼|되|입|있|하|냐|요)", text):
+        return "information_request"
+    return None
+
+
+def explicit_acceptance(message):
+    if nonexecution_reason(message):
+        return False
+    text = plain_text(message).rstrip('.!。！').strip()
+    return bool(re.search(r"(?:수락하겠습니다|수락한다|수락합니다|받아들이겠습니다|받아들인다|맡겠습니다|맡을게요|의뢰를?\s*받겠습니다|도와드리겠습니다|찾아드리겠습니다|찾아드릴게요|찾아볼게요|돕겠습니다|돕겠다고\s*약속한다)\s*$", text))
+
+
+def item_mentions(game, message):
+    """상품 이름·표시된 괄호 전 이름을 현재 원본 목록과 대조합니다."""
+    text = re.sub(r"\s+", "", plain_text(message)).casefold()
+    matches = []
+    for identifier in game.content.shop_order:
+        item = game.content.items[identifier]
+        names = {item.get("name", ""), item.get("name", "").split("(", 1)[0].strip()}
+        if any(name and re.sub(r"\s+", "", name).casefold() in text for name in names):
+            matches.append(identifier)
+    return matches
+
+
+_QUANTITY_UNIT = r"(?:묶음|자루|세트|개|병)"
+_NATIVE_QUANTITIES = {"한": 1, "하나": 1, "두": 2, "둘": 2, "세": 3, "셋": 3,
+                      "네": 4, "넷": 4, "다섯": 5, "여섯": 6, "일곱": 7,
+                      "여덟": 8, "아홉": 9, "열": 10}
+_BUY_VERB = re.compile(
+    r"(?:구매|구입)(?:하겠습니다|하겠어요|하겠소|하겠다|합니다|한다|할게요|해\s*(?:주세요|주시오|주십시오|줘))"
+    r"|사겠습니다|사겠어요|사겠소|사겠다|삽니다|살게요|산다|사자|사\s*(?:주세요|주시오|주십시오|줘)")
+_REQUEST_VERB = re.compile(r"주세요|주시오|주십시오|줘")
+_COURTESY_END = re.compile(
+    r"(?:[.!。！,，\s]+|^)(?:고마워요|고맙습니다|고맙소|고마워|감사합니다|감사해요|감사하오|수고하세요|부탁합니다|부탁해요)\s*$")
+_QUANTITY_SUFFIX = re.compile(r"\s*(?:(?:를|만|은|는|씩|좀|더|먼저|바로|지금|이번에)\s*)*")
+
+
+def _purchase_clause(text, can_request):
+    """구매 절만 분리합니다. 인사는 허용하되 다른 실행·질문 절은 합치지 않습니다."""
+    core = text.rstrip('.!。！').strip()
+    while True:
+        stripped = _COURTESY_END.sub("", core).rstrip('.!。！,，').strip()
+        if stripped == core:
+            break
+        core = stripped
+    verbs = list(_BUY_VERB.finditer(core))
+    if not verbs and can_request:
+        verbs = list(_REQUEST_VERB.finditer(core))
+    colon = re.match(r"^(?:구입|구매)\s*:\s*(.+)$", core)
+    if colon:
+        return colon.group(1), True
+    if not verbs:
+        return None, False
+    # 문장 중간의 선언 뒤에 다른 행동이 붙으면 한 거래로 해석하지 않습니다.
+    if len(verbs) != 1 or core[verbs[-1].end():].strip():
+        return None, True
+    body = core[:verbs[0].start()].strip()
+    if re.search(r"(?<!\d)[.!。！;；\n]|[.!。！;；\n](?!\d)", body):
+        return None, True
+    return body, True
+
+
+def _quantity_from_clause(game, item_id, body):
+    """단위 없는 정수도 읽으며, 남은 숫자·알 수 없는 단위를 버리지 않습니다."""
+    name = game.content.items[item_id]["name"]
+    native_words = "|".join(sorted(_NATIVE_QUANTITIES, key=len, reverse=True))
+    for label in sorted({name, name.split("(", 1)[0].strip()}, key=len, reverse=True):
+        if label:
+            pattern = r"\s*".join(map(re.escape, re.sub(r"\s+", "", label)))
+            # '밧줄감개'처럼 이름 일부만 같은 다른 물건을 밧줄로 결제하지 않습니다.
+            for match in re.finditer(pattern, body, flags=re.IGNORECASE):
+                tail = body[match.end():]
+                if tail and not re.match(
+                        r'''^(?:\s|[\d"”’']|(?:을|를|은|는|이|가|도|만)(?=\s|$|\d|'''
+                        + native_words + r")|(?:" + native_words + r")(?=\s|$|" + _QUANTITY_UNIT + r"))", tail):
+                    return None
+            body = re.sub(pattern, " ", body, flags=re.IGNORECASE)
+    # 수량으로 읽지 못한 호환 단위·통화·수학 기호·특수 숫자를 기본 1개로
+    # 떨어뜨리지 않습니다. 상품 이름을 뺀 뒤 확인하므로 이름 속 기호는 무관합니다.
+    if any((character.isnumeric() and not character.isdecimal())
+           or unicodedata.category(character)[0] in {"S", "M"}
+           or (unicodedata.category(character).startswith("P") and character not in ',，"“”‘’\'')
+           for character in body):
+        return None
+    if re.search(r"[-+−＋]\s*\d|\d\s*[/,.~～]\s*\d|\d\s*[eE]\s*\d", body):
+        return None
+    numbers = list(re.finditer(r"\d+", body))
+    native = list(re.finditer(r"(?<![가-힣])(" + native_words + r")\s*(" + _QUANTITY_UNIT + r")", body))
+    if not native:
+        native = list(re.finditer(r"(?<![가-힣])(" + native_words + r")(?=(?![가-힣])|"
+                                 + _QUANTITY_SUFFIX.pattern + r"$)", body))
+    # '둘만'은 정수 2로 읽되 '두점오'처럼 읽지 못한 수량을 기본 1개로
+    # 바꾸지 않습니다. 두 수량 중 하나만 이해한 경우도 확인을 요청합니다.
+    native_prefixes = list(re.finditer(r"(?<![가-힣])(?:" + native_words + r")", body))
+    if len(native_prefixes) > len(native):
+        return None
+    if len(numbers) + len(native) > 1:
+        return None
+    if numbers:
+        value = numbers[0]
+        tail = body[value.end():]
+        unit = re.match(r"\s*" + _QUANTITY_UNIT, tail)
+        if unit:
+            # 단위 뒤의 조사·짧은 부사까지 모두 읽어야 합니다. '2개만 ㎜'처럼
+            # 알 수 없는 문자가 뒤에 남아도 정수 2개로 낮춰 실행하지 않습니다.
+            if not _QUANTITY_SUFFIX.fullmatch(tail[unit.end():]):
+                return None
+        elif tail.strip():
+            # 지원하는 단위가 없다면 숫자 뒤에는 공백만 허용합니다. 문자 종류를
+            # 나열하면 ㎜·㎝·% 같은 기호가 빠지므로 남은 문자열 자체를 검사합니다.
+            return None
+        count = int(value.group())
+    elif native:
+        count = _NATIVE_QUANTITIES[native[0].group(1)]
+        if not _QUANTITY_SUFFIX.fullmatch(body[native[0].end():]):
+            return None
+    elif re.search(r"전부|모두|잔뜩|여러|많이|적당히|조금|몇\s*개|\S+\s*" + _QUANTITY_UNIT, body):
+        return None
+    else:
+        # 수량 표현이 전혀 없는 명확한 단일 상품 구매만 기존의 1개 의미를 유지합니다.
+        count = 1
+    return count if 1 <= count <= 20 else None
+
+
+def shopping_intent(game, message):
+    """상품·수량·구매 선언을 각각 확인한 뒤 기존 거래 경로에 전달합니다."""
+    text = plain_text(message)
+    items = item_mentions(game, text)
+    catalogue = bool(re.search(r"판매\s*목록|상품\s*목록|필요한\s*(?:물건|장비)|재고|살\s*수\s*있는|파는\s*물건|무엇을?\s*파|뭐\s*파", text))
+    need = bool(re.search(r"필요|구하|찾고|갖고\s*싶|가격|얼마|파(?:나요|십니까|세요)|판매", text))
+    reason = nonexecution_reason(text)
+    # 닫는 따옴표를 빠뜨린 인용도 거래로 실행하지 않습니다. 영문 상품명 속
+    # apostrophe(Healer's Kit)는 따옴표의 시작으로 보지 않습니다.
+    quoted = any(_BUY_VERB.search(match.group(1)) for match in re.finditer(
+        r'''(?:["“‘]|(?<![A-Za-z0-9])')([^"”’']*)''', text))
+    if reason in {"decline", "quoted_command"} or quoted:
+        return None
+    can_request = bool(items and hasattr(game, "catalogue_rows") and game.catalogue_rows())
+    body, declaration = _purchase_clause(text, can_request)
+    # 물음표나 조건부·부정은 인사를 붙였어도 구매 승인으로 바뀌지 않습니다.
+    if reason or re.search(r"[?？]", text) or not declaration:
+        return {"kind": "catalogue", "item_ids": items, "changes_state": False} if catalogue or items and need else None
+    if body is None:
+        return {"kind": "clarify", "reason": "구매할 상품과 수량을 한 번의 요청으로 알려 주세요."}
+    if len(items) != 1:
+        return {"kind": "clarify", "reason": "구매할 상품을 한 가지씩 골라 주세요."}
+    if re.search(r"말고|대신|아니라", body):
+        return {"kind": "clarify", "reason": "이번에 구매할 상품과 수량만 다시 알려 주세요."}
+    count = _quantity_from_clause(game, items[0], body)
+    if count is None:
+        return {"kind": "clarify", "reason": "판매 목록의 상품 이름과 1~20의 정수 수량을 알려 주세요. 예: 밧줄 2개 사겠습니다."}
+    return {"kind": "purchase", "item_id": items[0], "quantity": count}
+
+
+def descent_request(message):
+    """하강의 방법 조회와 복합 장비 사용 선언을 같은 계획 화면으로 연결합니다."""
+    text = plain_text(message)
+    if not re.search(r"내려|하강", text):
+        return False
+    return bool(re.search(r"밧줄|쐐기|피톤|고정|묶|방법|준비|계획|어떻게|안전", text))
+
+
+def imperative_action_request(message):
+    """공손한 명령형도 현재 인물에게 실제 행동을 부탁하는 입력일 수 있습니다."""
+    if nonexecution_reason(message):
+        return False
+    return bool(re.search(r"(?:들려|불러|보여|열어|살펴|조사해|수리해|기록해|정리해|꺼내|읽어|해)\s*(?:주세요|주시오|주십시오|줘)[.!。！]?\s*$", plain_text(message)))
+
+
+def plan_commit_style(message, plan=None):
+    """계획 조회와 달리 방법까지 정한 직접 선언은 같은 commit 진입점으로 연결합니다."""
+    if nonexecution_reason(message):
+        return None
+    text = plain_text(message).rstrip('.!。！').strip()
+    if plan and re.fullmatch(r"(?:(?:그|선택한|이)\s*방법으로\s*)?(?:실행|확정|진행)(?:한다|합니다|하겠습니다|할게요)?", text):
+        return "selected"
+    if re.search(r"내려(?:간다|갑니다|가겠습니다|가겠다|갈게요)\s*$", text):
+        if re.search(r"맨손|장비\s*없이|밧줄\s*없이", text):
+            return "risky"
+        if re.search(r"밧줄.*타고|고정(?:해서|하고)|쐐기.*박고|안전한?\s*방법", text):
+            return "safe"
+    return None
+
+
+def public_roles(card):
+    """사람의 원본 공개 역할명만 별칭으로 씁니다. 임의 인물을 생성하지 않습니다."""
+    profile = card.get("dialogue") or {}
+    roles = [profile.get("appearance", "")]
+    return [value.strip() for value in roles if isinstance(value, str) and 1 < len(value.strip()) < 30]
