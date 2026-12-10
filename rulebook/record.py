@@ -5,7 +5,7 @@ import time
 import subprocess
 from collections import Counter
 import pandas as pd
-from tqdm.auto import tqdm
+from tqdm import tqdm               # 글자 막대 (VS Code + Colab에서는 위젯 막대가 안 움직임)
 
 from common import data
 from common import config as base
@@ -111,6 +111,17 @@ def gpumemory():                    # 지금 GPU 메모리 사용량 (MB, GPU가
     return int(out.splitlines()[0])
 
 
+def gpuname():                      # GPU 종류 (T4·L4 시간이 섞이지 않게, GPU가 없으면 None)
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+                             capture_output=True, text=True).stdout.strip()
+    except FileNotFoundError:       # GPU 없는 런타임에는 nvidia-smi가 없음
+        return None
+    if not out:
+        return None
+    return out.splitlines()[0]
+
+
 # ── 평가 · 기록 ──
 
 def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파일에 한 줄 → (기록 한 줄, 직접 볼 문항)
@@ -175,6 +186,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "메모": note,
         "청크": config.CHUNK_NAME,
         "모델": base.GEN_MODEL,
+        "GPU": gpuname(),
         "1등": top1, "3등 안": top3, "5등 안": top5, "MRR": round(mrr, 3),
         "정답 근거": normal["정답 근거"], "다른 근거": normal["다른 근거"], "거절": normal["거절"],
         "거절(맞음)": refusal["거절(맞음)"], "통과(틀림)": refusal["통과(틀림)"],

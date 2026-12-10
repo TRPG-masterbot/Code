@@ -5,7 +5,7 @@ import json
 import hashlib
 import numpy as np
 import chromadb
-from tqdm.auto import tqdm
+from tqdm import tqdm               # 글자 막대 (VS Code + Colab에서는 위젯 막대가 안 움직임)
 import threading
 
 from common import config as base
