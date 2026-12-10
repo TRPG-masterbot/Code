@@ -1,11 +1,13 @@
 # 채점 · 평가 · 기록 (v1.9 Ex03 · Ex04 · Ex18)
 import os
+import math
 import json
 import time
 import subprocess
 from collections import Counter
 import pandas as pd
 from tqdm import tqdm               # 글자 막대 (VS Code + Colab에서는 위젯 막대가 안 움직임)
+
 
 from common import data
 from common import config as base
@@ -58,6 +60,29 @@ def judge(e, item):                 # evidence 결과 판정 → 정답 근거 /
         return "정답 근거"
     return "다른 근거"
 
+
+def scores(normal, refusal):
+    right = normal["정답 근거"]
+    given = right + normal["다른 근거"] + refusal["통과(틀림)"]     # 근거를 낸 전체 (거절 제외)
+    total = sum(normal.values())                                 # 답 있는 질문 수
+    p = right / given if given else 0.0
+    r = right / total if total else 0.0
+    f = 2 * p * r / (p + r) if p + r else 0.0
+    return p, r, f
+
+
+def ndcg(found, item, k=5):             # NDCG@k: 정답을 위에서, 여러 개 찾을수록 높음 (1.0 최고)
+    want = wants(item)
+    seen = set()                        # 같은 정답이 두 번 나와도 한 번만 점수 (긴 규칙은 청크가 여러 개)
+    dcg = 0.0
+    for i, c in enumerate(found[:k]):
+        for w in want:
+            if w not in seen and hit(c["meta"]["title"], w):
+                seen.add(w)
+                dcg += 1 / math.log2(i + 2)
+                break
+    best = sum(1 / math.log2(i + 2) for i in range(min(len(want), k)))
+    return dcg / best if best else 0.0
 
 # ── 질문 세트 ──
 
@@ -142,6 +167,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
     refusal = Counter()         # 답 없는 질문: 거절(맞음) / 통과(틀림)
     tables = Counter()          # 표 질문 판정
     ranks = []                  # 검색 순위 (답 있는 질문만)
+    gains = []                  # NDCG@5 (답 있는 질문만)
     tableranks = []             # 표 질문 검색 순위
     problems = []               # 직접 볼 문항
     bytype = {}                 # 질문 종류별 판정
@@ -160,6 +186,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
             normal[result] += 1
             r, _ = rank(state["first"], g)             # 검색 순위는 첫 검색 후보로 (재시도 후보 X)
             ranks.append(r)
+            gains.append(ndcg(state["first"], g))
             if istable(g, titles):
                 tables[result] += 1
                 tableranks.append(r)
@@ -180,6 +207,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
 
     top1, top3, top5 = counts(ranks)
     mrr = sum(1 / r for r in ranks if r) / len(ranks)
+    p, r, f = scores(normal, refusal)
     row = {
         "날짜": time.strftime("%Y-%m-%d %H:%M"),
         "이름": name,
@@ -190,6 +218,8 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "1등": top1, "3등 안": top3, "5등 안": top5, "MRR": round(mrr, 3),
         "정답 근거": normal["정답 근거"], "다른 근거": normal["다른 근거"], "거절": normal["거절"],
         "거절(맞음)": refusal["거절(맞음)"], "통과(틀림)": refusal["통과(틀림)"],
+        "precision": round(p, 3), "recall": round(r, 3), "F1": round(f, 3),
+        "NDCG@5": round(sum(gains) / len(gains), 3),
         "표 질문": len(tableranks),
         "표 1등": counts(tableranks)[0],
         "표 정답 근거": tables["정답 근거"],
@@ -210,6 +240,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
     print(f"[답 있는 질문] 정답 근거 {normal['정답 근거']} ({normal['정답 근거'] / n:.1%}) / "
           f"다른 근거 {normal['다른 근거']} / 거절 {normal['거절']}")
     print(f"[답 없는 질문] 거절(맞음) {refusal['거절(맞음)']} / 통과(틀림) {refusal['통과(틀림)']}")
+    print(f"[근거] precision {p:.1%} / recall {r:.1%} / F1 {f:.1%} | NDCG@5 {row['NDCG@5']:.3f}")
     print(f"[표 질문 {len(tableranks)}개] 1등 {row['표 1등']} / 정답 근거 {row['표 정답 근거']}")
     print(f"[재시도] {retried}개 질문 → {rescued}개 통과 (상한 {config.MAX_RETRY}번)")
     print(f"질문당 {sec:.2f}초 | 호출 번역 {CALLS['번역']} · 선택·검증 {CALLS['선택·검증']} · 임베딩 {CALLS['임베딩']} | GPU {row['GPU MB']} MB")
