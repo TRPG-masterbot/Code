@@ -26,3 +26,9 @@ SELECT_CHAPTER = True                     # 후보 제목 옆에 장 이름 붙�
 MAX_RETRY = 1                             # 재시도 횟수 상한 (0이면 재시도 안 함 = v1.8과 같음)
 RETRY_POOL = 10                           # 재시도 검색에서 가져올 후보 수 (이미 본 규칙을 빼기 전)
 RETRY_WEIGHTS = [1, 0.5]                  # 재시도 검색 비중: 임베딩 1, 키워드 0.5
+
+# 리랭커
+RERANK = False                            # 리랭커 7번째 갈래 켜기 (R1)
+RERANK_MODEL = "BAAI/bge-reranker-v2-m3"  # 크로스 인코더 리랭커
+RERANK_POOL = 20                          # 리랭커가 다시 매길 후보 수 (RRF 상위 20)
+RERANK_WEIGHT = 1                         # 7번째 갈래 비중
