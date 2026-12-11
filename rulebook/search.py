@@ -87,7 +87,8 @@ def retrieve(question, k=None):     # 최종 검색: 질문 → (청크 k개, [�
 
     if config.RERANK:
         candidates = merge(full, config.SEARCH_WEIGHTS, config.RERANK_POOL)
-        lists.append(rerank.top(question, candidates, config.POOL_K))
+        query = en1 if config.RERANK_QUERY == "번역1" else question   # 리랭커에 넣을 질문 (번역①이면 영어끼리 비교)
+        lists.append(rerank.top(query, candidates, config.POOL_K))
         weights = weights + [config.RERANK_WEIGHT]
 
     return merge(lists, weights, k), [question, en1, en2]
