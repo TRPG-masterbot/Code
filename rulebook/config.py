@@ -32,3 +32,4 @@ RERANK = True                             # 리랭커 7번째 갈래 켜기 (R1 
 RERANK_MODEL = "BAAI/bge-reranker-v2-m3"  # 크로스 인코더 리랭커
 RERANK_POOL = 20                          # 리랭커가 다시 매길 후보 수 (RRF 상위 20)
 RERANK_WEIGHT = 1                         # 7번째 갈래 비중
+RERANK_QUERY = "원문"                     # 리랭커에 넣을 질문: "원문"(한국어 그대로) / "번역1"(영어 문장, 룰북과 같은 언어)
