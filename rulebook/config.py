@@ -35,7 +35,7 @@ RETRY_POOL = 10                           # 재시도 검색에서 가져올 후
 RETRY_WEIGHTS = [1, 0.5]                  # 재시도 검색 비중: 임베딩 1, 키워드 0.5
 
 # 리랭커
-RERANK = True                             # 리랭커 7번째 갈래 켜기 (R1 채택: L4 기준 검색 Hit@1 100→103, MRR 0.806→0.833, 시간 +4.6%)
+RERANK = False                            # 리랭커 7번째 갈래 (12-11 끔: embeddinggemma와 함께면 bge 리랭커가 다른 근거를 늘리고, 끔·mxbai가 같은 수준이라 빠른 쪽, 실험20·21)
 RERANK_MODEL = "BAAI/bge-reranker-v2-m3"  # 크로스 인코더 리랭커
 RERANK_POOL = 20                          # 리랭커가 다시 매길 후보 수 (RRF 상위 20)
 RERANK_WEIGHT = 1                         # 7번째 갈래 비중
