@@ -28,7 +28,7 @@ RETRY_POOL = 10                           # 재시도 검색에서 가져올 후
 RETRY_WEIGHTS = [1, 0.5]                  # 재시도 검색 비중: 임베딩 1, 키워드 0.5
 
 # 리랭커
-RERANK = True                            # 리랭커 7번째 갈래 켜기 (R1)
+RERANK = False                            # 리랭커 7번째 갈래 켜기 (R1, 보류: 검색만 좋아지고 최종 정답 근거 변화 없음 → 실험 때만 켜기)
 RERANK_MODEL = "BAAI/bge-reranker-v2-m3"  # 크로스 인코더 리랭커
 RERANK_POOL = 20                          # 리랭커가 다시 매길 후보 수 (RRF 상위 20)
 RERANK_WEIGHT = 1                         # 7번째 갈래 비중
