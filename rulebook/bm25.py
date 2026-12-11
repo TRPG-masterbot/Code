@@ -33,14 +33,17 @@ class BM25:
         for w, n in df.items():
             self.idf[w] = math.log(1 + (total - n + 0.5) / (n + 0.5))
 
+        self.scale = 1 - self.b + self.b * self.len / self.avg   # 길이 보정 (긴 청크일수록 큼), 청크마다 미리 계산
+        self.post = {}                             # 단어 → [(청크 번호, 등장 횟수)]: 그 단어가 있는 청크만 바로 찾기
+        for i, tf in enumerate(self.tf):
+            for w, f in tf.items():
+                self.post.setdefault(w, []).append((i, f))
+
     def scores(self, query):                       # 질문 → 청크마다 점수
         s = np.zeros(len(self.tf), dtype="float32")
         for w in set(tokenize(query)):
             if w not in self.idf:                  # 룰북에 없는 단어는 건너뜀
                 continue
-            for i, tf in enumerate(self.tf):
-                f = tf.get(w, 0)                   # 이 청크에서 단어가 나온 횟수
-                if f:
-                    scale = 1 - self.b + self.b * self.len[i] / self.avg   # 길이 보정 (긴 청크일수록 큼)
-                    s[i] += self.idf[w] * f * (self.k1 + 1) / (f + self.k1 * scale)
+            for i, f in self.post[w]:              # 그 단어가 나온 청크만 (전체 청크를 다 돌지 않음)
+                s[i] += self.idf[w] * f * (self.k1 + 1) / (f + self.k1 * self.scale[i])
         return s

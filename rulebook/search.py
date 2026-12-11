@@ -23,19 +23,9 @@ def titlesearch(names, k=None):     # 번역② 이름들 → 제목이 가장 �
     return [store.heads[i] for i in order]
 
 
-def semantic(texts, k=5):           # 임베딩 검색: 글 여러 개 → 비슷한 청크 k개 (글끼리 합침)
-    vectors = embed(texts)
-    res = store.rulebase.query(query_embeddings=vectors, n_results=k)
-
-    best = {}                                                # 같은 청크가 여러 번 나오면 가장 높은 점수만
-    for ids, dists in zip(res["ids"], res["distances"]):
-        for key, dist in zip(ids, dists):
-            i = int(key)                                     # Chroma id "12" → 청크 번호 12
-            score = 1 - dist                                 # 코사인 거리 → 유사도 (클수록 비슷)
-            best[i] = max(best.get(i, -1.0), score)
-
-    order = sorted(best, key=best.get, reverse=True)
-    return [store.rulechunks[i] for i in order[:k]]
+def semantic(text, k=5):            # 임베딩 검색: 글 하나 → 비슷한 청크 k개 (가까운 순)
+    res = store.rulebase.query(query_embeddings=embed([text]), n_results=k)
+    return [store.rulechunks[int(key)] for key in res["ids"][0]]     # Chroma id "12" → 청크 번호 12
 
 
 def semantic2(texts, k=5):          # 임베딩 검색을 글마다 따로: [번역①, 번역②] → [[청크 k개], [청크 k개]]
@@ -72,7 +62,7 @@ def retrieve(question, k=None):     # 최종 검색: 질문 → (청크 k개, [�
 
     job1 = pool.submit(translate1, question)
     job2 = pool.submit(translate2, question)
-    job0 = pool.submit(semantic, [question], wide)
+    job0 = pool.submit(semantic, question, wide)
 
     en1 = job1.result()
     en2 = job2.result()

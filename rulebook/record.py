@@ -229,6 +229,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "재시도 통과": rescued,
         "질문당 초": round(sec, 2),
         "번역 호출": CALLS["번역"],
+        "재시도 호출": CALLS["재시도"],                  # HyDE 가상 근거 (12-11 전 기록은 번역 호출에 섞여 있음)
         "선택·검증 호출": CALLS["선택·검증"],
         "임베딩 호출": CALLS["임베딩"],
         "GPU MB": gpumemory(),
@@ -244,7 +245,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
     print(f"[근거] precision {p:.1%} / recall {r:.1%} / F1 {f:.1%} | NDCG@5 {row['NDCG@5']:.3f}")
     print(f"[표 질문 {len(tableranks)}개] 1등 {row['표 1등']} / 정답 근거 {row['표 정답 근거']}")
     print(f"[재시도] {retried}개 질문 → {rescued}개 통과 (상한 {config.MAX_RETRY}번)")
-    print(f"질문당 {sec:.2f}초 | 호출 번역 {CALLS['번역']} · 선택·검증 {CALLS['선택·검증']} · 임베딩 {CALLS['임베딩']} | GPU {row['GPU MB']} MB")
+    print(f"질문당 {sec:.2f}초 | 호출 번역 {CALLS['번역']} · 재시도 {CALLS['재시도']} · 선택·검증 {CALLS['선택·검증']} · 임베딩 {CALLS['임베딩']} | GPU {row['GPU MB']} MB")
 
     print("[종류별]")
     for kind, c in bytype.items():

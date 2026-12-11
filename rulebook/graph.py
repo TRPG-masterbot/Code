@@ -75,8 +75,12 @@ def accept(state):          # 노드: 검증된 근거를 GM에게 넘길 모양
 
 def refuse(state):          # 노드: 거절 (검색 후보 3개와 번역만 남김)
     candidates = []
-    for x in state["first"][:3]:                  # 첫 검색 후보 3개
-        candidates.append((x["meta"]["title"], x["meta"]["page"]))
+    for x in state["first"]:                      # 첫 검색 후보에서 서로 다른 규칙 3개 (긴 규칙의 조각이 겹치지 않게)
+        p = place(x)
+        if p not in candidates:
+            candidates.append(p)
+        if len(candidates) == 3:
+            break
     result = {
         "status": "refuse",
         "candidates": candidates,
@@ -107,7 +111,11 @@ app = graph.compile()
 
 
 def evidence(question):     # 질문 → 룰북 근거 (GM이 부르는 함수): {"status": "ok", "title": ..., "text": ...} 또는 {"status": "refuse", ...}
-    state = app.invoke({"question": question})
+    try:
+        state = app.invoke({"question": question})
+    except Exception as err:                       # Ollama 끊김·타임아웃 등: 챗봇이 죽지 않게 거절로 돌려줌
+        print("룰북 검색 오류:", repr(err))
+        return {"status": "refuse", "candidates": [], "queries": [], "tries": 0, "error": repr(err)}
     return state["result"]
 
 

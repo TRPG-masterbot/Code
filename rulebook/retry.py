@@ -18,7 +18,7 @@ Passage:"""
 
 
 def hyde(question):                 # 질문 → 룰북에 있을 법한 영어 글 (가상 근거)
-    text = ask(HYDE_TEMPLATE.format(question=question))
+    text = ask(HYDE_TEMPLATE.format(question=question), "재시도")
     text = re.sub(r"[぀-ヿ㐀-鿿가-힯]+", " ", text)   # 한자·일본어·한글 → 공백
     return re.sub(r"\s+", " ", text).strip()
 
@@ -27,7 +27,7 @@ def research(passage, tried, k=None):      # 가상 근거 글로 다시 검색 
     if k is None:
         k = config.TOP_K
     lists = [
-        semantic([passage], config.RETRY_POOL),     # 임베딩: 가상 근거 글
+        semantic(passage, config.RETRY_POOL),       # 임베딩: 가상 근거 글
         keyword(passage, config.RETRY_POOL),        # 키워드: 가상 근거 글
     ]
     merged = merge(lists, config.RETRY_WEIGHTS, config.RETRY_POOL)

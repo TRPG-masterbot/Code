@@ -49,6 +49,7 @@ def pick(question, found, texts, n):    # 고른 근거부터 검증 → 처음 
             return n
 
     # 2단계: 아직 안 본 규칙만 모아서 동시에 검증, 검색 순위가 높은 것부터 확인
+    # 여기서는 제목 바로 통과를 안 씀 (LLM 검증만): 고르지 않은 후보가 제목만 같아서 통과하던 것 막기 (#19, 다른 근거 21 → 13)
     others = []
     for i in range(1, len(found) + 1):
         p = place(found[i - 1])
