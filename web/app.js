@@ -8,7 +8,7 @@ const $ = s => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// 방 id → 배경 그림 파일 이름 (assets/bg/*.svg). 새 방에 배경을 붙이려면 여기에 추가한다. 없으면 dungeon.
+// 방 id → 배경 그림 파일 이름 (assets/bg/*.svg). 새 방에 배경을 붙이려면 여기에 추가한다. 없으면 cloister_entry.
 const BG = { village_square: "village_square", halvik_house: "halvik_house", halvik_study: "halvik_study",
   village_market: "village_market", well_side: "well_side", shaft_upper: "shaft_upper", ledge_60: "ledge_60", shaft_lower: "shaft_lower",
   // 장면 3 「수몰된 회랑」 (방 id → 배경 파일 이름이 같다)
@@ -44,7 +44,7 @@ function show(name) {
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === "screen-" + name));
   if (name === "menu") { setBg("village_square"); Sound.music("menu"); }
   if (name === "charselect") renderCharSelect();
-  if (name === "arena") { renderArena(); setBg("dungeon"); Sound.music("dungeon"); }
+  if (name === "arena") { renderArena(); setBg("cloister_entry"); Sound.music("dungeon"); }
 }
 document.addEventListener("click", e => {
   const go = e.target.closest("[data-go]");
@@ -419,7 +419,7 @@ function renderState(s) {
   const h = Math.floor(s.minutes / 60), m = s.minutes % 60;
   $("#clock").textContent = `경과 ${h}시간 ${m}분`;
   $("#checkpoint").textContent = `체크포인트: ${s.checkpoint}`;
-  const place = s.combat ? (s.scene >= 2 && BG[s.room] ? BG[s.room] : "dungeon") : (BG[s.room] || "dungeon");
+  const place = s.combat ? (s.scene >= 2 && BG[s.room] ? BG[s.room] : "cloister_entry") : (BG[s.room] || "cloister_entry");
   setBg(place);                                  // 뒷배경 (본 버전과 같다)
   showPlaceView(place, s.room_name);             // 텍스트 박스 위 장소 그림
   Sound.music(s.combat ? "combat" : s.scene >= 2 ? "dungeon" : "town");
