@@ -137,15 +137,35 @@
   const SFX = {
     click(t) { tone(t, 880, 0.04, "square", 0.05); },
     page(t) { noise(t, 0.15, 2600, 0.06); },
-    dice(t) { for (let i = 0; i < 7; i++) noise(t + i * 0.055 + Math.random() * 0.02, 0.03, 3000 + Math.random() * 2000, 0.18); },
+    // 주사위 굴림(약 1초): 바닥에 튀는 소리가 점점 간격이 벌어지며 약해진다 (화면의 세 번 튀는 연출과 비슷한 박자)
+    dice(t) {
+      [0, 0.28, 0.52, 0.72, 0.86, 0.95].forEach((dt, i) => {
+        const v = 0.3 * Math.pow(0.7, i);
+        noise(t + dt, 0.04, 2200 + Math.random() * 1500, v);
+        tone(t + dt, 300 - i * 25, 0.05, "square", v * 0.25);
+      });
+    },
     hit(t) { noise(t, 0.12, 900, 0.35); tone(t, 90, 0.25, "sine", 0.45, 40); },
     crit(t) { SFX.hit(t); tone(t + 0.05, 660, 0.4, "triangle", 0.15); tone(t + 0.12, 990, 0.5, "triangle", 0.12); },
     miss(t) { noise(t, 0.22, 1800, 0.12, true); },
     success(t) { tone(t, 523, 0.25, "triangle", 0.14); tone(t + 0.1, 784, 0.4, "triangle", 0.12); },
-    fail(t) { tone(t, 196, 0.45, "sawtooth", 0.08, 150); },
+    // 실패: 아래로 꺾이는 두 음(풀 죽은 소리) + 둔탁하게 떨어지는 "툭" + 낮은 종이 한 번 울림
+    fail(t) {
+      tone(t, 330, 0.22, "sawtooth", 0.1, 260);
+      tone(t + 0.2, 247, 0.5, "sawtooth", 0.11, 150);
+      noise(t + 0.2, 0.12, 500, 0.2);
+      tone(t + 0.22, 90, 0.35, "sine", 0.4, 55);
+      bell(sfxBus, t + 0.25, 147, 0.12, 4);
+    },
     heal(t) { [784, 988, 1175, 1568].forEach((f, i) => tone(t + i * 0.07, f, 0.5, "sine", 0.07)); },
     gameover(t) { bell(sfxBus, t, 98, 0.35, 5); bell(sfxBus, t + 1.8, 92, 0.3, 5); },
     bell(t) { bell(sfxBus, t, 233, 0.2, 3); },
+    // 챕터 전환: 낮은 종이 멀리서 한 번 울리고, 안개 같은 바람 소리가 천천히 커졌다 사라진다
+    chapter(t) {
+      noise(t, 2.8, 500, 0.07, true);
+      bell(sfxBus, t + 0.9, 117, 0.3, 4);
+      bell(sfxBus, t + 0.92, 176, 0.1, 4);
+    },
     // 플레이어가 맞았을 때: 묵직한 타격음 + 스치는 소리 + 짧은 신음 (남/여 목소리)
     hurt_m(t) { impact(t); grunt(t + 0.03, "m", 0.28); },
     hurt_f(t) { impact(t); grunt(t + 0.03, "f", 0.28); },

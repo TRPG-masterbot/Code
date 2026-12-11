@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
-<defs><radialGradient id="b" cx=".5" cy=".7" r=".7"><stop offset="0" stop-color="#1e2a2a"/><stop offset="1" stop-color="#070909"/></radialGradient>
-<radialGradient id="o" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#b4bcbc" stop-opacity=".9"/><stop offset=".6" stop-color="#6a7474" stop-opacity=".85"/><stop offset="1" stop-color="#3a4242" stop-opacity=".7"/></radialGradient></defs>
-<rect width="300" height="300" fill="url(#b)"/>
-<path d="M30 250 Q20 180 70 160 Q90 100 150 110 Q220 96 236 160 Q290 180 272 250 Q150 270 30 250Z" fill="url(#o)"/>
-<path d="M236 160 Q270 110 252 70" stroke="#7a8484" stroke-width="22" stroke-linecap="round" fill="none" opacity=".85"/>
-<g fill="#d8e0e0" opacity=".55"><ellipse cx="110" cy="150" rx="18" ry="10"/><ellipse cx="180" cy="140" rx="10" ry="6"/><circle cx="150" cy="200" r="8"/><circle cx="90" cy="214" r="5"/></g>
-<g fill="#c8d87a" opacity=".5"><circle cx="70" cy="262" r="4"/><circle cx="240" cy="262" r="5"/><circle cx="170" cy="270" r="3"/></g>
-</svg>
