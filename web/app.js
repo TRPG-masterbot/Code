@@ -13,7 +13,14 @@ const BG = { village_square: "village_square", halvik_house: "halvik_house", hal
   village_market: "village_market", well_side: "well_side", shaft_upper: "shaft_upper", ledge_60: "ledge_60", shaft_lower: "shaft_lower",
   // 장면 3 「수몰된 회랑」 (방 id → 배경 파일 이름이 같다)
   cloister_entry: "cloister_entry", cloister_mid: "cloister_mid", cloister_bodies: "cloister_bodies", monk_cells: "monk_cells",
-  infirmary: "infirmary", infirmary_inner: "infirmary_inner", quarry_passage: "quarry_passage", scriptorium_door: "scriptorium_door" };
+  infirmary: "infirmary", infirmary_inner: "infirmary_inner", quarry_passage: "quarry_passage", scriptorium_door: "scriptorium_door",
+  // 장면 4 「필사실」
+  scriptorium_hall: "scriptorium_hall", scriptorium_desks: "scriptorium_desks", armor_corner: "armor_corner",
+  scriptorium_shelves: "scriptorium_shelves", stairs_down: "stairs_down",
+  // 장면 5 「종실」
+  bell_chamber: "bell_chamber", bell_underside: "bell_underside", bell_tongue: "bell_tongue", sluice_works: "sluice_works",
+  // 장면 6 「종루와 결말」
+  belfry_stair: "belfry_stair", belfry_platform: "belfry_platform" };
 const GROUP_LABEL = { pending: "결정", combat_action: "행동", bonus: "보너스 행동", combat_other: "그 밖", action: "행동",
   talk: "대화", item: "소모품", rest: "휴식", shop: "상점", move: "이동" };
 // 선택지 구역 순서. 구역 이름(group)은 서버 server/webapp.py(또는 통합 노트북용 server/bae_web.py)의 _group()이 정한다.
@@ -73,7 +80,9 @@ function showPlaceView(name, label) {
 // 몬스터 9종은 모두 그림(.webp)이다. 새 몬스터를 추가하면 assets/monsters/<kind>.webp를 같이 넣는다.
 const monsterSrc = kind => `assets/monsters/${kind}.webp`;
 const PHOTO_BGS =new Set(["village_square", "halvik_house", "halvik_study", "village_market", "well_side", "shaft_upper", "ledge_60", "shaft_lower",
-  "cloister_entry", "cloister_mid", "cloister_bodies", "monk_cells", "infirmary", "infirmary_inner", "quarry_passage", "scriptorium_door"]);
+  "cloister_entry", "cloister_mid", "cloister_bodies", "monk_cells", "infirmary", "infirmary_inner", "quarry_passage", "scriptorium_door",
+  "scriptorium_hall", "scriptorium_desks", "armor_corner", "scriptorium_shelves", "stairs_down",
+  "bell_chamber", "bell_underside", "bell_tongue", "sluice_works", "belfry_stair", "belfry_platform"]);
 const PHOTO_PORTRAITS = new Set(["bran", "harin", "seo", "maren", "halvik", "sera", "mera", "gran", "odan", "villagers"]);
 const portraitSrc = id => `assets/portraits/${id}.${PHOTO_PORTRAITS.has(id) ? "webp" : "svg"}`;
 function charCard(c) {
@@ -128,12 +137,15 @@ $("#btn-arena-start").onclick = () => startGame({ char: G.arenaChar, combat: G.p
 
 /* ---------------------------------------------------------------- 게임 시작·진행 */
 async function startGame(body) {
+  const q = new URLSearchParams(location.search);   // 시험용: ?start=ending&v=rota|sera|halvik|self&answer=1&easy=1 (design 시험 서버만 처리)
+  if (q.get("start") && !body.combat) body = { ...body, start: q.get("start"), v: q.get("v"), easy: q.get("easy"), answer: q.get("answer") };
   try {
     const r = await api("/api/new", body);
     G.sid = r.sid; G.mode = r.mode; G.shownScene2 = false;
     $("#log").innerHTML = ""; hideDialogue();
     show("game");
     render(r, body.combat ? "전투 시험장 입장" : null);
+    if (r.mode === "story" && r.state) showChapter(r.state.scene, r.state.scene_title);   // 새 게임: 챕터 1 화면
   } catch (err) { alert(err.message); }
 }
 
@@ -149,7 +161,7 @@ async function withThinking(call) {
 }
 
 async function choose(c) {
-  if (G.busy) return;
+  if (G.busy || G.chapter) return;       // 챕터 화면이 떠 있는 동안은 선택 불가
   G.busy = true; Sound.sfx("click");
   try { render(await withThinking(() => api("/api/choose", { sid: G.sid, id: c.id })), c.label); }
   catch (err) { flash(err.message); }
@@ -303,7 +315,7 @@ function render(r, label) {
   if (r.notice) flash(r.notice);                // 모델 연결 실패 등 (통합 노트북 서버)
   if (checks.length) showDice(checks[checks.length - 1]);
   else sfx.forEach((s, i) => setTimeout(() => Sound.sfx(s), i * 120));
-  if (heroHurt || fell) setTimeout(() => heroHit(fell), checks.length ? 900 : 120);   // 주사위 굴림이 보인 다음에 맞는다
+  if (heroHurt || fell) setTimeout(() => heroHit(fell), checks.length ? DICE_ROLL_MS + 500 : 120);   // 주사위가 멈춰 결과가 보인 다음에 맞는다
   renderState(r.state);
   afterTurn(prev, r);
   pollSuggestions(r);
@@ -347,16 +359,29 @@ function showDice(ev) {
   const roll = d.roll ?? (d.rolls ? d.rolls[0] : "?");
   const ok = d.success ?? d.hit;
   const res = d.crit ? ["치명타!", "crit"] : ok ? [d.hit !== undefined ? "명중" : "성공", "ok"] : [d.hit !== undefined ? "빗나감" : "실패", "bad"];
-  $("#die-num").textContent = roll;
   const target = d.dc != null ? `DC ${d.dc}` : d.ac != null ? `AC ${d.ac}` : "";
   const rolls = d.rolls && d.rolls.length > 1 ? ` <span class="muted">(${d.rolls.join(", ")} 중)</span>` : "";
   const mod = d.mod != null ? d.mod : (typeof roll === "number" && d.total != null ? d.total - roll : null);  // 표시만 (계산은 엔진 결과)
-  $("#dice-text").innerHTML = `<div class="res ${res[1]}">${res[0]}</div>d20 ${roll}${rolls}${mod != null ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""} = <b>${d.total}</b> ${target ? "vs " + target : ""}`;
-  box.classList.remove("hidden"); die.classList.remove("rolling"); void die.offsetWidth; die.classList.add("rolling");
+  const resultHtml = `<div class="res ${res[1]}">${res[0]}</div>d20 ${roll}${rolls}${mod != null ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""} = <b>${d.total}</b> ${target ? "vs " + target : ""}`;
+
+  // 굴림 연출: 굴러가는 동안(DICE_ROLL_MS) 숫자가 빠르게 바뀌다가, 멈추면서 진짜 결과와 소리가 나온다.
+  // 화면에 보이는 연출일 뿐이다 — 마지막에 멈추는 숫자는 항상 엔진이 굴린 roll이다.
+  clearTimeout(showDice.t); clearTimeout(showDice.s); clearInterval(showDice.iv);
+  const num = $("#die-num");
+  $("#dice-text").innerHTML = `<div class="res rolling-txt">굴리는 중…</div>`;
+  box.classList.remove("hidden");
+  die.classList.remove("settled", "crit", "bad"); die.classList.remove("rolling"); void die.offsetWidth; die.classList.add("rolling");
   Sound.sfx("dice");
-  setTimeout(() => Sound.sfx(d.crit ? "crit" : ok ? (d.hit !== undefined ? "hit" : "success") : (d.hit !== undefined ? "miss" : "fail")), 600);
-  clearTimeout(showDice.t); showDice.t = setTimeout(() => box.classList.add("hidden"), 2600);
+  showDice.iv = setInterval(() => { num.textContent = 1 + Math.floor(Math.random() * 20); }, 70);
+  showDice.s = setTimeout(() => {
+    clearInterval(showDice.iv); num.textContent = roll;
+    die.classList.add("settled"); if (d.crit) die.classList.add("crit"); else if (!ok) die.classList.add("bad");
+    $("#dice-text").innerHTML = resultHtml;
+    Sound.sfx(d.crit ? "crit" : ok ? (d.hit !== undefined ? "hit" : "success") : (d.hit !== undefined ? "miss" : "fail"));
+    showDice.t = setTimeout(() => box.classList.add("hidden"), 2400);
+  }, DICE_ROLL_MS);
 }
+const DICE_ROLL_MS = 1000;
 
 function showDialogue(who, name, text) {
   $("#dlg-portrait").src = portraitSrc(who);
@@ -412,7 +437,7 @@ function renderState(s) {
   $("#tab-stats").innerHTML = `
     <div class="abil">${hero.abilities.map(a => `<div>${a.ko}<b>${a.score}</b>${a.mod >= 0 ? "+" : ""}${a.mod}</div>`).join("")}</div>
     <h4>상태 이상</h4><div class="chips">${conds}${hero.inspiration ? '<span class="chip good">영웅적 영감</span>' : ""}</div>${ds}
-    <h4>Hit Point Dice</h4>${esc(hero.hd)}
+    <h4>체력 주사위</h4>${esc(hero.hd)}
     <h4>직업 자원</h4>${hero.resources.length ? hero.resources.map(esc).join("<br>") : '<span class="muted">없음</span>'}`;
 
   $("#tab-items").innerHTML = `<h4>소지금</h4>${esc(s.gold)}<h4>소지품</h4>` + (s.inventory.length ?
@@ -548,6 +573,12 @@ function afterTurn(prev, r) {
   if (G.mode === "story" && s.ended && s.ended.endsWith("_complete")) {
     Sound.sfx("bell");
     const end = r.events.find(e => e.kind === "end");
+    if (s.scene >= 6) {   // 마지막 장면: 결말 연출 (end_scene 문구가 결말 이름)
+      const seq = endingSequence(s, end ? end.text : "");
+      if (seq) return showEnding(seq);
+      return modal("결말", (end ? end.text : "") + "\n\n「잠긴 종」의 이야기는 여기서 끝납니다. 다른 선택을 하면 다른 결말을 볼 수 있습니다.", [
+        ["새 게임", () => show("menu"), "primary"], ["메인 메뉴", () => show("menu")]]);
+    }
     return modal(`장면 ${s.scene} 완료`, (end ? end.text : "") + `\n\n${s.hero.name} · HP ${s.hero.hp}/${s.hero.max_hp} · 소지금 ${s.gold}\n(다음 장면은 아직 구현되지 않았습니다. 진행 상황은 저장되지 않습니다.)`, [
       ["메인 메뉴", () => show("menu"), "primary"]]);
   }
@@ -557,8 +588,128 @@ function afterTurn(prev, r) {
     modal(`장면 ${s.scene} · ${s.scene_title}`, "이 장면은 아직 방 이동만 구현되어 있습니다.", [
       ["계속 둘러보기", null, "primary"], ["메인 메뉴", () => show("menu")]]);
   } else if (prev && s.scene > prev.scene) {
-    Sound.sfx("bell");          // 장면 전환 종소리
+    showChapter(s.scene, s.scene_title);   // 장면(챕터) 전환 화면
   }
+}
+
+// 챕터 전환 화면: 전체 화면을 검게 덮고 "챕터 N / 장소 이름"을 천천히 띄운다. 클릭·키 입력으로 건너뛴다.
+// 이 동안 선택지는 눌리지 않는다(G.chapter). 게임 상태는 건드리지 않는 화면 연출이다.
+const CHAPTER_MS = 4800;
+// 챕터 번호 → 전환 화면 배경 (방 배경 재사용)
+const CHAPTER_BG = { 1: "village_square", 2: "shaft_upper", 3: "cloister_entry", 4: "scriptorium_hall", 5: "bell_chamber", 6: "belfry_platform" };
+function showChapter(n, title) {
+  const card = $("#chapter-card");
+  clearTimeout(showChapter.t); clearTimeout(showChapter.h);
+  $("#cc-img").style.backgroundImage = CHAPTER_BG[n] ? `url(${bgUrl(CHAPTER_BG[n])})` : "none";
+  $("#cc-num").textContent = `챕터 ${n}`; $("#cc-title").textContent = title;
+  card.classList.remove("hidden", "out", "go"); void card.offsetWidth; card.classList.add("go");
+  G.chapter = true; Sound.sfx("chapter");
+  const done = () => {
+    if (!G.chapter) return;
+    G.chapter = false; card.classList.add("out");
+    showChapter.h = setTimeout(() => card.classList.add("hidden"), 950);
+  };
+  card.onclick = done;
+  showChapter.t = setTimeout(done, CHAPTER_MS);
+}
+
+/* ---------------------------------------------------------------- 결말 연출 */
+// 결말이 나면 전체 화면에 장면 이미지가 겹쳐 바뀌고 서술이 한 줄씩 떠오른다. 클릭(또는 Space·Enter)으로 넘기고,
+// 마지막에 제목 카드와 [새 게임]/[메인 메뉴]가 나온다. 게임 상태는 건드리지 않는 화면 연출이다.
+// 서술은 원본 결말 카드·보상 카드와 결말 선택지의 문장에서 가져왔다 (chapter6/결말서술_초안.md).
+function josa(name, a, b) {   // 받침이 있으면 a(은·이), 없으면 b(는·가)
+  const c = name.charCodeAt(name.length - 1);
+  return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0) ? a : b;
+}
+function endingSequence(s, endText) {
+  const flags = s.flags || [], has = f => flags.includes(f), n = s.hero.name;
+  if (has("ending_toll")) {   // 결말 1 · 종을 울린다 — 누가 남는지는 고른 선택지(end 문구의 괄호)로 구분
+    const who = endText.includes("교대표") ? "rota" : endText.includes("세라의 서약") ? "sera"
+      : endText.includes("할빅이 남는다") ? "halvik" : "self";
+    const stay = {
+      rota: ["ending1_rota", "할빅이 첫 당번으로 단에 오른다. 마을 사람 아홉이 여덟 시간씩 돌아가며 종을 맡겠다는 약속이 선다. 일행은 내려가도 된다. 구원이 아니라 약속이다. 마을은 대대로 이 의무를 질 것이다."],
+      sera: ["ending1_rota", "세라가 첫 당번으로 단에 오른다. 교대표가 없어 우선 마을 여섯 명이 순번을 정한다. 이틀 반이 지나면 순환이 시작된다. 약속은 지켜지겠지만 오래 가기는 어려울지 모른다. 일행은 남지 않아도 된다."],
+      halvik: ["ending1_keeper", "\"내가 하겠소.\" 할빅이 단에 서서 망치를 쥔다. 여덟 시간 뒤 교대가 와야 그는 내려올 수 있다. 마을이 당번을 짜야 한다. 속죄가 시작된다."],
+      self: ["ending1_keeper", `${n}${josa(n, "은", "는")} 단에 남기로 한다. 망치를 쥐고 종을 친다. 마을은 구원받는다. 하지만 여덟 시간 뒤 교대가 올 때까지, 어쩌면 그 뒤로도, 이 삶은 종에 묶인다. 사례금은 약속되었지만 쓸 사람이 단에 남았다.`],
+    }[who];
+    const slides = [
+      ["ending1_ring", "망치를 쥔 손이 사슬을 당긴다. 세 번, 쉬고, 세 번. 수도사들이 지켜 온 박자가 단 위에서 다시 이어진다."],
+      ["ending1_sink", "종소리가 물 위를 건너자 검은 물속의 그림자들이 하나씩 몸을 눕히듯 가라앉는다. 푸르스름하던 빛이 꺼지고, 벽을 타고 오르던 한기가 멎는다. 봉인이 다시 선다."],
+      stay,
+    ];
+    if (has("answered_the_call")) slides.push(["ending1_answer", "첫 당번이 칼릭의 박자를 한 번 이어 친 뒤 정규 박자로 돌아간다. 그 순간 종소리가 한 번 맑게 울린다. 수도사들의 신호에 마을이 마침내 답한 것이다."]);
+    slides.push(["ending1_village", "종이 다시 울리자 마을은 일행을 영웅으로 맞이한다. 약속된 사례금 100 gp와 여관의 무료 숙박이 일행을 기다린다."]);
+    return { kicker: "결말 1", name: "종을 울린다", sub: "마을은 구원받지만, 누군가의 삶이 종에 묶인다.", slides };
+  }
+  if (has("ending_drain")) {   // 결말 2 · 수문을 복구한다
+    return { kicker: "결말 2", name: "수문을 복구한다", sub: "가장 어려운 길이었고, 아무도 남지 않아도 되는 유일한 결말이다.", slides: [
+      ["ending2_drained", "마지막 형체가 흩어질 무렵, 물이 완전히 빠진다. 젖은 돌바닥과 웅덩이만 남고, 종은 처음으로 공기 속에 매달려 있다." + (has("answered_the_call") ? " 종을 두드리던 망령은 손을 멈춘 채, 끝내 덤비지 않았다." : "")],
+      ["ending2_wind", "바람이 종을 건드린다. 누가 치지 않아도 종이 스스로 울리기 시작한다. 물살이 아니라 바람의 박자다."],
+      ["ending2_village", "당번이 필요 없다. 아무도 남지 않아도 된다. 밤마다 마을을 흔들던 그 일그러진 소리는 이제 들리지 않는다."],
+      ["ending2_vault", "단 아래 보관함에서 수도원의 유산이 나온다. 사례금 150 gp, 그리고 수도원이 남긴 보호의 망토가 일행의 몫이다."],
+    ] };
+  }
+  if (has("ending_flee")) {   // 결말 3 · 포기하고 올라간다 (종루 단에서만 고를 수 있어 할빅은 항상 이미 나온 뒤다)
+    return { kicker: "결말 3", name: "포기하고 올라간다", sub: "선금 50 gp 외에는 얻은 것이 없다. 보상이 없는 것이 이 결말의 값이다.", slides: [
+      ["ending3_descend", "종도, 단도 뒤로하고 계단을 내려간다. 등 뒤에서 종소리가 일그러진 채 이어진다."],
+      ["ending3_well", "일행이 지상에 닿는 순간, 마을 우물에서 검은 물이 솟구친다."],
+      ["ending3_empty", "에코 타운은 한 달 안에 비워진다. 지도에서 이름이 지워진다."],
+      ["ending3_halvik", "할빅은 따라오지 않았다. 그는 단에 남아 종을 치기 시작했다. 며칠 뒤, 종소리가 멎었다."],
+    ] };
+  }
+  return null;   // 아직 연출이 없는 결말은 예전 모달로 보여 준다
+}
+
+function showEnding(seq) {
+  const root = $("#ending"), imgs = [$("#en-a"), $("#en-b")], line = $("#en-line"), next = $("#en-next"), title = $("#en-title");
+  let idx = -1, cur = 0, typing = null, full = "", finished = false;
+  seq.slides.forEach(([img]) => { const i = new Image(); i.src = `assets/bg/${img}.webp`; });   // 미리 불러와 장면 전환이 끊기지 않게
+  imgs.forEach(i => { i.classList.remove("show"); i.removeAttribute("src"); });
+  line.textContent = ""; next.classList.remove("ready"); title.classList.add("hidden"); title.classList.remove("on");
+  root.classList.remove("hidden"); void root.offsetWidth; root.classList.add("on"); root.setAttribute("aria-hidden", "false");
+  G.chapter = true;
+  const setImage = name => {
+    const nxt = imgs[1 - cur], old = imgs[cur];
+    nxt.src = `assets/bg/${name}.webp`; nxt.classList.remove("show"); void nxt.offsetWidth; nxt.classList.add("show");
+    old.classList.remove("show"); cur = 1 - cur;
+  };
+  const typeLine = text => {
+    clearInterval(typing); full = text; line.textContent = ""; next.classList.remove("ready");
+    let k = 0;
+    typing = setInterval(() => {
+      k++; line.textContent = full.slice(0, k);
+      if (k >= full.length) { clearInterval(typing); typing = null; next.classList.add("ready"); }
+    }, 46);
+  };
+  const toTitle = () => {
+    if (finished) return; finished = true; clearInterval(typing); typing = null;
+    $("#et-kicker").textContent = seq.kicker; $("#et-name").textContent = seq.name; $("#et-sub").textContent = seq.sub;
+    line.textContent = ""; next.classList.remove("ready"); $("#en-skip").style.display = "none";
+    title.classList.remove("hidden"); void title.offsetWidth; title.classList.add("on");
+    Sound.sfx("chapter");
+  };
+  const advance = () => {
+    if (finished) return;
+    if (typing) { clearInterval(typing); typing = null; line.textContent = full; next.classList.add("ready"); return; }   // 한 줄 다 보이기
+    idx++;
+    if (idx >= seq.slides.length) return toTitle();
+    const [img, text] = seq.slides[idx];
+    setImage(img); typeLine(text);
+  };
+  const close = go => {
+    document.removeEventListener("keydown", onKey);
+    root.classList.remove("on"); root.setAttribute("aria-hidden", "true");
+    setTimeout(() => root.classList.add("hidden"), 1400);
+    G.chapter = false; Sound.sfx("click"); go();
+  };
+  const onKey = e => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); advance(); } };
+  document.addEventListener("keydown", onKey);
+  $("#en-skip").style.display = "";
+  root.onclick = e => { if (title.contains(e.target)) return; advance(); };
+  $("#en-skip").onclick = e => { e.stopPropagation(); toTitle(); };
+  $("#et-new").onclick = () => close(() => show("menu"));
+  $("#et-menu").onclick = () => close(() => show("menu"));
+  setTimeout(advance, 1500);   // 검은 화면에서 서서히 밝아진 뒤 첫 장면
 }
 
 function modal(title, text, buttons, cls) {
