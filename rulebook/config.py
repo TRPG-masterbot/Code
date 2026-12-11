@@ -14,6 +14,10 @@ POOL_K = 5                                # 검색 하나당 후보 수 (합치�
 SEARCH_WEIGHTS = [1, 1, 1, 0.5, 0.5, 1]   # 검색 비중: 임베딩 3개, 키워드 2개, 제목 1개
 RRF_C = 60                                # RRF 점수 = 비중 / (RRF_C + 순위)
 NUM_CTX = 8192                            # 문맥 길이
+
+# ── 임베딩 (모델 이름은 common/config.py의 EMBED_MODEL. 실험할 땐 노트북에서 base.EMBED_MODEL만 바꿈, "/"가 있으면 허깅페이스 모델을 직접 불러옴) ──
+QUERY_PREFIX = ""                         # 질문 쪽 머리말 (모델이 요구할 때만: e5 "query: ")
+DOC_PREFIX = ""                           # 청크·제목 쪽 머리말 (e5 "passage: ")
 BATCH = 32                                # 임베딩 한 번에 보낼 글 수
 
 # ── 근거 고르기 ──

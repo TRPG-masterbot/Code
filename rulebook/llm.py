@@ -22,15 +22,37 @@ def tally(name):                    # 호출 수 1 올리기
         CALLS[name] += 1
 
 
-def embed(texts):                   # 글 여러 개 → 벡터 여러 개
-    res = session.post(
-        f"{base.OLLAMA_URL}/api/embed",
-        json={"model": base.EMBED_MODEL, "input": texts, "options": {"num_ctx": config.NUM_CTX}},
-        timeout=300,
-    )
-    res.raise_for_status()
+def embed(texts, kind="query"):     # 글 여러 개 → 벡터 여러 개 (kind: 질문 쪽 "query" / 청크·제목 쪽 "doc" → 모델이 요구하는 머리말)
+    head = config.QUERY_PREFIX if kind == "query" else config.DOC_PREFIX
+    texts = [head + t for t in texts]
+    if "/" in base.EMBED_MODEL:                 # 허깅페이스 이름 (예: intfloat/multilingual-e5-small) → 이 런타임 GPU에서 직접
+        vecs = local(texts)
+    else:                                       # Ollama 모델 (bge-m3 등)
+        res = session.post(
+            f"{base.OLLAMA_URL}/api/embed",
+            json={"model": base.EMBED_MODEL, "input": texts, "options": {"num_ctx": config.NUM_CTX}},
+            timeout=300,
+        )
+        res.raise_for_status()
+        vecs = res.json()["embeddings"]
     tally("임베딩")
-    return res.json()["embeddings"]
+    return vecs
+
+
+encoder = None                      # 허깅페이스 임베딩 모델 (쓸 때만 불러옴)
+encoded = None                      # 지금 불러온 모델 이름 (바뀌면 다시 불러옴)
+ENCLOCK = threading.Lock()
+
+
+def local(texts):                   # sentence-transformers 모델로 임베딩 (길이 1로 맞춤)
+    global encoder, encoded
+    with ENCLOCK:
+        if encoded != base.EMBED_MODEL:
+            from sentence_transformers import SentenceTransformer   # 쓸 때만 torch를 불러옴
+            encoder = SentenceTransformer(base.EMBED_MODEL)
+            encoded = base.EMBED_MODEL
+    vecs = encoder.encode(texts, normalize_embeddings=True, batch_size=config.BATCH, show_progress_bar=False)
+    return vecs.tolist()
 
 
 def post(messages, name, limit=None):   # LLM 호출 한 번 (번역·선택·검증·재시도 공통): 메시지 → 답 글

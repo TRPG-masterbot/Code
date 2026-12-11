@@ -1,6 +1,7 @@
 # 청크 읽기 · 임베딩 · Chroma · BM25 · 제목 벡터 (v1.9 Ex01 · Ex08 · Ex09-a · Ex13)
 # load()를 한 번 부르면 아래 값들이 채워짐. 다른 파일은 store.rulechunks처럼 꺼내 씀
 import os
+import re
 import json
 import hashlib
 import numpy as np
@@ -34,9 +35,10 @@ def read(path):                     # 청크 파일 → 규칙 청크만
 
 
 def vectors(chunks):                # 청크 임베딩: 로컬 → 데이터 저장소 → 새로 계산 순서로 찾기
-    # 청크 내용 지문: 청크가 한 글자라도 바뀌면 다른 파일 이름 → 옛 임베딩이 섞이지 않음
-    stamp = hashlib.md5("".join(c["text"] for c in chunks).encode("utf-8")).hexdigest()[:8]
-    name = f"{config.CHUNK_NAME}_{stamp}_emb.npy"
+    # 청크 내용 지문: 청크나 머리말이 한 글자라도 바뀌면 다른 파일 이름 → 옛 임베딩이 섞이지 않음
+    stamp = hashlib.md5((config.DOC_PREFIX + "".join(c["text"] for c in chunks)).encode("utf-8")).hexdigest()[:8]
+    tag = re.sub(r"[^\w.-]", "-", base.EMBED_MODEL)          # 모델 이름도 파일 이름에 (모델이 바뀌면 다른 파일): "qwen3-embedding:0.6b" → "qwen3-embedding-0.6b"
+    name = f"{config.CHUNK_NAME}_{stamp}_{tag}_emb.npy"
     path = os.path.join(base.LOCAL, name)
     print("임베딩 파일:", name)
 
@@ -52,7 +54,7 @@ def vectors(chunks):                # 청크 임베딩: 로컬 → 데이터 저
     vecs = []
     for i in tqdm(range(0, len(chunks), config.BATCH)):   # 32개씩 묶어서 요청
         batch = [c["text"] for c in chunks[i:i + config.BATCH]]
-        vecs += embed(batch)
+        vecs += embed(batch, "doc")
     result = np.array(vecs, dtype="float32")
     np.save(path, result)
     print("새로 계산:", result.shape, "→ 데이터 저장소 Min/에 올려 두면 다음 런타임부터 받아 씀")
@@ -108,7 +110,7 @@ def load():                         # 청크 파일을 읽고 검색 준비를 �
     vecs = []
     for i in range(0, len(heads), config.BATCH):
         batch = [c["meta"]["title"] for c in heads[i:i + config.BATCH]]
-        vecs += embed(batch)
+        vecs += embed(batch, "doc")
     headvec = np.array(vecs, dtype="float32")
     headvec = headvec / np.linalg.norm(headvec, axis=1, keepdims=True)   # 길이 1로 → 내적 = 코사인 유사도
     print("제목 수:", len(heads))
