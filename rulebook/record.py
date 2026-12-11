@@ -61,14 +61,6 @@ def judge(e, item):                 # evidence 결과 판정 → 정답 근거 /
     return "다른 근거"
 
 
-def second(state):                  # 고른 근거와 같이 넘길 후보: 검색 순서상 제목이 다른 첫 후보 (LLM 호출 없음, 평가용)
-    chosen = state["found"][state["n"] - 1]["meta"]["title"]
-    for c in state["found"]:
-        if not hit(c["meta"]["title"], chosen):
-            return c
-    return None
-
-
 def scores(normal, refusal):
     right = normal["정답 근거"]
     given = right + normal["다른 근거"] + refusal["통과(틀림)"]     # 근거를 낸 전체 (거절 제외)
@@ -181,7 +173,6 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
     bytype = {}                 # 질문 종류별 판정
     retried = 0                 # 재시도까지 간 질문 수
     rescued = 0                 # 재시도로 통과한 질문 수
-    paired = []                 # 근거 2개(고른 것 + 다음 후보)였다면 정답이 들어가는 "다른 근거" 문항
 
     start = time.time()
     for g in tqdm(devset):
@@ -199,10 +190,6 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
             if istable(g, titles):
                 tables[result] += 1
                 tableranks.append(r)
-            if result == "다른 근거":
-                c = second(state)
-                if c and any(hit(c["meta"]["title"], w) for w in wants(g)):
-                    paired.append((g["q"], e["title"], c["meta"]["title"]))
 
         kind = g.get("type", "기존")
         if kind not in bytype:
@@ -234,7 +221,6 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "거절(맞음)": refusal["거절(맞음)"], "통과(틀림)": refusal["통과(틀림)"],
         "precision": round(p, 3), "recall": round(r, 3), "F1": round(f, 3),
         "NDCG@5": round(sum(gains) / len(gains), 3),
-        "근거 2개 정답": normal["정답 근거"] + len(paired),   # 고른 것 + 다음 후보 안에 정답 (평가용, 호출 추가 없음)
         "표 질문": len(tableranks),
         "표 1등": counts(tableranks)[0],
         "표 정답 근거": tables["정답 근거"],
@@ -256,10 +242,6 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
           f"다른 근거 {normal['다른 근거']} / 거절 {normal['거절']}")
     print(f"[답 없는 질문] 거절(맞음) {refusal['거절(맞음)']} / 통과(틀림) {refusal['통과(틀림)']}")
     print(f"[근거] precision {p:.1%} / recall {r:.1%} / F1 {f:.1%} | NDCG@5 {row['NDCG@5']:.3f}")
-    pair = row["근거 2개 정답"]
-    print(f"[근거 2개] 고른 것 + 다음 후보 안에 정답 {pair} ({pair / n:.1%}) | 다른 근거 중 {len(paired)}개가 다음 후보로 정답")
-    for q, got, nxt in paired:
-        print(f"  {q} | 고른 것 {got} → 다음 후보 {nxt}")
     print(f"[표 질문 {len(tableranks)}개] 1등 {row['표 1등']} / 정답 근거 {row['표 정답 근거']}")
     print(f"[재시도] {retried}개 질문 → {rescued}개 통과 (상한 {config.MAX_RETRY}번)")
     print(f"질문당 {sec:.2f}초 | 호출 번역 {CALLS['번역']} · 선택·검증 {CALLS['선택·검증']} · 임베딩 {CALLS['임베딩']} | GPU {row['GPU MB']} MB")
