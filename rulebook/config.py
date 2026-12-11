@@ -5,6 +5,7 @@ FOLDER = "Min"                                # 데이터 저장소 안 내 폴�
 CHUNK_NAME = "rules"                          # 청크 파일: "rules_new" (v1.1, 표 글자 기반) / "rules" (v1.2, 표 비전)
 TABLE_NAME = "rules.jsonl"                    # 표 질문을 가를 때 쓰는 청크 파일 (meta에 table이 있는 v1.2)
 DEV_NAME = "golden_dev2.json"                 # 개발 질문 세트 149문항
+TEST_NAME = "golden_test.json"                # 테스트 질문 세트 60문항 (합성, 한 번만 재는 용도 → exam.py)
 LOG_NAME = "rulerag_log.csv"                  # 실험 기록 (평가할 때마다 한 줄)
 
 # ── 검색 ──
