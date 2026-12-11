@@ -29,9 +29,9 @@ def verify(question, chunk, translation):   # LLM 검증: 근거가 질문에 �
     return out.startswith(("예", "네", "yes", "Yes"))
 
 
-def match(texts, chunk):            # 근거 제목이 번역① 안에 그대로 있는지: "Prone" in "Prone condition effects" → True
+def match(texts, chunk):            # 근거 제목이 번역① 안에 있는지 (단어 끝 변화 허용): "Surprise" in "Surprised creature" → True
     t = norm(chunk["meta"]["title"])
-    if re.search(r"\b" + re.escape(t) + r"\b", texts[1].lower()):
+    if re.search(r"\b" + re.escape(t) + r"(s|es|d|ed|ing)?\b", texts[1].lower()):
         return True
     return False
 
