@@ -27,7 +27,7 @@ def embed(texts, kind="query"):     # 글 여러 개 → 벡터 여러 개 (kind
     texts = [head + t for t in texts]
     if "/" in base.EMBED_MODEL:                 # 허깅페이스 이름 (예: intfloat/multilingual-e5-small) → 이 런타임 GPU에서 직접
         vecs = local(texts)
-    else:                                       # Ollama 모델 (bge-m3 등)
+    else:                                       # Ollama 모델 (embeddinggemma, bge-m3 등)
         res = session.post(
             f"{base.OLLAMA_URL}/api/embed",
             json={"model": base.EMBED_MODEL, "input": texts, "options": {"num_ctx": config.NUM_CTX}},

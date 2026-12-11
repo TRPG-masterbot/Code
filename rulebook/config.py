@@ -16,8 +16,9 @@ RRF_C = 60                                # RRF 점수 = 비중 / (RRF_C + 순�
 NUM_CTX = 8192                            # 문맥 길이
 
 # ── 임베딩 (모델 이름은 common/config.py의 EMBED_MODEL. 실험할 땐 노트북에서 base.EMBED_MODEL만 바꿈, "/"가 있으면 허깅페이스 모델을 직접 불러옴) ──
-QUERY_PREFIX = ""                         # 질문 쪽 머리말 (모델이 요구할 때만: e5 "query: ")
-DOC_PREFIX = ""                           # 청크·제목 쪽 머리말 (e5 "passage: ")
+# 머리말은 모델 카드에 적힌 형식 그대로. 모델을 바꾸면 같이 바꾸기 (bge-m3는 둘 다 "", e5는 "query: " / "passage: ")
+QUERY_PREFIX = "task: search result | query: "    # 질문 쪽 머리말 (embeddinggemma)
+DOC_PREFIX = "title: none | text: "               # 청크·제목 쪽 머리말 (embeddinggemma)
 BATCH = 32                                # 임베딩 한 번에 보낼 글 수
 
 # ── 근거 고르기 ──
