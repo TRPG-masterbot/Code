@@ -31,7 +31,8 @@ def verify(question, chunk, translation):   # LLM 검증: 근거가 질문에 �
 
 def match(texts, chunk):            # 근거 제목이 번역① 안에 있는지 (단어 끝 변화 허용): "Surprise" in "Surprised creature" → True
     t = norm(chunk["meta"]["title"])
-    if re.search(r"\b" + re.escape(t) + r"(s|es|d|ed|ing)?\b", texts[1].lower()):
+    end = r"(s|es|d|ed|ing)?" if config.MATCH_ENDING else ""      # 끄면 기본 프로젝트처럼 제목 그대로만
+    if re.search(r"\b" + re.escape(t) + end + r"\b", texts[1].lower()):
         return True
     return False
 

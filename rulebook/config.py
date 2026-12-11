@@ -22,6 +22,7 @@ SELECT_CHARS = 300                        # 근거 고를 때 후보마다 보�
 RULE_CHARS = 4000                         # 원본 전체로 검증할 때 보여 줄 글자 수
 SELECT_HINT = True                        # 근거 고를 때 번역②(질문만 보고 추정한 룰북 항목)를 함께 보여 주기
 SELECT_CHAPTER = True                     # 후보 제목 옆에 장 이름 붙이기 (Spells, Magic Items, Rules Glossary …)
+MATCH_ENDING = True                       # 검증 제목 바로 통과에 단어 끝 변화 허용 (Surprise → surprised, 12-11 채택 · False면 기본 프로젝트와 같음)
 
 # ── 재시도 (검증에서 후보가 모두 떨어지면 다른 방식으로 다시 검색) ──
 MAX_RETRY = 1                             # 재시도 횟수 상한 (0이면 재시도 안 함 = v1.8과 같음)
