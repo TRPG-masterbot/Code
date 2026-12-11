@@ -23,6 +23,7 @@ heads = []          # (제목, 쪽)마다 첫 청크 하나
 headvec = None      # 제목 임베딩 (길이 1)
 parts = {}          # 나뉜 조각 모음: (제목, 쪽) → {조각 번호: 청크}
 done = False        # load()가 끝까지 마쳤는지 (rulechunks만 차고 중간에 멈춘 상태를 준비 완료로 보지 않게)
+built = None        # 준비할 때 쓴 (청크 파일, 임베딩 모델, 청크 머리말) → 설정이 바뀌면 다시 준비
 LOADLOCK = threading.Lock()     # 첫 질문이 동시에 여러 개 와도 준비는 한 번만
 
 def read(path):                     # 청크 파일 → 규칙 청크만
@@ -81,7 +82,7 @@ def collection(chunks, vecs):       # Chroma 컬렉션 (메모리에만, 있으�
 
 
 def load():                         # 청크 파일을 읽고 검색 준비를 모두 마치기
-    global rulechunks, emb, rulebase, bm25, heads, headvec, parts, done
+    global rulechunks, emb, rulebase, bm25, heads, headvec, parts, done, built
 
     # 데이터 저장소에서 청크 파일 받기 (평가용 파일은 record.py에서)
     data.fetch(config.FOLDER, [f"{config.CHUNK_NAME}.jsonl"])
@@ -127,11 +128,16 @@ def load():                         # 청크 파일을 읽고 검색 준비를 �
         parts[key][meta["part"]] = c
 
     done = True                                 # 끝까지 왔을 때만 준비 완료 (중간에 실패하면 다음 질문 때 처음부터 다시)
+    built = setting()
 
 
-def ready():                        # 준비가 안 됐으면 준비하기 (처음 한 번만, 이후엔 바로 넘어감)
+def setting():                      # 준비 결과를 좌우하는 설정: 하나라도 바뀌면 옛 벡터와 질문 벡터가 안 맞음
+    return (config.CHUNK_NAME, base.EMBED_MODEL, config.DOC_PREFIX)
+
+
+def ready():                        # 준비가 안 됐거나 설정이 바뀌었으면 준비하기 (그 밖엔 바로 넘어감)
     with LOADLOCK:
-        if not done:
+        if not done or built != setting():
             load()
 
 
