@@ -57,16 +57,16 @@ def chat(prompt, limit=None):       # 근거 선택·검증용 LLM 호출 (시�
     if limit:
         options["num_predict"] = limit             # 출력 길이 제한 (짧은 답용)
 
-    res = requests.post(
-        f"{base.OLLAMA_URL}/api/chat",
-        json={"model": base.GEN_MODEL,
-              "messages": [{"role": "system", "content": SYSTEM},
-                           {"role": "user", "content": prompt}],
-              "stream": False,
-              "think": False,
-              "options": options},
-        timeout=600,
-    )
+    model = config.SELECT_MODEL or base.GEN_MODEL  # 선택·검증만 다른 모델로 바꿀 수 있게
+    body = {"model": model,
+            "messages": [{"role": "system", "content": SYSTEM},
+                         {"role": "user", "content": prompt}],
+            "stream": False,
+            "options": options}
+    if model.startswith("qwen3"):                  # 생각 모드가 있는 모델만 끄기 (qwen2.5 등은 이 옵션이 없음)
+        body["think"] = False
+
+    res = requests.post(f"{base.OLLAMA_URL}/api/chat", json=body, timeout=600)
     res.raise_for_status()
     tally("선택·검증")
     return res.json()["message"]["content"]
