@@ -18,7 +18,6 @@ BATCH = 32                                # 임베딩 한 번에 보낼 글 수
 
 # ── 근거 고르기 ──
 GEN_SEED = 42                             # 같은 질문 → 같은 결과
-SELECT_MODEL = None                       # 근거 선택·검증 모델 (None이면 common의 GEN_MODEL, 번역은 항상 GEN_MODEL)
 SELECT_CHARS = 300                        # 근거 고를 때 후보마다 보여 줄 글자 수
 RULE_CHARS = 4000                         # 원본 전체로 검증할 때 보여 줄 글자 수
 SELECT_HINT = True                        # 근거 고를 때 번역②(질문만 보고 추정한 룰북 항목)를 함께 보여 주기
