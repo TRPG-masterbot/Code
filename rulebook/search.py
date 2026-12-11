@@ -4,7 +4,7 @@ import numpy as np
 from rulebook import rerank
 from rulebook import config, store
 from rulebook.llm import embed, pool
-from rulebook.translate import translate1, translate2, translate3
+from rulebook.translate import translate1, translate2
 
 
 def keyword(question, k=10):        # 키워드 검색 → 점수 높은 청크 k개
@@ -61,18 +61,11 @@ def retrieve(question, k=None):     # 최종 검색: 질문 → (청크 k개, [�
     wide = config.RERANK_POOL if config.RERANK else config.POOL_K       # 리랭커를 켜면 갈래마다 넉넉히 (20)
 
     job1 = pool.submit(translate1, question)
-    if config.CHAPTER_GUESS:
-        job2 = pool.submit(translate3, question)     # 번역② + 장 이름 (호출 수 같음)
-    else:
-        job2 = pool.submit(translate2, question)
+    job2 = pool.submit(translate2, question)
     job0 = pool.submit(semantic, question, wide)
 
     en1 = job1.result()
-    part = None                                      # 추정한 장 (CHAPTER_GUESS일 때만)
-    if config.CHAPTER_GUESS:
-        en2, part = job2.result()
-    else:
-        en2 = job2.result()
+    en2 = job2.result()
     first = job0.result()
 
     pair = semantic2([en1, en2], wide)
@@ -92,14 +85,9 @@ def retrieve(question, k=None):     # 최종 검색: 질문 → (청크 k개, [�
     lists = [items[:config.POOL_K] for items in full]   # 기존 6갈래는 그대로 5개씩 (리랭커 꺼져 있으면 지금과 같음)
     weights = config.SEARCH_WEIGHTS
 
-    candidates = merge(full, config.SEARCH_WEIGHTS, config.RERANK_POOL)   # 갈래를 합친 넓은 후보 (20)
     if config.RERANK:
+        candidates = merge(full, config.SEARCH_WEIGHTS, config.RERANK_POOL)
         lists.append(rerank.top(question, candidates, config.POOL_K))
         weights = weights + [config.RERANK_WEIGHT]
-
-    if part:                                         # 장 갈래: 넓은 후보 중 추정한 장의 청크만, 원래 순서대로 (거르지 않고 점수만 더함)
-        inside = [c for c in candidates if c["meta"]["h1"] == part]
-        lists.append(inside[:config.POOL_K])
-        weights = weights + [config.CHAPTER_WEIGHT]
 
     return merge(lists, weights, k), [question, en1, en2]
