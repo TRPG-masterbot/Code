@@ -150,6 +150,21 @@ def gpuname():                      # GPU 종류 (T4·L4 시간이 섞이지 않
 
 # ── 평가 · 기록 ──
 
+def tokens(n):                      # 단계별 질문당 호출·입력 토큰·출력 토큰·프롬프트 글자 수 출력 (상용 모델 비용 어림용)
+    print("[토큰] 질문당 | 단계: 호출 · 입력 토큰 · 출력 토큰 · 프롬프트 글자")
+    stages = []
+    for k in llm.TOKENS:
+        stage = k.rsplit(" ", 1)[0]
+        if stage not in stages:
+            stages.append(stage)
+    total = [0, 0, 0, 0]
+    for stage in stages:
+        row = [llm.TOKENS[f"{stage} {x}"] / n for x in ["호출", "입력", "출력", "글자"]]
+        total = [a + b for a, b in zip(total, row)]
+        print(f"  {stage:6}: {row[0]:.2f}번 · {row[1]:6.0f} · {row[2]:4.0f} · {row[3]:6.0f}")
+    print(f"  {'합계':6}: {total[0]:.2f}번 · {total[1]:6.0f} · {total[2]:4.0f} · {total[3]:6.0f}")
+
+
 def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파일에 한 줄 → (기록 한 줄, 직접 볼 문항)
     store.ready()                                      # 룰북 준비 (안 됐으면)
     names = []                                         # 평가용 파일 중 아직 안 받은 것만
@@ -163,6 +178,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
 
     ask3("안녕")                                       # 워밍업: 모델을 먼저 올려 둠 (시간에서 빠지게)
     llm.CALLS.clear()                                  # 호출 수는 평가 동안만 셈
+    llm.TOKENS.clear()                                 # 단계별 토큰도
 
     normal = Counter()          # 답 있는 질문: 정답 근거 / 다른 근거 / 거절
     refusal = Counter()         # 답 없는 질문: 거절(맞음) / 통과(틀림)
@@ -233,6 +249,8 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "재시도 호출": llm.CALLS["재시도"],                  # HyDE 가상 근거 (12-11 전 기록은 번역 호출에 섞여 있음)
         "선택·검증 호출": llm.CALLS["선택·검증"],
         "임베딩 호출": llm.CALLS["임베딩"],
+        "질문당 입력 토큰": round(sum(v for k, v in llm.TOKENS.items() if k.endswith(" 입력")) / len(devset)),
+        "질문당 출력 토큰": round(sum(v for k, v in llm.TOKENS.items() if k.endswith(" 출력")) / len(devset)),
         "GPU MB": gpumemory(),
     }
 
@@ -248,6 +266,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
     print(f"[재시도] {retried}개 질문 → {rescued}개 통과 (상한 {config.MAX_RETRY}번)")
     print(f"질문당 {sec:.2f}초 | 호출 번역 {llm.CALLS['번역']} · 재시도 {llm.CALLS['재시도']} · 선택·검증 {llm.CALLS['선택·검증']} · 임베딩 {llm.CALLS['임베딩']} | GPU {row['GPU MB']} MB")
 
+    tokens(len(devset))
     print("[종류별]")
     for kind, c in bytype.items():
         print(" ", kind, dict(c))

@@ -24,7 +24,7 @@ def verify(question, chunk, translation):   # LLM 검증: 근거가 질문에 �
     prompt = VERIFY_TEMPLATE.format(question=question, translation=translation,
                                     title=chunk["meta"]["title"],
                                     text=chunk["text"][:config.RULE_CHARS])
-    out = ask3(prompt)
+    out = ask3(prompt, "검증")
     out = re.sub(r"[\s\*'\"]", "", out)               # 공백·별표·따옴표 지우기
     return out.startswith(("예", "네", "yes", "Yes"))
 
