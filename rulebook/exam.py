@@ -1,4 +1,4 @@
-# 테스트 세트 평가 (golden_test.json: 개발셋과 겹치지 않는 합성 질문 60개)
+# 테스트 세트 평가 (golden_test.json: 개발셋과 겹치지 않는 합성 질문 110개, 12-14에 50개 추가)
 # 최종 구성을 한 번만 재는 용도. 이 결과를 보고 설정을 고치면 테스트 세트도 개발셋이 돼 버림
 from rulebook import config, record
 
