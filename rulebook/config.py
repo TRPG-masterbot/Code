@@ -4,7 +4,7 @@
 FOLDER = "Min"                                # 데이터 저장소 안 내 폴더
 CHUNK_NAME = "rules"                          # 청크 파일 rules.jsonl (데이터 v1.2: 표 비전 읽기 + 합자 수정)
 TABLE_NAME = "rules.jsonl"                    # 평가에서 표 질문을 가를 때 읽는 파일 (meta의 table, 지금은 청크 파일과 같음)
-DEV_NAME = "golden_dev2.json"                 # 개발 질문 세트 220문항 (답 있음 200 · 답 없음 20, 모두 한국어)
+DEV_NAME = "golden_dev2.json"                 # 개발 질문 세트 150문항 (답 있음 135 · 답 없음 15, 모두 한국어)
 TEST_NAME = "golden_test.json"                # 테스트 질문 세트 120문항 (합성 · 답 있음 100 · 답 없음 20, 점수 확인용 → exam.py)
 LOG_NAME = "rulerag_log.csv"                  # 실험 기록 (평가할 때마다 한 줄)
 
