@@ -19,11 +19,27 @@ VERIFY_TEMPLATE = """다음 D&D 규칙 질문과 근거입니다. 이 근거를 
 
 ### 답 (예/아니오)"""
 
+# 선택 단계가 고른 후보 검증용: '아니오' 조건을 뺀 판 (12-14 실험33·34: 정답 근거 114 → 119, 다른 근거 11 → 10)
+# 고르지 않은 나머지 후보는 위의 엄격한 판 그대로 (둘 다 이 판으로 하면 다른 근거 +1)
+PICK_TEMPLATE = """다음 D&D 규칙 질문과 근거입니다. 이 근거를 읽고 질문에 답할 수 있으면 '예', 아니면 '아니오'라고만 답하세요.
+질문은 한국어, 근거는 영어예요. 질문에 쓴 말과 근거의 이름이 달라도 같은 대상이면 '예'예요.
 
-def verify(question, chunk, translation):   # LLM 검증: 근거가 질문에 맞으면 True ("**예**" → True)
-    prompt = VERIFY_TEMPLATE.format(question=question, translation=translation,
-                                    title=chunk["meta"]["title"],
-                                    text=chunk["text"][:config.RULE_CHARS])
+### 질문
+{question}
+(영어 검색어: {translation})
+
+### 근거
+{title}: {text}
+
+### 답 (예/아니오)"""
+
+
+def verify(question, chunk, translation, template=None):   # LLM 검증: 근거가 질문에 맞으면 True ("**예**" → True)
+    if template is None:
+        template = VERIFY_TEMPLATE      # 기본은 엄격한 판 (노트북에서 바꾼 값도 반영)
+    prompt = template.format(question=question, translation=translation,
+                             title=chunk["meta"]["title"],
+                             text=chunk["text"][:config.RULE_CHARS])
     out = ask3(prompt)
     out = re.sub(r"[\s\*'\"]", "", out)               # 공백·별표·따옴표 지우기
     return out.startswith(("예", "네", "yes", "Yes"))
@@ -37,8 +53,8 @@ def match(texts, chunk):            # 근거 제목이 번역① 안에 있는�
     return False
 
 
-def verify2(question, chunk, texts):    # 근거 통과 여부: 제목이 번역①에 있으면 바로 통과, 아니면 LLM 검증
-    return match(texts, chunk) or verify(question, chunk, texts[1])
+def verify2(question, chunk, texts):    # 고른 근거 통과 여부: 제목이 번역①에 있으면 바로 통과, 아니면 LLM 검증 (고른 후보용 판)
+    return match(texts, chunk) or verify(question, chunk, texts[1], PICK_TEMPLATE)
 
 
 def pick(question, found, texts, n):    # 고른 근거부터 검증 → 처음 통과한 번호 (모두 실패면 None)
