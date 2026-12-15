@@ -12,6 +12,7 @@ import threading
 from common import config as base
 from common import data
 from rulebook import config
+from rulebook import llm
 from rulebook.llm import embed
 from rulebook.bm25 import BM25, tokenize
 
@@ -136,6 +137,7 @@ def setting():                      # 준비 결과를 좌우하는 설정: 하�
 
 
 def ready():                        # 준비가 안 됐거나 설정이 바뀌었으면 준비하기 (그 밖엔 바로 넘어감)
+    llm.login()                     # Gemini면 API 키를 여기서 한 번 받음 (노트북 준비 셀은 main 스레드라 입력창이 뜸)
     with LOADLOCK:
         if not done or built != setting():
             load()
