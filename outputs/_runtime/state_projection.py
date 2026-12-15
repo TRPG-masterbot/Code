@@ -2,6 +2,8 @@
 
 검색 결과나 인물 설정을 만들거나 선별하지 않습니다.
 """
+
+# 출력 — 배준호 · 마지막 수정: 2026-12-11 17:05 (한국시간)
 from copy import deepcopy
 import json
 from game.content import npc_name
@@ -71,6 +73,32 @@ def current_scene_context(payload):
 
 
 
+def current_equipped_items(engine):
+    """시작 장비 기록을 보존하며 현재 마법 장비의 착용·준비 상태를 읽습니다.
+
+    소유·착용·동조는 별개입니다. 장착 목록은 착용과 무기 준비만 나타내며,
+    마법 효과의 활성 여부는 엔진이 별도로 계산합니다. 조회로 상태를 바꾸지 않습니다.
+    """
+    equipped = deepcopy(engine.s.vars.get("setup", {}).get("equipped_items", {}))
+    if getattr(engine.c, "campaign_chapter_source", None) != "scenario_rag_preview":
+        return equipped
+    loadout = engine.s.vars.get("magic_loadout", {})
+    plain_shield = equipped.get("shield", 0) > 0 or engine.s.has_item("shield")
+    for identifier in ("shield", "shield_plus1", "mace_plus1", "cloak_elvenkind", "cloak_protection"):
+        equipped.pop(identifier, None)
+    if engine.hero.shield:
+        if loadout.get("shield") == "shield_plus1" and engine.s.has_item("shield_plus1"):
+            equipped["shield_plus1"] = 1
+        elif plain_shield:
+            equipped["shield"] = 1
+    if "mace_plus1" in engine.hero.weapons and engine.s.has_item("mace_plus1"):
+        equipped["mace_plus1"] = 1
+    cloak = loadout.get("cloak")
+    if cloak in {"cloak_elvenkind", "cloak_protection"} and engine.s.has_item(cloak):
+        equipped[cloak] = 1
+    return equipped
+
+
 def player_snapshot(engine):
     """실제 캐릭터·가방·장착 장비·사용 자원·행동 기록을 복사한 상태 자료를 만듭니다.
 
@@ -79,7 +107,7 @@ def player_snapshot(engine):
     hero = engine.hero
     item = lambda identifier, quantity: {"item_id": identifier,
         "item_name": engine.c.items.get(identifier, {}).get("name", identifier), "quantity": quantity}
-    equipped = engine.s.vars.get("setup", {}).get("equipped_items", {})
+    equipped = current_equipped_items(engine)
     # 원본 감사 로그의 events에는 열람한 카드 전문도 섞입니다. 모델에는 실행 ID만
     # 전달하고, 수량·위치·성공 여부는 현재 상태와 구조화된 이번 결과로 확인합니다.
     actions = [{"source_log_index": index, "action_id": row.get("choice"),

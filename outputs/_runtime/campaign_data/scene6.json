@@ -1,0 +1,974 @@
+{
+  "_source": "장면 6 · 종루와 결말 (초안 v1). 원본 분석 04-6. 방에 들어가면 원본 장면 묘사 카드가 자동 표시된다. source.type: original = 원본 카드 근거, supplement = 원본에 규칙이 없어 정한 것, adaptation = 1인 진행용 연결. 'say' 문장 중 원본 카드 문장이 아닌 것은 [보완] 서술.",
+  "_decisions": {
+    "K1": "결말은 종루 단에서 선택지로 낸다. 결말 1·3은 바로, 결말 2는 장면 5의 수문 닫기(sluice_closed) 후 열 분 전투(e2_hold).",
+    "K2": "일지 마지막 쪽을 보여 주면(bp_pages) 판정 없이 halvik_confessed.",
+    "K3": "할빅은 종루 단 첫 입장 때 합류.",
+    "K4": "결말 1 할빅 자원은 halvik_confessed 필요.",
+    "K5": "결말 1에서 물 빼기는 요구하지 않음.",
+    "K12": "Heroic Inspiration, Cloak of Protection 아이템은 구현하지 않음(flag만).",
+    "evidence": "증거 3종 = 단서 카드 열람(scn-s1-clue-hands, scn-s3-clue-tools) + 수문 구멍 확인(halvik_hole_found). 열람 기록으로 판정 [K9]. 도적 전용 카드를 못 본 일행은 증거가 줄어든다.",
+    "endings": "ending_toll / ending_drain / ending_flee 중 하나가 켜지면 다른 결말은 막힌다. 모든 결말은 end_scene으로 게임을 끝낸다."
+  },
+  "scene": 6,
+  "title": "종루와 결말",
+  "rooms": {
+    "belfry_stair": {
+      "name": "종루로 오르는 사슬 계단",
+      "scene": 6,
+      "exits": [
+        "bell_chamber",
+        "belfry_platform"
+      ],
+      "look_text": "종실 천장의 구멍에서 쇠사슬 나선 계단이 위로 감겨 올라간다. 폭은 한 사람이 겨우 지날 만하고, 난간은 삭아 늘어진 쇠사슬 한 줄뿐이다. 오를수록 종소리가 가까워지고, 소리가 일그러질 때마다 발밑 쇠가 떨린다. 이 계단에서는 아무것도 덮쳐 오지 않는다. 오를 사람만 있을 뿐이다."
+    },
+    "belfry_platform": {
+      "name": "종루 단",
+      "scene": 6,
+      "exits": [
+        "belfry_stair"
+      ],
+      "look_text": "종이 매달린 축 주위로 돌 단이 좁게 둘려 있다. 앞뒤로는 셋이 서겠지만 나란히는 한 사람뿐이다. 눈 아래 종의 아가리가 시커멓게 열려 있고, 한쪽에는 사슬 조작대와 타종용 망치가 놓여 있다. 빛이 없는데도 물 위에 그림자가 어른거리고, 벽 틈마다 봉인 너머의 찬 바람이 스며든다. 단의 가장자리 난간은 삭아 있어 밀리면 아래 종실 물속까지 떨어질 것이다.",
+      "on_enter": [
+        {
+          "effects": [
+            {
+              "show": "scn-s6-npc-halvik-arrives"
+            },
+            {
+              "say": "위에서 쇠 난간이 삐걱거리더니, 발소리가 뒤따라 올라온다. 곡괭이를 든 할빅이다. 한 손에는 밧줄과 등불을 들고 있다. 장면 3에서 버려진 것과 같은 곡괭이다."
+            }
+          ],
+          "source": {
+            "type": "supplement",
+            "ref": "[보완 K3] 할빅은 종실 도착 1d4턴 뒤 합류 → 종루 단 첫 입장 시 합류로 단순화"
+          }
+        }
+      ]
+    }
+  },
+  "choices": [
+    {
+      "id": "bs_hum",
+      "room": "belfry_stair",
+      "label": "바람 소리 사이로 낮게 섞인 소리에 귀를 기울인다",
+      "actor": "cls:wizard",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s6-clue-stair-hum"
+        },
+        {
+          "say": "바람 소리에 사람의 낮은 허밍이 섞여 있다. 종소리가 일그러질 때는 들리지 않고, 소리가 제대로 겹칠 때만 두 소리가 서로를 지운다. 허밍은 위가 아니라 종 쪽에서 올라온다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s6-clue-stair-hum (마법사 전용, 판정 없음)"
+      }
+    },
+    {
+      "id": "bs_wall",
+      "room": "belfry_stair",
+      "label": "계단 벽 안쪽의 손잡이 홈을 살핀다",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s6-clue-stair-wall"
+        },
+        {
+          "say": "벽 안쪽에 손잡이 홈이 아홉 개 파여 있다. 일곱 개는 손때로 반들거리고, 둘은 거의 닳지 않았다. 홈마다 여덟 시간 단위의 눈금이 새겨져 있다. 아홉이 번갈아 오르내리던 계단이다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s6-clue-stair-wall (판정 없음)"
+      }
+    },
+    {
+      "id": "bs_toll",
+      "room": "belfry_stair",
+      "label": "계단 위에서 울리는 종채 소리의 박자를 센다",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-v8-specter-toll"
+        },
+        {
+          "say": "종이 아니라 종채가 종을 두드리는 소리다. 세 번, 쉬고, 세 번. 올라갈수록 또렷해진다. 박자를 아는 사람이라면 이것이 누구를 부르는 소리인지 알 것이다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-specter-toll (판정 없음)"
+      }
+    },
+    {
+      "id": "bs_protect",
+      "room": "belfry_stair",
+      "label": "성수 한 병을 아껴 두고 보호의 기도를 한 사람에게 건다",
+      "actor": "cls:cleric",
+      "once": true,
+      "requires": {
+        "item": "holy_water"
+      },
+      "effects": [
+        {
+          "show": "scn-h-cleric-protection"
+        },
+        {
+          "flag": "protected_from_undead"
+        },
+        {
+          "say": "성수를 손끝에 적셔 기도문을 읊는다. 보이지 않는 막이 한 사람 위로 내려앉는다. 언데드가 이 사람을 공격할 때는 손이 무뎌질 것이다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-h-cleric-protection (성직자 전용, Protection from Evil and Good, 성수 소모). 주문 효과·성수 소모는 엔진에 없어 flag만 [요청]"
+      }
+    },
+    {
+      "id": "bp_stance",
+      "room": "belfry_platform",
+      "label": "좁은 단의 지형과 발 디딜 자리를 가늠한다",
+      "actor": "cls:fighter",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s6-clue-stance"
+        },
+        {
+          "say": "단이 좁아 둘 이상 나란히 서기 어렵고, 등 뒤는 열려 있다. 축 기둥을 등지면 덮쳐 올 수 있는 면이 하나 줄어든다. 난간이 삭아 있어 밀리면 이십 자 아래 물속으로 떨어진다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s6-clue-stance (전사 전용, 판정 없음)"
+      }
+    },
+    {
+      "id": "bp_voice",
+      "room": "belfry_platform",
+      "label": "조작대와 단의 구조, 벽의 문구를 읽는다",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s6-secret-voice"
+        },
+        {
+          "say": "조작대 옆 벽에 같은 기도문이 새겨져 있다. '내 목소리가 울리는 동안.' 비유가 아니었다. 종만 쳐서는 봉인이 서지 않는다. 종소리와 산 사람의 목소리가 겹쳐야 한다. 그러려면 산 사람이 단 위에 있어야 하고, 여덟 시간마다 교대해야 한다. 기계도, 녹음도, 죽은 자도 대신할 수 없다."
+        }
+      ],
+      "source": {
+        "type": "supplement",
+        "ref": "scn-s6-secret-voice (공개 태그 없음. 결말을 판단할 규칙이라 공개) [보완 H5]"
+      }
+    },
+    {
+      "id": "bp_shadows",
+      "room": "belfry_platform",
+      "label": "물 위에 어른거리는 그림자들을 자세히 들여다본다",
+      "once": true,
+      "effects": [
+        {
+          "say": "종실에서 맞서거나 피했던 그림자 셋이 물 위에 다시 모양을 드러낸다. 가장 작은 것은 아이의 키, 하나는 채석공의 넓은 어깨, 하나는 굽은 등을 한 땜장이다. 회랑의 물속에 누워 있던 것은 껍데기였다. 끌려온 생기가 이곳에서 그림자가 된 것이다. 봉인이 다시 서면 이들은 물속으로 가라앉아 다시 나오지 않을 것이다."
+        }
+      ],
+      "source": {
+        "type": "adaptation",
+        "ref": "scn-s5-secret-shadows (GM 전용 카드, 장면 6부터 공개) → 일행의 추론 문장으로 전달"
+      }
+    },
+    {
+      "id": "bp_pieces",
+      "room": "belfry_platform",
+      "label": "지금까지 알아낸 것들을 한자리에 맞춰 본다",
+      "once": true,
+      "effects": [
+        {
+          "say": "셋은 밤에 혼자 제 발로 밧줄을 걸고 내려갔다. 아무도 비명을 듣지 못했다. 물에 잠긴 종의 일그러진 소리가 봉인이 아니라 그 반대, 사람을 끌어당기는 소리였기 때문이다. 필사실 장부의 마지막 줄 '누가 치고 있는가'는 의문이 아니라 공포였다. 마지막 수도사는 자기밖에 남지 않았는데 종소리가 계속 나는 것을 들었다. 봉인에서 나온 것들이 수도사의 모습으로 종을 치고 있었다. 산 자의 목소리가 없는 가짜 종소리는 봉인을 되살리지 못한다."
+        }
+      ],
+      "source": {
+        "type": "adaptation",
+        "ref": "scn-s3-secret-why-walked, scn-s4-secret-ledger (GM 전용 카드, 장면 6부터 공개) → 일행의 추론 문장으로 전달"
+      }
+    },
+    {
+      "id": "bp_confront_3",
+      "room": "belfry_platform",
+      "label": "할빅에게 증거를 모두 내밀고 추궁한다 (손, 공구, 수문 바깥 구멍)",
+      "once": true,
+      "requires": {
+        "all": [
+          {
+            "all": [
+              {
+                "shown": "scn-s1-clue-hands"
+              },
+              {
+                "shown": "scn-s3-clue-tools"
+              },
+              {
+                "flag": "halvik_hole_found"
+              }
+            ]
+          },
+          {
+            "not": {
+              "flag": "halvik_confessed"
+            }
+          }
+        ]
+      },
+      "before": [
+        {
+          "show": "scn-q8-check-confront"
+        }
+      ],
+      "effects": [
+        {
+          "flag": "halvik_confessed"
+        },
+        {
+          "show": "scn-q8-npc-halvik-ally"
+        },
+        {
+          "say": "손의 흔적, 'H'를 새긴 공구, 수문 바깥의 구멍을 차례로 내민다. 할빅은 한마디도 못 하고 곡괭이를 놓는다. 곡괭이가 돌바닥에 부딪혀 크게 울린다. '내가 판 구멍이오. 내가 닫을 수 있으면 닫겠소.' 밧줄과 등불을 내밀며 그는 더는 숨기지 않는다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q8-check-confront (증거 3개: 판정 없이 무너짐) → halvik_confessed"
+      }
+    },
+    {
+      "id": "bp_confront_2",
+      "room": "belfry_platform",
+      "label": "할빅에게 둘 이상의 증거를 내밀고 추궁한다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "all": [
+          {
+            "any": [
+              {
+                "all": [
+                  {
+                    "shown": "scn-s1-clue-hands"
+                  },
+                  {
+                    "shown": "scn-s3-clue-tools"
+                  }
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "shown": "scn-s1-clue-hands"
+                  },
+                  {
+                    "flag": "halvik_hole_found"
+                  }
+                ]
+              },
+              {
+                "all": [
+                  {
+                    "shown": "scn-s3-clue-tools"
+                  },
+                  {
+                    "flag": "halvik_hole_found"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "not": {
+              "all": [
+                {
+                  "shown": "scn-s1-clue-hands"
+                },
+                {
+                  "shown": "scn-s3-clue-tools"
+                },
+                {
+                  "flag": "halvik_hole_found"
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "flag": "halvik_confessed"
+            }
+          }
+        ]
+      },
+      "before": [
+        {
+          "show": "scn-q8-check-confront"
+        }
+      ],
+      "check": {
+        "ability": "cha",
+        "skill": "persuasion",
+        "dc": 12
+      },
+      "success": [
+        {
+          "flag": "halvik_confessed"
+        },
+        {
+          "show": "scn-q8-npc-halvik-ally"
+        },
+        {
+          "say": "증거 둘을 나란히 놓고 이름을 부른다. 할빅의 눈이 흔들린다. 처음에는 화를 내려다가, 입술이 떨리며 무너진다. '내가 판 구멍이오. 내가 닫을 수 있으면 닫겠소.'"
+        }
+      ],
+      "failure": [
+        {
+          "say": "할빅은 화를 낸다. '그건 누구든 만들 수 있는 흔적이오!' 하지만 손은 떨리고 있다. 다시 추궁해 볼 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q8-check-confront (증거 2개: 설득 DC 12)"
+      }
+    },
+    {
+      "id": "bp_confront_1",
+      "room": "belfry_platform",
+      "label": "할빅에게 증거 하나를 내밀고 추궁한다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "all": [
+          {
+            "any": [
+              {
+                "shown": "scn-s1-clue-hands"
+              },
+              {
+                "shown": "scn-s3-clue-tools"
+              },
+              {
+                "flag": "halvik_hole_found"
+              }
+            ]
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "all": [
+                    {
+                      "shown": "scn-s1-clue-hands"
+                    },
+                    {
+                      "shown": "scn-s3-clue-tools"
+                    }
+                  ]
+                },
+                {
+                  "all": [
+                    {
+                      "shown": "scn-s1-clue-hands"
+                    },
+                    {
+                      "flag": "halvik_hole_found"
+                    }
+                  ]
+                },
+                {
+                  "all": [
+                    {
+                      "shown": "scn-s3-clue-tools"
+                    },
+                    {
+                      "flag": "halvik_hole_found"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "not": {
+              "flag": "halvik_confessed"
+            }
+          }
+        ]
+      },
+      "before": [
+        {
+          "show": "scn-q8-check-confront"
+        }
+      ],
+      "check": {
+        "ability": "cha",
+        "skill": "persuasion",
+        "dc": 15
+      },
+      "success": [
+        {
+          "flag": "halvik_confessed"
+        },
+        {
+          "show": "scn-q8-npc-halvik-ally"
+        },
+        {
+          "say": "하나뿐인 증거로 몰아붙이자 할빅의 어깨가 천천히 꺼진다. 오래 참아 온 숨이 터지듯 그가 입을 연다. '내가 판 구멍이오. 내가 닫을 수 있으면 닫겠소.'"
+        }
+      ],
+      "failure": [
+        {
+          "say": "할빅은 목소리를 높인다. '증거라는 게 겨우 그거요?' 아직 부족하다. 다른 증거를 더 모으거나 다시 추궁해 볼 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q8-check-confront (증거 1개: 설득 DC 15)"
+      }
+    },
+    {
+      "id": "bp_pages",
+      "room": "belfry_platform",
+      "label": "할빅에게 밀랍 병의 일지 마지막 쪽을 보여 준다",
+      "once": true,
+      "requires": {
+        "all": [
+          {
+            "flag": "found_last_pages"
+          },
+          {
+            "not": {
+              "flag": "halvik_confessed"
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "show": "scn-v8-halvik-neglect"
+        },
+        {
+          "flag": "halvik_confessed"
+        },
+        {
+          "show": "scn-q8-npc-halvik-ally"
+        },
+        {
+          "say": "할빅은 마지막 쪽을 끝까지 읽는다. 변명하지 않는다. '들었소. 그날 밤 우물가에서 다 들었소. 밧줄은 창고에 쌓여 있었고 도르래는 우물가에 서 있었소. 걸기만 하면 됐는데, 나는 걸지 않았소.' 그는 사고가 드러나는 것보다 그들이 살아 올라와 자기를 보는 것이 더 두려웠다고 말한다. 마을에는 자기 입으로 알리겠다고 한다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-halvik-neglect (found_last_pages). [보완 K2] 판정 없이 halvik_confessed로 본다"
+      }
+    },
+    {
+      "id": "bp_sera",
+      "room": "belfry_platform",
+      "label": "인형을 쥔 채 세라를 맞이한다",
+      "once": true,
+      "requires": {
+        "all": [
+          {
+            "flag": "halvik_confessed"
+          },
+          {
+            "any": [
+              {
+                "item": "rina_doll"
+              },
+              {
+                "flag": "got_rina_doll"
+              }
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "sera_pledge"
+        },
+        {
+          "show": "scn-q9-npc-sera-arrives"
+        },
+        {
+          "say": "할빅을 따라 내려온 세라가 일행의 손에 들린 인형을 알아본다. 리나가 어디 있었고 무엇이 되었는지 울지 않고 끝까지 듣는다. '이 마을에서 한 사람씩 올라가겠어요. 내가 처음이 될게요.'"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q9-npc-sera-arrives (sera_pledge = got_rina_doll AND halvik_confessed)"
+      }
+    },
+    {
+      "id": "bp_answer",
+      "room": "belfry_platform",
+      "label": "할빅에게 칼릭의 이름을 부르게 한다",
+      "once": true,
+      "requires": {
+        "all": [
+          {
+            "flag": "found_last_pages"
+          },
+          {
+            "flag": "halvik_confessed"
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "answered_the_call"
+        },
+        {
+          "say": "할빅이 종 앞에 서서 이름을 부른다. '칼릭, 내가 왔소. 밧줄을 내리지 못했소.' 단 위의 공기가 가라앉는다. 응답을 기다리던 무언가가 숨을 내쉬는 것 같다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-ending-answer (answered_the_call = found_last_pages AND halvik_confessed)"
+      }
+    },
+    {
+      "id": "bp_touch",
+      "room": "belfry_platform",
+      "label": "종과 조작대에 손을 댄다",
+      "requires": {
+        "all": [
+          {
+            "not": {
+              "flag": "specter_resolved"
+            }
+          },
+          {
+            "not": {
+              "flag": "answered_the_call"
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "say": "손이 종의 조작대에 닿는 순간 물 위의 그림자가 일제히 솟는다. 수도복 차림에 얼굴이 없는 형체가 종채를 쥔 팔을 들어 올린다. 세 번, 쉬고, 세 번."
+        },
+        {
+          "combat": "specter",
+          "on_victory": [
+            {
+              "flag": "specter_resolved"
+            },
+            {
+              "say": "망령이 흩어지며 종채가 바닥에 떨어진다. 얼굴 없는 형체가 마지막 순간 무언가에 고개를 끄덕인 것 같았다."
+            }
+          ]
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s6-monster-specter (촉발: 일행이 종에 손을 댐). answered_the_call이면 응답을 받은 망령은 공격하지 않음(scn-v8-ending-answer)"
+      }
+    },
+    {
+      "id": "bp_touch_answered",
+      "room": "belfry_platform",
+      "label": "종과 조작대에 손을 댄다",
+      "requires": {
+        "all": [
+          {
+            "flag": "answered_the_call"
+          },
+          {
+            "not": {
+              "flag": "specter_resolved"
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "specter_resolved"
+        },
+        {
+          "say": "손이 조작대에 닿자 얼굴 없는 형체가 일어서지만, 종채를 든 팔은 천천히 내려간다. 응답을 받은 칼릭의 마지막 기다림이 멈춘다. 망령은 더 이상 치지 않는다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-ending-answer (응답을 받은 망령은 타종을 멈추고 공격하지 않음)"
+      }
+    },
+    {
+      "id": "e1_rota",
+      "room": "belfry_platform",
+      "label": "마을 아홉 명이 여덟 시간씩 돌아가며 종을 치게 한다 (교대표)",
+      "actor": "party",
+      "requires": {
+        "all": [
+          {
+            "flag": "specter_resolved"
+          },
+          {
+            "flag": "found_rota"
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "flag": "ending_toll"
+                },
+                {
+                  "flag": "ending_drain"
+                },
+                {
+                  "flag": "ending_flee"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "ending_toll"
+        },
+        {
+          "gold_cp": 10000
+        },
+        {
+          "show": "scn-s6-ending-toll"
+        },
+        {
+          "show": "scn-q3-ending-rota"
+        },
+        {
+          "show": "scn-v8-ending-answer"
+        },
+        {
+          "show": "scn-e-reward-toll"
+        },
+        {
+          "say": "할빅이 첫 당번으로 단에 오른다. 종이 울리고, 목소리가 겹치고, 봉인이 숨을 돌린다. 그림자들이 물속으로 가라앉는다. 마을 사람 아홉이 여덟 시간씩 돌아가며 맡는 약속이 서고, 일행은 내려가도 된다. 구원이 아니라 약속이다. 마을은 대대로 이 의무를 질 것이다. 사례금 100 gp와 여관 무료 숙박이 약속된다."
+        },
+        {
+          "end_scene": "결말 1 — 종을 울린다 (교대표: 마을이 교대한다)"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q3-ending-rota (found_rota: 결말 1, 일행이 남지 않음), scn-s6-ending-toll, scn-e-reward-toll"
+      }
+    },
+    {
+      "id": "e1_sera",
+      "room": "belfry_platform",
+      "label": "세라와 마을 사람들이 순번을 정해 종을 치게 한다 (세라의 서약)",
+      "actor": "party",
+      "requires": {
+        "all": [
+          {
+            "flag": "specter_resolved"
+          },
+          {
+            "flag": "sera_pledge"
+          },
+          {
+            "not": {
+              "flag": "found_rota"
+            }
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "flag": "ending_toll"
+                },
+                {
+                  "flag": "ending_drain"
+                },
+                {
+                  "flag": "ending_flee"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "ending_toll"
+        },
+        {
+          "gold_cp": 10000
+        },
+        {
+          "show": "scn-s6-ending-toll"
+        },
+        {
+          "show": "scn-q9-ending-pledge"
+        },
+        {
+          "show": "scn-v8-ending-answer"
+        },
+        {
+          "show": "scn-e-reward-toll"
+        },
+        {
+          "say": "세라가 첫 당번으로 단에 오른다. 종이 울리고, 목소리가 겹쳐 봉인이 선다. 교대표는 없으니 마을 여섯 명이 우선 순번을 정한다. 이틀 반이 지나면 순환이 시작된다. 약속은 지켜지지만 오래 가기는 어려울지 모른다. 일행은 남지 않아도 된다. 사례금 100 gp가 약속된다."
+        },
+        {
+          "end_scene": "결말 1 — 종을 울린다 (세라의 서약)"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q9-ending-pledge (sera_pledge, 교대표 없음: 6명이 순번, 오래 가기 어려움), scn-e-reward-toll"
+      }
+    },
+    {
+      "id": "e1_halvik",
+      "room": "belfry_platform",
+      "label": "할빅이 첫 당번으로 남아 종을 치게 한다",
+      "actor": "party",
+      "requires": {
+        "all": [
+          {
+            "flag": "specter_resolved"
+          },
+          {
+            "flag": "halvik_confessed"
+          },
+          {
+            "not": {
+              "flag": "found_rota"
+            }
+          },
+          {
+            "not": {
+              "flag": "sera_pledge"
+            }
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "flag": "ending_toll"
+                },
+                {
+                  "flag": "ending_drain"
+                },
+                {
+                  "flag": "ending_flee"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "ending_toll"
+        },
+        {
+          "gold_cp": 10000
+        },
+        {
+          "show": "scn-s6-ending-toll"
+        },
+        {
+          "show": "scn-v8-ending-answer"
+        },
+        {
+          "show": "scn-e-reward-toll"
+        },
+        {
+          "say": "'내가 하겠소.' 할빅이 단에 서서 망치를 쥔다. 종이 울리고, 그의 목소리가 종소리에 겹친다. 봉인이 즉시 회복되고 그림자들이 물속으로 가라앉는다. 여덟 시간 뒤 교대가 와야 그는 내려올 수 있다. 마을이 당번을 짜야 한다. 속죄가 시작된다. 사례금 100 gp가 약속된다."
+        },
+        {
+          "end_scene": "결말 1 — 종을 울린다 (할빅이 남는다)"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s6-ending-toll (할빅이 자원하면 속죄), scn-e-reward-toll. K4: halvik_confessed 필요"
+      }
+    },
+    {
+      "id": "e1_self",
+      "room": "belfry_platform",
+      "label": "일행 중 한 사람이 단에 남아 종을 친다",
+      "actor": "party",
+      "requires": {
+        "all": [
+          {
+            "flag": "specter_resolved"
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "flag": "ending_toll"
+                },
+                {
+                  "flag": "ending_drain"
+                },
+                {
+                  "flag": "ending_flee"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "ending_toll"
+        },
+        {
+          "gold_cp": 10000
+        },
+        {
+          "show": "scn-s6-ending-toll"
+        },
+        {
+          "show": "scn-v8-ending-answer"
+        },
+        {
+          "show": "scn-e-reward-toll"
+        },
+        {
+          "say": "단에 남기로 한다. 망치를 쥐고 종을 치며 소리를 낸다. 종소리와 목소리가 겹치는 순간 봉인이 서고, 그림자들이 물속으로 가라앉는다. 마을은 구원받는다. 하지만 여덟 시간 뒤 교대가 올 때까지, 어쩌면 그 뒤로도, 이 사람의 삶은 종에 묶인다. 사례금은 약속되었지만 쓸 사람이 단에 남았다."
+        },
+        {
+          "end_scene": "결말 1 — 종을 울린다 (일행이 남는다)"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s6-ending-toll (일행이 남으면 캠페인 종료), scn-e-reward-toll [K8: 남은 캐릭터의 엔딩 처리]"
+      }
+    },
+    {
+      "id": "e2_hold",
+      "room": "belfry_platform",
+      "label": "수문이 닫힌 채 물이 빠지는 열 분을 버텨 낸다",
+      "actor": "party",
+      "requires": {
+        "all": [
+          {
+            "flag": "sluice_closed"
+          },
+          {
+            "not": {
+              "flag": "ending_drain"
+            }
+          },
+          {
+            "not": {
+              "any": [
+                {
+                  "flag": "ending_toll"
+                },
+                {
+                  "flag": "ending_drain"
+                },
+                {
+                  "flag": "ending_flee"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "say": "아래에서 수문이 닫히는 소리가 올라온다. 물이 빠지기 시작하면서 종의 아가리가 서서히 공기 중으로 드러난다. 그와 동시에 그림자와 망령이 일제히 덤벼든다!"
+        },
+        {
+          "combat": "ending2_hold",
+          "on_victory": [
+            {
+              "flag": "ending_drain"
+            },
+            {
+              "gold_cp": 15000
+            },
+            {
+              "show": "scn-s6-ending-drain"
+            },
+            {
+              "show": "scn-v8-ending-answer"
+            },
+            {
+              "show": "scn-e-reward-drain"
+            },
+            {
+              "flag": "got_cloak_of_protection"
+            },
+            {
+              "say": "마지막 형체가 흩어질 무렵, 물이 완전히 빠진다. 종의 아가리가 공기 중에 드러나고, 바람이 종을 건드린다. 누가 치지 않아도 종이 스스로 울리기 시작한다. 당번이 필요 없다. 아무도 남지 않아도 된다. 사례금 150 gp와 단 아래 보관함의 수도원 유산이 일행의 몫이다."
+            },
+            {
+              "end_scene": "결말 2 — 수문을 복구한다"
+            }
+          ]
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s6-ending-drain (기어 두 개 + 10분 전투). 장면 5의 sluice_closed(수문 닫기)를 전제로, 열 분 전투는 여기서 [보완 K11]. 답신이면 망령은 빠짐"
+      }
+    },
+    {
+      "id": "e3_flee",
+      "room": "belfry_platform",
+      "label": "봉인을 포기하고 지상으로 올라간다",
+      "actor": "party",
+      "requires": {
+        "all": [
+          {
+            "not": {
+              "any": [
+                {
+                  "flag": "ending_toll"
+                },
+                {
+                  "flag": "ending_drain"
+                },
+                {
+                  "flag": "ending_flee"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "ending_flee"
+        },
+        {
+          "show": "scn-s6-ending-flee"
+        },
+        {
+          "show": "scn-e-reward-flee"
+        },
+        {
+          "say": "종도, 단도 뒤로하고 계단을 내려간다. 일행이 지상에 닿는 순간 마을 우물에서 검은 물이 솟구친다. 에코 타운은 한 달 안에 비워지고, 지도에서 이름이 지워진다. 할빅은 따라오지 않고 단에 남아 종을 치기 시작한다. 며칠 뒤, 종소리가 멎는다."
+        },
+        {
+          "end_scene": "결말 3 — 포기하고 올라간다"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s6-ending-flee, scn-e-reward-flee (결말 3: 선금 50 gp 외에 얻는 것 없음)"
+      }
+    }
+  ]
+}

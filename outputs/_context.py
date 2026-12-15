@@ -1,6 +1,6 @@
 # 출력 기능 실행 관리
 # 핵심 소스의 모델·대화 기록·잠금을 같은 실행 공간에서 관리합니다.
-# 출력 — 배준호 · 마지막 수정: 2026-12-09 11:59 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-10 09:41 (한국시간)
 from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
@@ -94,7 +94,6 @@ class OutputContext:
         self._bound = False
         self._api = None
         self._model_prepared = False
-        self._support_loaded = set()
         module = types.ModuleType(_MODULE_NAME)
         module.__file__ = str(self.source_path / "configuration.py")
         self.namespace = module.__dict__
@@ -108,7 +107,6 @@ class OutputContext:
                                   "manifest_sha256": manifest_sha,
                                   "baseline_version": config.BASELINE_VERSION,
                               })
-        self.namespace["_bae_load_output_support"] = self._load_support
         sys.modules[_MODULE_NAME] = module
         runtime_text = str(self.runtime_path)
         added_path = runtime_text not in sys.path
@@ -131,19 +129,6 @@ class OutputContext:
         linecache.cache[str(path)] = (len(source), None, source.splitlines(True), str(path))
         exec(compile(source, str(path), "exec"), self.namespace)
 
-    def _load_support(self, name):
-        name = name.removesuffix(".py")
-        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) is None:
-            raise ValueError("잘못된 출력 보조 모듈 이름입니다.")
-        if name in self._support_loaded:
-            return
-        path = self.runtime_path / "output_helpers" / (name + ".py")
-        expected = self.manifest["files"].get("output_helpers/" + name + ".py")
-        raw = path.read_bytes()
-        if expected is None or _sha(raw) != expected["sha256"]:
-            raise RuntimeError("확인한 버전에 없는 출력 보조 코드입니다: " + name)
-        self._execute(path)
-        self._support_loaded.add(name)
 
     def bind(self, search_rag, handoff_builder, scenario_cards=None, can_search=None, *, settings=None):
         """현재 팀의 검색·전달 JSON·공개 조건 함수를 명시적으로 연결합니다."""
@@ -179,7 +164,7 @@ class OutputContext:
             existing_guard = sys.modules.get("response_guard")
             if existing_guard is not None and getattr(existing_guard, "_outputs_context", None) is not self:
                 raise RuntimeError("다른 출력 버전의 응답 검사기가 있습니다. 새 런타임에서 연결하세요.")
-            self._load_support("gui_bridge")
+            self.namespace["_define_gui_bridge"]()
             self.namespace["_BAE_TEST_MODE"] = True
             try:
                 self.namespace["_bae_connect_and_open"](self.namespace)

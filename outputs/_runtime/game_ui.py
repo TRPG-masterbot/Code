@@ -1,3 +1,4 @@
+# 출력 — 배준호 · 마지막 수정: 2026-12-11 17:05 (한국시간)
 """Gradio 화면과 게임 처리 함수를 연결합니다.
 
 입력: 모델·검색 함수가 담긴 api와, 화면에서 받은 입력문·선택지 ID·접속 토큰입니다.
@@ -28,16 +29,16 @@ from game.content import npc_name
 from game.engine import fmt_money
 from game.model import ABILITY_KO
 from gameplay import GameEngine, PlaySessions
-from campaign_extension import extend_campaign
-from portrait_view import register_portraits, present_messages, ACTION_ICON_SVG, SEND_ICON_SVG
-from play_view import (action_entries, inventory_panel, dice_panel, encounter_panel, journey_panel,
-                       discovery_data, discovery_samples, discovery_overview, discovery_actions, scene_background, people_panel)
+from campaign import extend_campaign
+from views import register_portraits, present_messages, ACTION_ICON_SVG, SEND_ICON_SVG
+from views import action_entries, inventory_panel, dice_panel, encounter_panel, journey_panel, discovery_data, discovery_samples, discovery_overview, discovery_actions, scene_background, people_panel
 from diagnostic_export import build_copy_report, build_plain_conversation
-from diagnostic_capture import public_snapshot
-from diagnostics_live import RequestDiagnostics, current_request_id, current_stage
-from action_requirements import equipment_requirements_panel
-from combat_feedback import CombatFeedbackTracker
-from interface_view import notification_markup, action_plan, plan_markup
+from diagnostic_export import public_snapshot
+from diagnostic_export import RequestDiagnostics, current_request_id, current_stage
+from actions import equipment_requirements_panel
+from state_projection import current_equipped_items
+from views import CombatFeedbackTracker
+from views import notification_markup, action_plan, plan_markup
 
 
 COPY_CONVERSATION_JS = """async (text) => {
@@ -798,7 +799,7 @@ def character_sheet(engine, content):
     if hero.concentration:
         rows += ["", "**집중 중:** " + content.rules["spells"].get(hero.concentration, {}).get("name", hero.concentration)]
     # 가방에는 탐사 중 꺼내 쓰는 물품을, 캐릭터 시트에는 별도 장착 장비를 표시합니다.
-    equipped = engine.s.vars.get("setup", {}).get("equipped_items", {})
+    equipped = current_equipped_items(engine)
     if equipped:
         rows += ["", "**장착 장비:** " + " · ".join(
             f"{content.items[item]['name']} {quantity}개" for item, quantity in equipped.items() if quantity > 0)]
@@ -834,6 +835,51 @@ def map_markup(locations):
     if not cards:
         return '<p style="color:#bdd5c9">현재 공개된 지도 정보가 없습니다.</p>'
     return '<div class="trpg-map-grid">' + "".join(cards) + '</div>'
+
+
+# 방법 목록은 브라우저 테마와 관계없이 게임 화면의 색상을 사용합니다.
+GAME_LAYOUT_CSS += """
+:is(#game-plan-method,#game-check-method) {
+    --background-fill-primary:#17282d;--background-fill-secondary:#30484d;
+    --input-background-fill:#1c2c31;--input-background-fill-focus:#233b41;
+    --input-border-color-focus:#c6b178;--body-text-color:#f1eee4;
+    --body-text-color-subdued:#b8c7c5;color:#f1eee4!important;
+}
+:is(#game-plan-method,#game-check-method) .options {
+    background:#17282d!important;color:#f1eee4!important;border:1px solid #718681!important;
+}
+:is(#game-plan-method,#game-check-method) [role="option"] {
+    color:#f1eee4!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.5!important;
+}
+:is(#game-plan-method,#game-check-method) [role="option"]:is(:hover,.active,[aria-selected="true"]) {
+    background:#30484d!important;color:#fff8dd!important;
+}
+:is(#game-plan-method,#game-check-method) input[role="combobox"] {
+    color:#f1eee4!important;caret-color:#f1eee4;
+}
+:is(#game-plan-method,#game-check-method) .icon-wrap {color:#dccb9a!important;}
+#game-plan-controls {flex-wrap:wrap!important;align-items:flex-end!important;gap:6px!important;}
+#game-plan-controls>.form {flex:1 1 240px!important;min-width:0!important;}
+#game-plan-commit {flex:0 0 auto!important;min-width:128px!important;min-height:40px!important;white-space:nowrap!important;word-break:keep-all!important;}
+"""
+
+
+# 판정·취소 버튼은 입력창의 아이콘 버튼과 별도 너비를 사용합니다.
+GAME_LAYOUT_CSS += """
+#game-pending-controls {display:flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:flex-start;gap:6px!important;}
+#game-pending-controls>button {flex:0 0 auto!important;min-width:96px!important;min-height:38px!important;width:auto!important;white-space:nowrap!important;word-break:keep-all!important;}
+#game-cancel-pending {align-items:center;justify-content:center;min-width:96px!important;padding:7px 12px!important;}
+#game-unified-composer {align-items:end!important;gap:6px!important;}
+#game-input-help {padding:0 3px!important;margin:0!important;min-height:0!important;}
+#game-input-help .html-container {display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px 16px;min-height:0!important;padding:0!important;font-size:12px!important;line-height:1.6!important;color:#bfcecb!important;}
+#game-input-help .game-input-keys {white-space:nowrap;color:#d9d1b8;}
+#game-dice details {width:100%;box-sizing:border-box;line-height:1.6;}
+#game-dice summary {min-height:30px;display:list-item;cursor:pointer;padding:4px 0;white-space:normal;}
+@media(max-width:560px) {
+ #game-pending-controls>button {min-height:40px!important;}
+ #game-input-help .html-container {font-size:11px!important;}
+}
+"""
 
 
 def build_game_demo(api):
@@ -1877,11 +1923,11 @@ def build_game_demo(api):
                                 pending = gr.HTML("", visible=False, elem_id="game-dice")
                                 check_method = gr.Dropdown(choices=[], value=None, label="판정 방법 · 수정치와 난이도",
                                                            visible=False, elem_id="game-check-method")
-                                with gr.Row(elem_classes="game-composer"):
+                                with gr.Row(elem_classes="game-composer", elem_id="game-pending-controls"):
                                     roll_button = gr.Button("🎲 주사위 굴리기", variant="primary", visible=False)
                                     dev_roll_success_button = gr.Button("개발자 검사 · 성공", size="sm", visible=False)
                                     dev_roll_failure_button = gr.Button("개발자 검사 · 실패", size="sm", visible=False)
-                                    cancel_button = gr.Button("다른 선택", size="sm", visible=False, scale=0, min_width=90)
+                                    cancel_button = gr.Button("다른 선택", size="sm", visible=False, scale=0, min_width=96, elem_id="game-cancel-pending")
                                 recommendations = gr.Dataset(components=["textbox"], type="values", samples=[],
                                                              label="이어서 할 말과 행동", elem_id="game-recommendations",
                                                              layout="gallery", samples_per_page=3, visible=False)
@@ -1889,7 +1935,7 @@ def build_game_demo(api):
                                                                    label="행동 추천", elem_id="game-action-recommendations",
                                                                    layout="gallery", samples_per_page=3, visible=False)
                             with gr.Row(elem_classes="game-composer", elem_id="game-unified-composer"):
-                                message = gr.Textbox(label="말 또는 행동", placeholder="말을 건네거나 **행동**을 입력하세요",
+                                message = gr.Textbox(label="말 또는 행동", placeholder="말을 건네거나 행동을 입력하세요",
                                                      lines=1, max_lines=3, show_label=False, container=False,
                                                      scale=1, min_width=0, elem_id="game-message", elem_classes="game-input")
                                 action_send_button = gr.Button("행동 표시 추가", scale=0, min_width=0, size="sm",
@@ -1900,8 +1946,8 @@ def build_game_demo(api):
                             action_message = gr.Textbox(visible=False)
                             action_submit_button = gr.Button("행동 전송", visible=False)
                             mark_action_compat = gr.Button("행동 표시 API", visible=False)
-                            gr.HTML('행동하려면 달리기 버튼을 눌러 <code>**행동 내용**</code> 형식으로 입력한 뒤 보내세요. '
-                                    '<span>Enter 전송 · Shift+Enter 줄바꿈</span>', elem_classes="game-input-help")
+                            gr.HTML('<span>행동은 달리기 버튼으로 표시한 뒤 보내세요.</span>'
+                                    '<span class="game-input-keys">Enter 전송 · Shift+Enter 줄바꿈</span>', elem_id="game-input-help", elem_classes="game-input-help")
                     with gr.Tab("퀘스트"):
                         quest = gr.HTML('<p class="empty-note">아직 들은 부탁이 없습니다.</p>', elem_id="game-quest")
                     with gr.Tab("현재 상태"):
