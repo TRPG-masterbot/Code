@@ -826,11 +826,18 @@ class PlaySession:
     def dialogue_affordances(self):
         """대사와 화면이 같은 현재 서비스·공개 장비 조건을 참고합니다."""
         services = []
+        # 상인이 재고를 추측하지 않도록 실제 남은 수량을 함께 넘깁니다.
+        stock = {row["item_id"]: row["stock"] for row in self.catalogue_rows()}
         for choice in self.choices():
             definition = self.content.choices.get(choice.id, {})
             if choice.id.startswith("buy:") or any("long_rest" in effect for effect in definition.get("effects", [])):
-                services.append({"id": choice.id, "label": choice.label,
-                                 "kind": "purchase" if choice.id.startswith("buy:") else "rest"})
+                row = {"id": choice.id, "label": choice.label,
+                       "kind": "purchase" if choice.id.startswith("buy:") else "rest"}
+                left = stock.get(choice.id[4:]) if choice.id.startswith("buy:") else None
+                if left is not None:
+                    row["stock"] = left
+                    row["label"] += f" · 남은 재고 {left}개"
+                services.append(row)
         place = MARKET_SPACES.get(self.current_place().get("id"), {})
         if place.get("service") == "shop":
             services.insert(0, {"id": "shop:catalogue", "label": "판매 목록과 현재 재고 확인", "kind": "catalogue"})
@@ -2294,6 +2301,7 @@ class PlaySession:
         if option.get("action_id"):
             self.last_input_kind = "action"
             self.messages.append({"role": "user", "content": option["text"], "input_kind": "action",
+                                  "action_id": option["action_id"],
                                   "speaker_id": self.engine.hero.id, "speaker": self.engine.hero.name})
             if option["action_id"].startswith("meet:"):
                 self.visit_npc(option["action_id"][5:])
@@ -2980,6 +2988,15 @@ class PlaySession:
             views.append(ChoiceView("look:surroundings", "주변을 둘러본다", [], ""))
         return views
 
+    def asked(self, choice_id):
+        """이번 클릭이나 이번 입력이 이 행동을 고른 경우에만 그 문장을 상대에게 한 말로 씁니다.
+        오류로 끝난 이전 입력이 마지막에 남아 있어도 대화에 끼워 넣지 않습니다."""
+        last = self.messages[-1] if self.messages and self.messages[-1].get("role") == "user" else {}
+        text = last.get("content", "")
+        if last.get("action_id") == choice_id or (text and text == getattr(self, "_routed", None)):
+            return text
+        return ""
+
     def carried(self, rule):
         """행동 조건에 지금 가진 물건이 들어 있는지 봅니다. 손에 든 물건 자체를 단서로 칩니다."""
         if isinstance(rule, dict):
@@ -3112,7 +3129,7 @@ class PlaySession:
                         "revision": self.revision, "roll": self._needs_roll(choice_id),
                         "actor_id": available[choice_id].recommended or self.engine.hero.id,
                         "check_text": available[choice_id].check_text,
-                        "request": self.messages[-1]["content"] if self.messages and self.messages[-1]["role"] == "user" else ""}
+                        "request": self.asked(choice_id)}
         methods = self.pending_check_options()
         if methods:
             self.pending["method_index"] = next(row["index"] for row in methods if row["recommended"])
@@ -4075,7 +4092,11 @@ class PlaySession:
             definition = self.content.choices.get(route, {})
             acceptance = (route_debug.get("intent") == "accept" and definition.get("intent") == "accept"
                           and definition.get("target_npc") == self.npc)
-            self.propose(route, direct=harmless or acceptance or input_kind == "action")
+            self._routed = message
+            try:
+                self.propose(route, direct=harmless or acceptance or input_kind == "action")
+            finally:
+                self._routed = None
             self.refresh_suggestions()
             return
         if route == "CLARIFY":
