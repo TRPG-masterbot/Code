@@ -36,6 +36,33 @@ def _rejected_response(code, message, **detail):
         "semantic_accuracy_evaluated": False})
 
 
+# 말투별로 문장 끝에 오면 안 되는 종결형입니다. 명사로 끝난 문장은 보지 않습니다.
+_REGISTER_BANNED = {
+    "hao": ("요", "라", "해", "야", "다"),       # 하오체 인물이 해요체·해라체·반말로 끝냄
+    "elder": ("라", "해", "야", "다"),           # 옛말투 노인이 상대를 낮춰 끝냄
+    "polite": ("라", "해", "야", "다", "오", "소")}  # 해요체 인물이 해라체·반말·하오체로 끝냄
+
+
+def register_issue(text, identifier):
+    """NPC 대사의 문장 끝이 그 인물의 정해진 말투와 어긋나면 고칠 문제를 돌려줍니다."""
+    registry = globals().get("OPENING_LINES")
+    register = (registry.get(identifier) or {}).get("speech_register") if isinstance(registry, dict) else None
+    banned = _REGISTER_BANNED.get(register)
+    if not banned or not isinstance(text, str):
+        return None
+    for sentence in re.split(r"[.!?…\n]+", unescape(text)):
+        words = re.sub(r"[\"'“”‘’()\[\],~\s]+$", "", sentence.strip()).split()
+        if len(words) < 2:
+            continue                      # 짧은 감탄·이름 부르기는 말투 판단에서 뺍니다
+        last = words[-1]
+        if not re.search(r"[가-힣]$", last) or last.endswith(("니다", "니까")):
+            continue                      # 숫자·영문으로 끝난 문장, 격식체(~습니다)는 허용
+        if last.endswith(banned):
+            return {"code": "speech_register", "severity": "error",
+                    "message": f"이 인물은 정해진 말투를 한 응답 안에서 유지해야 합니다. '{last}'로 끝난 문장의 말끝을 고쳐 쓰세요."}
+    return None
+
+
 def _language_issue(text):
     """대부분 한국어인 긴 본문의 소수 한자는 경고로 구별합니다.
 
@@ -271,6 +298,10 @@ def validate_response_block(row, allowed, payload=None, engine_result=None):
     else:
         raise _rejected_response("block_kind", "블록 종류는 narration 또는 speech여야 합니다.")
     report = inspect_response(text, payload, name, engine_result)
+    register = register_issue(text, identifier) if kind == "speech" else None
+    if register:
+        report = {**report, "status": "rejected", "issues": report["issues"] + [register],
+                  "hard_issues": report["hard_issues"] + [register]}
     if report["hard_issues"]:
         # 교정 요청에는 실제 실패 이유를 전달합니다. 잘못된 초안 문장 자체를
         # 다시 입력할 필요 없이 언어 또는 응답 구조의 문제를 구분할 수 있습니다.
