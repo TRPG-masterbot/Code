@@ -12,8 +12,8 @@
       "sha256": "d7f0e1e8c8cb9f7142e25f839f6d0edc3373438fce868ec242e47f8283750c79"
     },
     "_core/conversation.py": {
-      "bytes": 88874,
-      "sha256": "17c94588419f592162cd8b9ea018c8ca955f2b9711c62a9dfa72f18c14bfc07f"
+      "bytes": 89417,
+      "sha256": "06caddde259642e30c258fcae9c720b1899eb0c6a97712cec8df6b2a171f6b90"
     },
     "_core/generation.py": {
       "bytes": 120139,

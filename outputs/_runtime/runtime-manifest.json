@@ -3,8 +3,8 @@
   "version": "output-grounded-dialogue-r18-20261214",
   "files": {
     "actions.py": {
-      "bytes": 39629,
-      "sha256": "d2a52fe686e33ac5c3c2febb342aecda9d307a16966c5b462910d303387f6572"
+      "bytes": 40723,
+      "sha256": "c4bf7408266eebd321a0f56891808000e3c319183d4b33aa2a69b7183cf7745b"
     },
     "assets/backgrounds/echo_town_scenes.webp": {
       "bytes": 154216,
@@ -51,8 +51,8 @@
       "sha256": "437e0af009a6f6d6b38e316b7d029039c9fb261e6297749edc557ba1628211ac"
     },
     "campaign.py": {
-      "bytes": 118969,
-      "sha256": "47a966c6fcbb634e85a64726137b9fc9c85d4119e79528927edec8b585432b45"
+      "bytes": 120537,
+      "sha256": "714552e24996d4dd71cce8c2130147f8de36d291b4341b5adf14e48c6c847deb"
     },
     "campaign_data/scene3.json": {
       "bytes": 35769,
@@ -87,16 +87,16 @@
       "sha256": "bacad40ec16ff5acdc0e1a7f6ed6407c75b24f5584fb7abeaf5dbd7fb6dc2deb"
     },
     "game/combat.py": {
-      "bytes": 48398,
-      "sha256": "8aa36a6c676774cfc4b2dc46bf4d19d29ec191965eb8b921023724f020527e0d"
+      "bytes": 48587,
+      "sha256": "556a3c0e11e5ad87236e2e0d467413f6458a688ed252a0bd328811ec18b4ca22"
     },
     "game/content.py": {
       "bytes": 8494,
       "sha256": "4a5fde09a5ecc4bbc1fa723ecb016d171ffcf48b349d21a5049fb6a1f5c17b3d"
     },
     "game/data/cards.json": {
-      "bytes": 214445,
-      "sha256": "dfc7dcce28e3a30d255721f203e61e1182c22ba672c7f73e79276dd595af2753"
+      "bytes": 214590,
+      "sha256": "4304fb271d810be47c56e02561441e477695e12812b9fbc40fe16305ca07d8fa"
     },
     "game/data/characters.json": {
       "bytes": 4787,
@@ -119,8 +119,8 @@
       "sha256": "dea1352b596d8f16cd42162425a7a4352830b8a4e5377c80d02b95ae5a5adb6e"
     },
     "game/data/scene1.json": {
-      "bytes": 40311,
-      "sha256": "70b42b3f7a237263cd2c59b59acc9895d47cb319e5696824943e555478e10b50"
+      "bytes": 40365,
+      "sha256": "91f777abce3734ddd1082045fd16c2a1b16aab418f6bfb1379979beaa8c67880"
     },
     "game/data/scene2.json": {
       "bytes": 19480,
@@ -139,8 +139,8 @@
       "sha256": "d59a34318934531f8f6a0cc69e520c1d8c0090b9dca03f0ded587c069ab798e6"
     },
     "game/engine.py": {
-      "bytes": 58897,
-      "sha256": "3a98e046168f8dfce5a2fb498de0d1c4b0c031f68a3dc1e7de8dffc9a872434b"
+      "bytes": 59378,
+      "sha256": "1a4abd8354acf8415da99cfd8ef8d448abf2990c316afee29d3feb53e8de623d"
     },
     "game/events.py": {
       "bytes": 1949,
@@ -159,12 +159,12 @@
       "sha256": "3aaf17d55a32cba24f09e2ecca2b63e443e8a5b6b318b6bcd147bbba73801634"
     },
     "game_ui.py": {
-      "bytes": 158419,
-      "sha256": "8008107fecd126957c5171b5904d1ae08127d4b2fb69e940a2c8fce849a574cb"
+      "bytes": 158433,
+      "sha256": "e0d5fe1f0c9c93c0f02825f74e5735f02f74c7f504788ee57f86ddd9066fc4c3"
     },
     "gameplay.py": {
-      "bytes": 314267,
-      "sha256": "450393f9d69534ed4ce893ec13fb78d7d8b6d99469b6fc8f53b596d875763a15"
+      "bytes": 324100,
+      "sha256": "e79f3bac4dd0ecdb5914c72448ca4bcefbea2b4718f62cfffc11998cefc17cc3"
     },
     "ollama_backend.py": {
       "bytes": 11204,
@@ -179,8 +179,8 @@
       "sha256": "16083341ec336a7103d4dac771683ef3cab6cc22e931f4a3458531163c241785"
     },
     "views.py": {
-      "bytes": 47105,
-      "sha256": "23f6de05809856e9fe29a18de130e28f01c29bfb4b9c99767032653d06935aec"
+      "bytes": 47103,
+      "sha256": "a0b1477c519354ad1f658b81816cd39aa7386f7706771defc8654465bb3635bd"
     }
   },
   "modified_kst": "2026-12-10 09:41"
