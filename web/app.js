@@ -530,12 +530,16 @@ function renderChoices(choices) {
   box.classList.toggle("flat", !combat);
   const byGroup = {};
   choices.forEach(c => (byGroup[c.group] = byGroup[c.group] || []).push(c));
+  G.numbered = [];                                // 화면에 보이는 순서대로 1~9 번호를 붙이고, 숫자키로 고른다
   GROUP_ORDER.forEach(g => {
     if (!byGroup[g]) return;
     if (combat) box.append(el("div", "choice-group-label", GROUP_LABEL[g]));
     byGroup[g].forEach(c => {
       const b = el("button", "choice " + g);
-      b.innerHTML = `<span class="k">${esc(c.key)}</span><span>${esc(c.label)}${c.check ? `<span class="chk">${esc(c.check)}</span>` : ""}</span>`;
+      G.numbered.push(c);
+      const n = G.numbered.length;
+      const badge = n <= 9 ? `<span class="k">${n}</span>` : "";
+      b.innerHTML = `${badge}<span>${esc(c.label)}${c.check ? `<span class="chk">${esc(c.check)}</span>` : ""}</span>`;
       b.onclick = () => choose(c);
       box.append(b);
     });
@@ -722,16 +726,11 @@ function modal(title, text, buttons, cls) {
 }
 
 /* ---------------------------------------------------------------- 단축키·버튼 */
-// 키보드: 목록 왼쪽의 키를 그대로 누른다 (p·u·b·x는 뒤에 숫자를 하나 더 누름)
-let keyPrefix = "";
+// 키보드: 목록 왼쪽 번호(1~9)를 누르면 그 선택지를 고른다
 document.addEventListener("keydown", e => {
   if (!$("#screen-game").classList.contains("active") || e.target.tagName === "INPUT" || !$("#modal").classList.contains("hidden")) return;
-  if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
-  const k = e.key.toLowerCase(), list = (G.data && G.data.choices) || [];
-  const key = keyPrefix ? keyPrefix + k : k;
-  if (!keyPrefix && "pubx".includes(k)) { keyPrefix = k; return; }
-  keyPrefix = "";
-  const hit = list.find(c => c.key === key);
+  if (!/^[1-9]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const hit = (G.numbered || [])[Number(e.key) - 1];
   if (hit) choose(hit);
 });
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
