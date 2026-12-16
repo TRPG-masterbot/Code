@@ -140,7 +140,7 @@ async function startGame(body) {
   const q = new URLSearchParams(location.search);   // 시험용: ?start=ending&v=rota|sera|halvik|self&answer=1&easy=1 (design 시험 서버만 처리)
   if (q.get("start") && !body.combat) body = { ...body, start: q.get("start"), v: q.get("v"), easy: q.get("easy"), answer: q.get("answer") };
   try {
-    const r = await api("/api/new", body);
+    const r = await api("/api/new", { ...body, dev: G.dev });
     G.sid = r.sid; G.mode = r.mode; G.shownScene2 = false;
     $("#log").innerHTML = ""; hideDialogue();
     show("game");
@@ -235,10 +235,14 @@ copyButton("#btn-diag", "/api/diagnostics", "진단기록.txt", "턴");
 try { G.dev = localStorage.getItem("bell_dev") === "1"; } catch (e) { G.dev = false; }
 function paintDevButton() { const b = $("#btn-dev"); if (b) b.textContent = "개발자 보기: " + (G.dev ? "켜짐" : "꺼짐"); }
 paintDevButton();
-if ($("#btn-dev")) $("#btn-dev").onclick = () => {
+// 게임 중이면 서버의 개발자 모드(피해 무시·전체 선택지)도 같이 켜고 끈다. 새 게임·다시 시작은 dev 값을 함께 보낸다.
+if ($("#btn-dev")) $("#btn-dev").onclick = async () => {
   G.dev = !G.dev;
   try { localStorage.setItem("bell_dev", G.dev ? "1" : "0"); } catch (e) { /* 저장 못 해도 이번 화면에서는 동작 */ }
   paintDevButton();
+  if (G.sid && G.mode === "story") {
+    try { render(await api("/api/developer", { sid: G.sid, on: G.dev })); } catch (err) { alert(err.message); }
+  }
 };
 
 // 시나리오 RAG가 찾아 준 카드를 기록창에 보여 준다 (서버가 free.cards로 보냄). 연결 확인용 표시.
@@ -564,7 +568,7 @@ function afterTurn(prev, r) {
   if (s.ended === "game_over") {
     Sound.sfx("gameover");
     return modal("게임 오버", `${s.hero.name}의 모험이 여기서 끝났다.\n체크포인트: ${s.checkpoint}`, [
-      ["체크포인트에서 다시 시작", async () => { const x = await api("/api/restart", { sid: G.sid }); if (x.sid) G.sid = x.sid; $("#log").innerHTML = ""; render(x, "다시 시작"); }, "primary"],
+      ["체크포인트에서 다시 시작", async () => { const x = await api("/api/restart", { sid: G.sid, dev: G.dev }); if (x.sid) G.sid = x.sid; $("#log").innerHTML = ""; render(x, "다시 시작"); }, "primary"],
       ["메인 메뉴", () => show("menu")]], "gameover");
   }
   const ended = r.events.find(e => e.kind === "combat" && e.data && e.data.outcome);

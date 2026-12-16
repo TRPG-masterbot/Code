@@ -183,6 +183,8 @@ class BaeWeb:
         sid = self.sessions.start(body["char"], seed=body.get("seed"))
         with self.sessions.lock:
             game = self.get(sid)
+            if body.get("dev"):
+                game.set_developer(True)
             self._launch_recommendations(game)
             return self.reply(sid, game, (0, 0))
 
@@ -214,6 +216,10 @@ class BaeWeb:
     def talk(self, body):
         return self._run(body["sid"], lambda game: game.talk_to(body.get("name") or ""))
 
+    def developer(self, body):
+        """화면의 '개발자 보기'를 게임 엔진 개발자 모드(피해 무시·전체 선택지)와 맞춘다."""
+        return self._run(body["sid"], lambda game: game.set_developer(bool(body.get("on"))))
+
     def restart(self, body):
         """체크포인트 저장은 팀 쪽에 없으므로 같은 모험가로 처음부터 다시 시작한다."""
         game = self.get(body["sid"])
@@ -221,6 +227,8 @@ class BaeWeb:
         with self.sessions.lock:
             sid = self.sessions.start(char, previous=body["sid"])
             game = self.get(sid)
+            if body.get("dev"):
+                game.set_developer(True)
             self._launch_recommendations(game)
             return self.reply(sid, game, (0, 0))
 
@@ -488,7 +496,8 @@ def make_handler(web, web_dir=None):
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
                 route = {"/api/new": web.new, "/api/choose": web.choose, "/api/restart": web.restart,
-                         "/api/free": web.free, "/api/suggest": web.suggest, "/api/talk": web.talk}.get(url.path)
+                         "/api/free": web.free, "/api/suggest": web.suggest, "/api/talk": web.talk,
+                         "/api/developer": web.developer}.get(url.path)
                 if not route:
                     return self._send(404, {"error": "not found"})
                 return self._send(200, route(body))
