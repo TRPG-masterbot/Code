@@ -1,8 +1,8 @@
 # 시나리오 RAG 설정값 (서버·모델은 common/config.py)
 # 노트북에서 바꿀 때: from scenario import config → config.ROOM_ONLY = False
 
-FOLDER = "BAE/src/game/data"      # 데이터 저장소 안 카드 파일이 있는 폴더 (출력 파트와 같은 파일)
-CARDS_NAME = "cards.json"         # 시나리오 카드 166장 + 방 이름표
+CARDS = "outputs/_runtime/game/data/cards.json"   # Code 저장소 안 카드 파일 (게임 엔진과 같은 파일 하나만 씀)
+                                                  # 시나리오 카드 166장 + 방 이름표
 
 EMBED_NAME = "intfloat/multilingual-e5-small"   # 시나리오 임베딩 모델 (가벼운 기본 모델, 골든셋 평가를 거친 설정)
                                                 # 다른 모델로 바꿀 때는 store.py의 embed()만 고치면 됨
