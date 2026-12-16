@@ -1,6 +1,7 @@
 # 최종 검색 retrieve: 임베딩 3갈래 + 키워드 2갈래 + 제목 1갈래 → 가중 RRF (v1.9 Ex08 keyword · Ex09)
 import numpy as np
 
+from rulebook import rerank
 from rulebook import config, store
 from rulebook.llm import embed, pool
 from rulebook.translate import translate1, translate2
@@ -22,19 +23,9 @@ def titlesearch(names, k=None):     # 번역② 이름들 → 제목이 가장 �
     return [store.heads[i] for i in order]
 
 
-def semantic(texts, k=5):           # 임베딩 검색: 글 여러 개 → 비슷한 청크 k개 (글끼리 합침)
-    vectors = embed(texts)
-    res = store.rulebase.query(query_embeddings=vectors, n_results=k)
-
-    best = {}                                                # 같은 청크가 여러 번 나오면 가장 높은 점수만
-    for ids, dists in zip(res["ids"], res["distances"]):
-        for key, dist in zip(ids, dists):
-            i = int(key)                                     # Chroma id "12" → 청크 번호 12
-            score = 1 - dist                                 # 코사인 거리 → 유사도 (클수록 비슷)
-            best[i] = max(best.get(i, -1.0), score)
-
-    order = sorted(best, key=best.get, reverse=True)
-    return [store.rulechunks[i] for i in order[:k]]
+def semantic(text, k=5):            # 임베딩 검색: 글 하나 → 비슷한 청크 k개 (가까운 순)
+    res = store.rulebase.query(query_embeddings=embed([text]), n_results=k)
+    return [store.rulechunks[int(key)] for key in res["ids"][0]]     # Chroma id "12" → 청크 번호 12
 
 
 def semantic2(texts, k=5):          # 임베딩 검색을 글마다 따로: [번역①, 번역②] → [[청크 k개], [청크 k개]]
@@ -67,26 +58,37 @@ def merge(lists, weights, k=None):  # 여러 검색 결과 → 순위 점수(RRF
 def retrieve(question, k=None):     # 최종 검색: 질문 → (청크 k개, [원문, 번역①, 번역②])
     if k is None:
         k = config.TOP_K
+    wide = config.RERANK_POOL if config.RERANK else config.POOL_K       # 리랭커를 켜면 갈래마다 넉넉히 (20)
+
     job1 = pool.submit(translate1, question)
     job2 = pool.submit(translate2, question)
-    job0 = pool.submit(semantic, [question], config.POOL_K)
+    job0 = pool.submit(semantic, question, wide)
 
     en1 = job1.result()
     en2 = job2.result()
     first = job0.result()
 
-    pair = semantic2([en1, en2], config.POOL_K)
+    pair = semantic2([en1, en2], wide)
 
     names = [n.strip() for n in en2.split(",") if n.strip()]   # "Grappling, Grappled" → ["Grappling", "Grappled"]
     if not names:
         names = [en2]
 
-    lists = [
+    full = [
         first,                                       # 임베딩: 원문 질문
         pair[0],                                     # 임베딩: 번역①
         pair[1],                                     # 임베딩: 번역②
-        keyword(en1, config.POOL_K),                 # 키워드: 번역①
-        keyword(en2, config.POOL_K),                 # 키워드: 번역②
-        titlesearch(names, config.POOL_K),           # 제목: 번역② 이름들
+        keyword(en1, wide),                          # 키워드: 번역①
+        keyword(en2, wide),                          # 키워드: 번역②
+        titlesearch(names, wide),                    # 제목: 번역② 이름들
     ]
-    return merge(lists, config.SEARCH_WEIGHTS, k), [question, en1, en2]
+    lists = [items[:config.POOL_K] for items in full]   # 기존 6갈래는 그대로 5개씩 (리랭커 꺼져 있으면 지금과 같음)
+    weights = config.SEARCH_WEIGHTS
+
+    if config.RERANK:
+        candidates = merge(full, config.SEARCH_WEIGHTS, config.RERANK_POOL)
+        query = en1 if config.RERANK_QUERY == "번역1" else question   # 리랭커에 넣을 질문 (번역①이면 영어끼리 비교)
+        lists.append(rerank.top(query, candidates, config.POOL_K))
+        weights = weights + [config.RERANK_WEIGHT]
+
+    return merge(lists, weights, k), [question, en1, en2]

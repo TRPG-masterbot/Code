@@ -32,7 +32,7 @@ def select(question, found, texts):     # 후보 중 질문에 맞는 근거 번
     if config.SELECT_HINT:              # 번역②: 후보를 보기 전에 질문만 보고 추정한 룰북 항목
         hint = f"(질문만 보고 추정한 룰북 항목: {texts[2]})\n"
 
-    out = ask3(SELECT_TEMPLATE.format(question=question, hint=hint, cands=cands))
+    out = ask3(SELECT_TEMPLATE.format(question=question, hint=hint, cands=cands), "선택")
     m = re.search(r"\d+", out)
     n = int(m.group()) if m else 1      # 숫자가 없으면 검색 1등
 

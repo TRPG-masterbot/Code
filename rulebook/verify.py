@@ -24,14 +24,15 @@ def verify(question, chunk, translation):   # LLM 검증: 근거가 질문에 �
     prompt = VERIFY_TEMPLATE.format(question=question, translation=translation,
                                     title=chunk["meta"]["title"],
                                     text=chunk["text"][:config.RULE_CHARS])
-    out = ask3(prompt)
+    out = ask3(prompt, "검증")
     out = re.sub(r"[\s\*'\"]", "", out)               # 공백·별표·따옴표 지우기
     return out.startswith(("예", "네", "yes", "Yes"))
 
 
-def match(texts, chunk):            # 근거 제목이 번역① 안에 그대로 있는지: "Prone" in "Prone condition effects" → True
+def match(texts, chunk):            # 근거 제목이 번역① 안에 있는지 (단어 끝 변화 허용): "Surprise" in "Surprised creature" → True
     t = norm(chunk["meta"]["title"])
-    if re.search(r"\b" + re.escape(t) + r"\b", texts[1].lower()):
+    end = r"(s|es|d|ed|ing)?" if config.MATCH_ENDING else ""      # 끄면 기본 프로젝트처럼 제목 그대로만
+    if re.search(r"\b" + re.escape(t) + end + r"\b", texts[1].lower()):
         return True
     return False
 
@@ -49,6 +50,7 @@ def pick(question, found, texts, n):    # 고른 근거부터 검증 → 처음 
             return n
 
     # 2단계: 아직 안 본 규칙만 모아서 동시에 검증, 검색 순위가 높은 것부터 확인
+    # 여기서는 제목 바로 통과를 안 씀 (LLM 검증만): 고르지 않은 후보가 제목만 같아서 통과하던 것 막기 (#19, 다른 근거 21 → 13)
     others = []
     for i in range(1, len(found) + 1):
         p = place(found[i - 1])

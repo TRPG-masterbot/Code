@@ -1,16 +1,19 @@
 # 채점 · 평가 · 기록 (v1.9 Ex03 · Ex04 · Ex18)
 import os
+import math
 import json
 import time
 import subprocess
 from collections import Counter
 import pandas as pd
-from tqdm.auto import tqdm
+from tqdm import tqdm               # 글자 막대 (VS Code + Colab에서는 위젯 막대가 안 움직임)
+
 
 from common import data
 from common import config as base
 from rulebook import config, store
-from rulebook.llm import CALLS, ask3
+from rulebook import llm          # 호출 수는 llm.CALLS로 모듈째 읽기 (llm.py가 다시 불려도 옛 값에 묶이지 않게)
+from rulebook.llm import ask3
 from rulebook.titles import norm, hit
 from rulebook.graph import app
 
@@ -58,6 +61,29 @@ def judge(e, item):                 # evidence 결과 판정 → 정답 근거 /
         return "정답 근거"
     return "다른 근거"
 
+
+def scores(normal, refusal):
+    right = normal["정답 근거"]
+    given = right + normal["다른 근거"] + refusal["통과(틀림)"]     # 근거를 낸 전체 (거절 제외)
+    total = sum(normal.values())                                 # 답 있는 질문 수
+    p = right / given if given else 0.0
+    r = right / total if total else 0.0
+    f = 2 * p * r / (p + r) if p + r else 0.0
+    return p, r, f
+
+
+def ndcg(found, item, k=5):             # NDCG@k: 정답을 위에서, 여러 개 찾을수록 높음 (1.0 최고)
+    want = wants(item)
+    seen = set()                        # 같은 정답이 두 번 나와도 한 번만 점수 (긴 규칙은 청크가 여러 개)
+    dcg = 0.0
+    for i, c in enumerate(found[:k]):
+        for w in want:
+            if w not in seen and hit(c["meta"]["title"], w):
+                seen.add(w)
+                dcg += 1 / math.log2(i + 2)
+                break
+    best = sum(1 / math.log2(i + 2) for i in range(min(len(want), k)))
+    return dcg / best if best else 0.0
 
 # ── 질문 세트 ──
 
@@ -111,7 +137,33 @@ def gpumemory():                    # 지금 GPU 메모리 사용량 (MB, GPU가
     return int(out.splitlines()[0])
 
 
+def gpuname():                      # GPU 종류 (T4·L4 시간이 섞이지 않게, GPU가 없으면 None)
+    try:
+        out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+                             capture_output=True, text=True).stdout.strip()
+    except FileNotFoundError:       # GPU 없는 런타임에는 nvidia-smi가 없음
+        return None
+    if not out:
+        return None
+    return out.splitlines()[0]
+
+
 # ── 평가 · 기록 ──
+
+def tokens(n):                      # 단계별 질문당 호출·입력 토큰·출력 토큰·프롬프트 글자 수 출력 (상용 모델 비용 어림용)
+    print("[토큰] 질문당 | 단계: 호출 · 입력 토큰 · 출력 토큰 · 프롬프트 글자")
+    stages = []
+    for k in llm.TOKENS:
+        stage = k.rsplit(" ", 1)[0]
+        if stage not in stages:
+            stages.append(stage)
+    total = [0, 0, 0, 0]
+    for stage in stages:
+        row = [llm.TOKENS[f"{stage} {x}"] / n for x in ["호출", "입력", "출력", "글자"]]
+        total = [a + b for a, b in zip(total, row)]
+        print(f"  {stage:6}: {row[0]:.2f}번 · {row[1]:6.0f} · {row[2]:4.0f} · {row[3]:6.0f}")
+    print(f"  {'합계':6}: {total[0]:.2f}번 · {total[1]:6.0f} · {total[2]:4.0f} · {total[3]:6.0f}")
+
 
 def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파일에 한 줄 → (기록 한 줄, 직접 볼 문항)
     store.ready()                                      # 룰북 준비 (안 됐으면)
@@ -125,12 +177,14 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
     print("표가 들어간 규칙 제목:", len(titles))
 
     ask3("안녕")                                       # 워밍업: 모델을 먼저 올려 둠 (시간에서 빠지게)
-    CALLS.clear()                                      # 호출 수는 평가 동안만 셈
+    llm.CALLS.clear()                                  # 호출 수는 평가 동안만 셈
+    llm.TOKENS.clear()                                 # 단계별 토큰도
 
     normal = Counter()          # 답 있는 질문: 정답 근거 / 다른 근거 / 거절
     refusal = Counter()         # 답 없는 질문: 거절(맞음) / 통과(틀림)
     tables = Counter()          # 표 질문 판정
     ranks = []                  # 검색 순위 (답 있는 질문만)
+    gains = []                  # NDCG@5 (답 있는 질문만)
     tableranks = []             # 표 질문 검색 순위
     problems = []               # 직접 볼 문항
     bytype = {}                 # 질문 종류별 판정
@@ -149,6 +203,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
             normal[result] += 1
             r, _ = rank(state["first"], g)             # 검색 순위는 첫 검색 후보로 (재시도 후보 X)
             ranks.append(r)
+            gains.append(ndcg(state["first"], g))
             if istable(g, titles):
                 tables[result] += 1
                 tableranks.append(r)
@@ -169,15 +224,20 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
 
     top1, top3, top5 = counts(ranks)
     mrr = sum(1 / r for r in ranks if r) / len(ranks)
+    p, r, f = scores(normal, refusal)
     row = {
         "날짜": time.strftime("%Y-%m-%d %H:%M"),
         "이름": name,
         "메모": note,
+        "질문 세트": config.DEV_NAME,                 # 개발셋·테스트 세트 기록이 섞이지 않게
         "청크": config.CHUNK_NAME,
         "모델": base.GEN_MODEL,
+        "GPU": gpuname(),
         "1등": top1, "3등 안": top3, "5등 안": top5, "MRR": round(mrr, 3),
         "정답 근거": normal["정답 근거"], "다른 근거": normal["다른 근거"], "거절": normal["거절"],
         "거절(맞음)": refusal["거절(맞음)"], "통과(틀림)": refusal["통과(틀림)"],
+        "precision": round(p, 3), "recall": round(r, 3), "F1": round(f, 3),
+        "NDCG@5": round(sum(gains) / len(gains), 3),
         "표 질문": len(tableranks),
         "표 1등": counts(tableranks)[0],
         "표 정답 근거": tables["정답 근거"],
@@ -185,9 +245,12 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "재시도": retried,
         "재시도 통과": rescued,
         "질문당 초": round(sec, 2),
-        "번역 호출": CALLS["번역"],
-        "선택·검증 호출": CALLS["선택·검증"],
-        "임베딩 호출": CALLS["임베딩"],
+        "번역 호출": llm.CALLS["번역"],
+        "재시도 호출": llm.CALLS["재시도"],                  # HyDE 가상 근거 (12-11 전 기록은 번역 호출에 섞여 있음)
+        "선택·검증 호출": llm.CALLS["선택·검증"],
+        "임베딩 호출": llm.CALLS["임베딩"],
+        "질문당 입력 토큰": round(sum(v for k, v in llm.TOKENS.items() if k.endswith(" 입력")) / len(devset)),
+        "질문당 출력 토큰": round(sum(v for k, v in llm.TOKENS.items() if k.endswith(" 출력")) / len(devset)),
         "GPU MB": gpumemory(),
     }
 
@@ -198,10 +261,12 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
     print(f"[답 있는 질문] 정답 근거 {normal['정답 근거']} ({normal['정답 근거'] / n:.1%}) / "
           f"다른 근거 {normal['다른 근거']} / 거절 {normal['거절']}")
     print(f"[답 없는 질문] 거절(맞음) {refusal['거절(맞음)']} / 통과(틀림) {refusal['통과(틀림)']}")
+    print(f"[근거] precision {p:.1%} / recall {r:.1%} / F1 {f:.1%} | NDCG@5 {row['NDCG@5']:.3f}")
     print(f"[표 질문 {len(tableranks)}개] 1등 {row['표 1등']} / 정답 근거 {row['표 정답 근거']}")
     print(f"[재시도] {retried}개 질문 → {rescued}개 통과 (상한 {config.MAX_RETRY}번)")
-    print(f"질문당 {sec:.2f}초 | 호출 번역 {CALLS['번역']} · 선택·검증 {CALLS['선택·검증']} · 임베딩 {CALLS['임베딩']} | GPU {row['GPU MB']} MB")
+    print(f"질문당 {sec:.2f}초 | 호출 번역 {llm.CALLS['번역']} · 재시도 {llm.CALLS['재시도']} · 선택·검증 {llm.CALLS['선택·검증']} · 임베딩 {llm.CALLS['임베딩']} | GPU {row['GPU MB']} MB")
 
+    tokens(len(devset))
     print("[종류별]")
     for kind, c in bytype.items():
         print(" ", kind, dict(c))

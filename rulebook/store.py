@@ -1,11 +1,12 @@
 # 청크 읽기 · 임베딩 · Chroma · BM25 · 제목 벡터 (v1.9 Ex01 · Ex08 · Ex09-a · Ex13)
 # load()를 한 번 부르면 아래 값들이 채워짐. 다른 파일은 store.rulechunks처럼 꺼내 씀
 import os
+import re
 import json
 import hashlib
 import numpy as np
 import chromadb
-from tqdm.auto import tqdm
+from tqdm import tqdm               # 글자 막대 (VS Code + Colab에서는 위젯 막대가 안 움직임)
 import threading
 
 from common import config as base
@@ -21,6 +22,8 @@ bm25 = None         # 키워드 검색
 heads = []          # (제목, 쪽)마다 첫 청크 하나
 headvec = None      # 제목 임베딩 (길이 1)
 parts = {}          # 나뉜 조각 모음: (제목, 쪽) → {조각 번호: 청크}
+done = False        # load()가 끝까지 마쳤는지 (rulechunks만 차고 중간에 멈춘 상태를 준비 완료로 보지 않게)
+built = None        # 준비할 때 쓴 (청크 파일, 임베딩 모델, 청크 머리말) → 설정이 바뀌면 다시 준비
 LOADLOCK = threading.Lock()     # 첫 질문이 동시에 여러 개 와도 준비는 한 번만
 
 def read(path):                     # 청크 파일 → 규칙 청크만
@@ -33,9 +36,10 @@ def read(path):                     # 청크 파일 → 규칙 청크만
 
 
 def vectors(chunks):                # 청크 임베딩: 로컬 → 데이터 저장소 → 새로 계산 순서로 찾기
-    # 청크 내용 지문: 청크가 한 글자라도 바뀌면 다른 파일 이름 → 옛 임베딩이 섞이지 않음
-    stamp = hashlib.md5("".join(c["text"] for c in chunks).encode("utf-8")).hexdigest()[:8]
-    name = f"{config.CHUNK_NAME}_{stamp}_emb.npy"
+    # 청크 내용 지문: 청크나 머리말이 한 글자라도 바뀌면 다른 파일 이름 → 옛 임베딩이 섞이지 않음
+    stamp = hashlib.md5((config.DOC_PREFIX + "".join(c["text"] for c in chunks)).encode("utf-8")).hexdigest()[:8]
+    tag = re.sub(r"[^\w.-]", "-", base.EMBED_MODEL)          # 모델 이름도 파일 이름에 (모델이 바뀌면 다른 파일): "qwen3-embedding:0.6b" → "qwen3-embedding-0.6b"
+    name = f"{config.CHUNK_NAME}_{stamp}_{tag}_emb.npy"
     path = os.path.join(base.LOCAL, name)
     print("임베딩 파일:", name)
 
@@ -51,7 +55,7 @@ def vectors(chunks):                # 청크 임베딩: 로컬 → 데이터 저
     vecs = []
     for i in tqdm(range(0, len(chunks), config.BATCH)):   # 32개씩 묶어서 요청
         batch = [c["text"] for c in chunks[i:i + config.BATCH]]
-        vecs += embed(batch)
+        vecs += embed(batch, "doc")
     result = np.array(vecs, dtype="float32")
     np.save(path, result)
     print("새로 계산:", result.shape, "→ 데이터 저장소 Min/에 올려 두면 다음 런타임부터 받아 씀")
@@ -78,7 +82,7 @@ def collection(chunks, vecs):       # Chroma 컬렉션 (메모리에만, 있으�
 
 
 def load():                         # 청크 파일을 읽고 검색 준비를 모두 마치기
-    global rulechunks, emb, rulebase, bm25, heads, headvec, parts
+    global rulechunks, emb, rulebase, bm25, heads, headvec, parts, done, built
 
     # 데이터 저장소에서 청크 파일 받기 (평가용 파일은 record.py에서)
     data.fetch(config.FOLDER, [f"{config.CHUNK_NAME}.jsonl"])
@@ -107,7 +111,7 @@ def load():                         # 청크 파일을 읽고 검색 준비를 �
     vecs = []
     for i in range(0, len(heads), config.BATCH):
         batch = [c["meta"]["title"] for c in heads[i:i + config.BATCH]]
-        vecs += embed(batch)
+        vecs += embed(batch, "doc")
     headvec = np.array(vecs, dtype="float32")
     headvec = headvec / np.linalg.norm(headvec, axis=1, keepdims=True)   # 길이 1로 → 내적 = 코사인 유사도
     print("제목 수:", len(heads))
@@ -123,9 +127,17 @@ def load():                         # 청크 파일을 읽고 검색 준비를 �
             parts[key] = {}
         parts[key][meta["part"]] = c
 
-def ready():                        # 준비가 안 됐으면 준비하기 (처음 한 번만, 이후엔 바로 넘어감)
+    done = True                                 # 끝까지 왔을 때만 준비 완료 (중간에 실패하면 다음 질문 때 처음부터 다시)
+    built = setting()
+
+
+def setting():                      # 준비 결과를 좌우하는 설정: 하나라도 바뀌면 옛 벡터와 질문 벡터가 안 맞음
+    return (config.CHUNK_NAME, base.EMBED_MODEL, config.DOC_PREFIX)
+
+
+def ready():                        # 준비가 안 됐거나 설정이 바뀌었으면 준비하기 (그 밖엔 바로 넘어감)
     with LOADLOCK:
-        if not rulechunks:
+        if not done or built != setting():
             load()
 
 
