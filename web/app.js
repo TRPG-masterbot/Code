@@ -529,13 +529,17 @@ function renderCombat(cb) {
   $("#turn-order").innerHTML = "순서: " + cb.order.map((n, i) => i === cb.turn_index ? `<b>${esc(n)}</b>` : esc(n)).join(" → ");
 }
 
+// 선택지 그리기. 전투 중에는 행동·보너스 행동 구분이 규칙상 필요해 묶음 제목을 두고,
+// 그 밖에는 제목 없이 한 줄로 이어 붙인다 (예: 주변을 둘러본다 / 이동: 우물가 / 할빅과 대화를 이어간다).
 function renderChoices(choices) {
   const box = $("#choices"); box.innerHTML = "";
+  const combat = !!(G.data && G.data.combat);
+  box.classList.toggle("flat", !combat);
   const byGroup = {};
   choices.forEach(c => (byGroup[c.group] = byGroup[c.group] || []).push(c));
   GROUP_ORDER.forEach(g => {
     if (!byGroup[g]) return;
-    box.append(el("div", "choice-group-label", GROUP_LABEL[g]));
+    if (combat) box.append(el("div", "choice-group-label", GROUP_LABEL[g]));
     byGroup[g].forEach(c => {
       const b = el("button", "choice " + g);
       b.innerHTML = `<span class="k">${esc(c.key)}</span><span>${esc(c.label)}${c.check ? `<span class="chk">${esc(c.check)}</span>` : ""}</span>`;

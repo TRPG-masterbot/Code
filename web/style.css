@@ -291,6 +291,8 @@ body.no-bg .bg-layer.show { opacity: 0; }               /* 상단 [배경: 꺼�
 .choice.combat_action { border-color: rgba(196,72,62,.45); } .choice.combat_action:hover { background: rgba(70,28,24,.9); border-color: var(--blood); }
 .choice.bonus { border-color: rgba(127,162,214,.45); }
 .choice.pending { border-color: var(--gold); }
+.choices.flat { display: flex; flex-wrap: wrap; align-content: flex-start; }
+.choices.flat .choice { flex: 0 1 auto; }
 /* 통합 노트북 전용: 대화 상대 막대·추천 칩 */
 .chip-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: 13px; }
 .chip-btn { background: rgba(30,26,34,.85); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); padding: 4px 11px; cursor: pointer; font-size: 13px; font-family: inherit; }
