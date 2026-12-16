@@ -1223,6 +1223,9 @@ class PlaySession:
             goal = "인형을 수색에 맡기는 용도와 조건을 설명한다. 실제 전달은 엔진 기록을 따른다."
         elif self.npc == "세라":
             goal = "가족 수색에 관한 질문에 답한다. 마을에 관해 더 알고 싶으면 소개된 촌장 할빅과 이야기할 수 있다고 선택 사항으로 안내한다."
+        elif self.npc == "할빅" and chapter_arrived_npcs(self.engine).get("scn-s1-npc-halvik"):
+            goal = ("뒤따라 내려온 할빅으로서 지금 장면의 일을 돕는다. 처음 의뢰·선금 이야기를 다시 꺼내지 않는다. "
+                    "speaker_profile.limitations의 지금 장면 태도를 따르고, 털어놓은 기록이 없으면 추궁받기 전까지 숨긴 일을 먼저 말하지 않는다.")
         elif self.npc == "할빅":
             goal = "마을 사정과 부탁을 설명한다. 그란·오단·메라는 장비·숙박·우물 정보를 도울 선택 상대이며 방문 순서가 없다. 소개와 의뢰 수락·선금 지급을 구분한다."
         elif self.npc == "그란":
@@ -1590,10 +1593,15 @@ class PlaySession:
                     "role": profile.get("appearance"), "voice": profile.get("style"),
                     "disposition": profile.get("disposition"), "knowledge": deepcopy(profile.get("knowledge", {})),
                     "known_contacts": contacts}
-        if card.get("id") in chapter_arrived_npcs(self.engine):
+        arrival = chapter_arrived_npcs(self.engine).get(card.get("id"))
+        if arrival:
+            # 뒤따라온 뒤에는 마을 첫 만남 카드 대신 합류 카드가 현재 모습과 태도를 정합니다.
+            joined = self.content.cards.get(arrival, {})
+            speaker_profile["public_text"] = self._presentation_text(joined.get("player_text", ""))
             speaker_profile["limitations"] = [
                 "마을 의뢰와 모른다는 프로필 설명은 초기 상태다. 현재 장면에서 이 화자가 실제 참여한 확정 사건과 "
-                "본인에게 확인된 보고가 명시한 범위만 우선한다. 의뢰 수락·지급·가족의 생사는 추정하지 않고 실제 기록을 따른다."]
+                "본인에게 확인된 보고가 명시한 범위만 우선한다. 의뢰 수락·지급·가족의 생사는 추정하지 않고 실제 기록을 따른다.",
+                "지금 장면의 태도: " + (joined.get("gm_only_text") or joined.get("text", ""))]
         return {"speaker_profile": speaker_profile,
                 "quest_context": {"issued_requests": requests, "confirmed_grants": confirmed_grants,
                     "confirmed_reports": self._confirmed_reports_for(speaker),
@@ -2966,10 +2974,21 @@ class PlaySession:
                        for identifier in (card.get("dialogue") or {}).get("action_ids", [])}
             opened = set(self.engine.s.vars.get("revealed_actions", []))
             views = [view for view in views if view.id not in self.content.choices
-                     or self.content.choices[view.id].get("interaction") or view.id in talkers or view.id in opened]
+                     or self.content.choices[view.id].get("interaction") or view.id in talkers or view.id in opened
+                     or self.carried(self.content.choices[view.id].get("requires"))]
         if not (self.pending or self.engine.s.pending or self.engine.s.combat or self.engine.s.ended):
             views.append(ChoiceView("look:surroundings", "주변을 둘러본다", [], ""))
         return views
+
+    def carried(self, rule):
+        """행동 조건에 지금 가진 물건이 들어 있는지 봅니다. 손에 든 물건 자체를 단서로 칩니다."""
+        if isinstance(rule, dict):
+            if isinstance(rule.get("item"), str) and self.engine.s.has_item(rule["item"]):
+                return True
+            return any(self.carried(value) for key, value in rule.items() if key != "not")
+        if isinstance(rule, list):
+            return any(self.carried(value) for value in rule)
+        return False
 
     def reveal(self, identifiers):
         """단서로 알게 된 조사 행동을 열린 기록에 더합니다. 저장 파일에도 함께 남습니다."""

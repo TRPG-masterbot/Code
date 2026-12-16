@@ -371,6 +371,10 @@ CHAPTER_GEAR_CHOICES = frozenset({"sw_gears_armor", "sw_gears_armor_oiled",
 def chapter_arrived_npcs(engine):
     """실제 공개된 종루 합류를 기존 인물 ID에 연결합니다. 상태는 바꾸지 않습니다."""
     state = engine.s
+    # 기본 장면은 종실 도착 1d4턴 뒤 할빅이 일행을 따라옵니다. 등장 카드가 실제 공개된 뒤만 합류로 봅니다.
+    if (getattr(engine.c, "campaign_chapter_source", None) == "legacy" and state.vars.get("halvik_arrived")
+            and isinstance(state.shown, dict) and "scn-s6-npc-halvik-arrives" in state.shown):
+        return {"scn-s1-npc-halvik": "scn-s6-npc-halvik-arrives"}
     if (getattr(engine.c, "campaign_chapter_source", None) != "scenario_rag_preview"
             or state.scene != 6 or "belfry_platform" not in state.visited
             or not isinstance(state.shown, dict)):
@@ -773,9 +777,13 @@ def extend_campaign(content, *, chapter_source=None):
            effects=[_var("shadows_hidden"), {"say": "빛이 꺼지자 물 위의 그림자들이 어둠 속으로 숨는다."}])
     choice("ext_shadow_fight", "bell_chamber", "다가오는 그림자들과 맞선다", ["scn-s5-monster-shadows"],
            requires=_not_var("shadows_resolved"), effects=[{"combat": "shadows", "on_victory": [_var("shadows_resolved")], "on_avoid": [_var("shadows_hidden")]}])
+    # 원문: 가장 작은 그림자가 인형에 반응해 다음 한 라운드 공격하지 않는다. 그림자 전투의 첫 공격 차례에 한 번 적용한다.
     choice("ext_doll_call", "bell_chamber", "리나의 이름을 부르며 인형을 보여 준다", ["scn-q1-payoff-doll"],
-           requires=_all({"flag": "identified_missing"}, {"item": "rina_doll"}),
-           effects=[{"show": "scn-q1-payoff-doll"}, _var("rina_shadow_paused")])
+           requires=_all({"flag": "identified_missing"}, {"item": "rina_doll"},
+                         _not_var("rina_shadow_paused"), _not_var("shadows_resolved")),
+           effects=[{"show": "scn-q1-payoff-doll"},
+                    {"say": "종실의 그림자 가운데 몸집이 가장 작은 하나가 인형을 향해 머리를 돌린다."},
+                    _var("rina_shadow_paused")])
     choice("ext_last_pages", "bell_tongue", "문어를 피해 밀랍 병을 가져온다", ["scn-v8-lastpages-find"],
            check={"ability": "dex", "skill": "stealth", "dc": 14}, once=True,
            success=[_flag("found_last_pages")], failure=[{"combat": "octopus", "on_victory": [_flag("found_last_pages")]}])
@@ -1466,8 +1474,8 @@ class CampaignProgressionMixin:
             if remaining <= 0 and self.npc_can_talk("scn-s1-npc-halvik"):
                 self.s.vars["halvik_arrived"] = True
                 self.s.shown.setdefault("scn-s1-npc-halvik", [self.hero.id])
-                if self.s.room == "belfry_platform":
-                    events += self._show("scn-s6-npc-halvik-arrives")
+                # 원본대로 종실 도착 1d4턴 뒤 일행이 있는 곳에 나타나므로, 그 자리에서 등장을 알립니다.
+                events += self._show("scn-s6-npc-halvik-arrives")
         self._campaign_sync_people()
         return events
 
@@ -1655,6 +1663,12 @@ class CampaignProgressionMixin:
 
     def _monster_attack(self, monster, attack):
         combat = self.s.combat
+        if (getattr(self.c, "campaign_chapter_source", None) == "legacy" and self.s.vars.get("rina_shadow_paused")
+                and isinstance(combat, dict) and combat.get("enc") == "shadows" and monster["kind"] == "shadow"):
+            # 인형에 반응한 그림자 하나는 이번 차례 공격을 건너뛰고, 효과는 한 번으로 끝납니다.
+            self.s.vars["rina_shadow_paused"] = False
+            return [Event("combat", "인형을 본 작은 그림자가 멈춰 서서 이번 라운드에는 공격하지 않는다.",
+                          {"actor": monster["id"], "effect": "doll_pause", "source_card": "scn-q1-payoff-doll"})]
         marker = combat.get("chapter_doll_pause") if isinstance(combat, dict) else None
         if (getattr(self.c, "campaign_chapter_source", None) == "scenario_rag_preview"
                 and isinstance(marker, dict) and marker.get("schema") == CHAPTER_DOLL_PAUSE_SCHEMA
