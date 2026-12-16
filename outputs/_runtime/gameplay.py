@@ -3878,7 +3878,9 @@ class PlaySession:
             mapper_system = (
                 '현재 플레이어의 의도를 실제 가능한 행동 목록에 연결한다. JSON으로 반환한다: '
                 '{"action_id":"현재 목록의 정확한 ID 또는 빈 문자열","intent":"action|accept|ask|hypothetical|joke|decline",'
-                '"offer_id":"수락한 current_offers의 ID 또는 빈 문자열","blocked_action_id":"원하는 blocked_actions의 ID 또는 빈 문자열"}. '
+                '"offer_id":"수락한 current_offers의 ID 또는 빈 문자열","blocked_action_id":"원하는 blocked_actions의 ID 또는 빈 문자열",'
+                '"travel":true|false}. travel은 플레이어가 그 장소로 가거나 그 인물을 만나러 가겠다는 말일 때만 true다. '
+                '대상 이름이 들어 있어도 그 대상에게 다른 행동(공격·선물·관찰 등)을 하는 말이면 false이고, 이동·만남 ID를 고르지 않는다. '
                 'intent는 실행(action), 의뢰 수락(accept), 질문(ask), 가정(hypothetical), 농담(joke), 거절(decline)을 구분한다. '
                 '대상·목적이 맞는 현재 목록의 ID를 선택하고, 수락한 의뢰는 offer_id, 조건이 막힌 행동은 blocked_action_id에 연결한다. '
                 '일치하는 행동이나 의뢰가 없으면 해당 ID는 빈 문자열이다.\n현재 자료:\n'
@@ -3902,6 +3904,11 @@ class PlaySession:
                 selected = "TALK" if self.npc else "CLARIFY"
                 intent = "ask"
                 blocked_action = {"id": identifier, "blocked_reason": "구매·의뢰 수락은 상품/수량 또는 수락 의사를 명확히 말한 뒤 실행합니다. 지금은 실행하지 않았습니다."}
+            if (mapper_calls and isinstance(identifier, str) and self._changes_location(identifier)
+                    and mapped.get("travel") is False):
+                # 이름만 같고 가려는 말이 아니면(예: 그 인물을 공격) 이동하지 않고 즉흥 행동으로 넘깁니다.
+                identifier, selected = "", "CLARIFY"
+                blocked = [row for row in blocked if row["id"] != mapped.get("action_id")]
             if (mapper_calls and isinstance(identifier, str) and self._changes_location(identifier)
                     and not self.named(message, identifier, locations)):
                 # 합법 ID라는 사실만으로는 요청한 목적지라는 보장이 없습니다.
@@ -4159,6 +4166,12 @@ class PlaySession:
     def improvise(self, message, route_debug, started):
         """선택지에 없는 행동을 이야기로만 서술하고, 플레이어가 한 일로 기억에 남깁니다.
         소지품·돈·HP·위치·의뢰 기록은 바꾸지 않으며 NPC는 죽지 않습니다."""
+        if "rest" in route_debug.get("state_topics", []):
+            # 휴식은 엔진 규칙이 있는 행동이라 이야기로 넘기지 않고 지금 쉴 수 있는지 알립니다.
+            self.resting(route_debug)
+            return
+        # 행동 선언이므로 상태 조회 화면(소지품·HP 표)으로 답하지 않습니다.
+        route_debug["fact_scope"] = "world"
         record = self.engine.s.vars.setdefault("story_actions", [])
         record.append({"text": message, "room": self.content.room_name(self.engine.s.room),
                        "npc": self.npc or "", "scene": self.engine.s.scene})
@@ -4169,6 +4182,32 @@ class PlaySession:
             self._generate_dialogue(message, "TALK", route_debug)
         finally:
             self._improvising = None
+
+    def resting(self, route_debug):
+        """쉬겠다는 입력에 지금 가능한 휴식 선택지나 쉴 수 없는 이유를 엔진 기준으로 답합니다."""
+        engine = self.engine
+        rows = []
+        for choice in self.choices():
+            effects = self.content.choices.get(choice.id, {}).get("effects", [])
+            if choice.id.startswith("rest:") or any("long_rest" in effect for effect in effects):
+                rows.append(choice.label)
+        here = self.content.rooms[engine.s.room].get("rest")
+        if engine.s.combat:
+            text = "전투 중에는 쉴 수 없습니다."
+        elif rows:
+            text = "지금 할 수 있는 휴식: " + " · ".join(rows) + "\n\n선택지에서 골라 주세요."
+        elif here:
+            text = "여기서는 쉴 수 있지만, 지금은 회복할 HP나 자원이 없어 쉴 필요가 없습니다."
+        else:
+            places = [self.content.room_name(room) for room in self.content.rooms
+                      if self.content.rooms[room].get("rest") and room in engine.s.visited]
+            text = "여기서는 쉴 수 없습니다."
+            if places:
+                text += " 들렀던 곳 중 쉴 수 있는 곳: " + " · ".join(places)
+        self.messages.append({"role": "assistant", "content": text})
+        self.debug = {"의도 해석": route_debug, "휴식 판단": text}
+        self.last_status = "휴식 가능 여부를 확인했습니다. 시간·HP는 바꾸지 않았습니다."
+        self.refresh_suggestions()
 
     def retryable_dialogue_turn_id(self):
         """실패 뒤 같은 대화·장소에 머물러 있을 때만 재시도 대상을 반환합니다."""
