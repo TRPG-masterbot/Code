@@ -1,4 +1,4 @@
-# 출력 — 배준호 · 마지막 수정: 2026-12-10 09:41 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 """플레이어 행동 의도와 장비·탐사 준비 조건을 판별합니다."""
 
 
@@ -194,10 +194,62 @@ def descent_request(message):
     return bool(re.search(r"밧줄|쐐기|피톤|고정|묶|방법|준비|계획|어떻게|안전", text))
 
 
+def descent_intent(message):
+    """하강 선언을 질문·계획·거부와 구별합니다. 불명확한 방법은 실행하지 않습니다."""
+    text = plain_text(message)
+    incomplete = bool(re.search(r"밧줄|쐐기|피톤|등반\s*장비", text) and
+                      re.search(r"(?:않|안\s*쓰).{0,12}(?:건|것은|것도|게).{0,6}아니", text))
+    if not re.search(r"내려|하강", text) and not incomplete:
+        return None
+    result = {"kind": "plan", "style": None, "excluded_items": [], "reason": "하강할 방법을 선택해 주세요."}
+
+    def classified(kind, reason, style=None, excluded=()):
+        return {**result, "kind": kind, "reason": reason, "style": style,
+                "excluded_items": list(excluded)}
+
+    # 인용한 행동과 실제 실행 의사는 다릅니다. 닫지 않은 인용도 실행하지 않습니다.
+    if any(re.search(r"내려|하강", match.group(1)) for match in re.finditer(
+            r'''(?:["“‘]|(?<![A-Za-z0-9])')([^"”’']*)''', text)):
+        return classified("information", "인용한 하강 문장은 실행하지 않습니다.")
+    if re.search(r"(?:않|안\s*쓰|아니).{0,12}(?:건|것은|것도|게).{0,6}아니|않는?\s*건\s*아니", text):
+        return classified("clarify", "이중 부정으로 하강 방법을 확정할 수 없습니다. 사용할 방법을 알려 주세요.")
+    if re.search(r"없이는?.{0,12}(?:안\s*내려|내려.{0,6}않)|안\s*(?:내려|하강)|(?:내려가|하강하).{0,6}(?:않|싫)|내려가지\s*마", text):
+        return classified("decline", "하강하지 않겠다는 뜻으로 처리했습니다. 이동하지 않습니다.")
+    reason = nonexecution_reason(message)
+    if reason:
+        kind = "decline" if reason == "decline" else "information"
+        return classified(kind, "하강의 질문·조건·거부는 실행하지 않습니다.")
+    if re.search(r"[?？]|어떻게|가능|안전해|설명|알려", text):
+        return classified("information", "현재 가능한 하강 방법과 준비 조건을 확인합니다.")
+    if re.search(r"계획|준비|생각|예정|내려갈\s*(?:거|것)", text):
+        return classified("plan", "하강 계획만 확인합니다. 실행할 방법을 선택해 주세요.")
+    excluded = []
+    for pattern, item in ((r"밧줄", "rope"), (r"쐐기|피톤", "iron_spikes"),
+                          (r"등반\s*장비|Climber.?s\s*Kit", "climbing_gear")):
+        if re.search(r"(?:" + pattern + r").{0,12}(?:쓰지|사용하지|이용하지|박지|안\s*(?:쓰|쓸|사용|이용|박)|(?:사용|이용)\s*안\s*(?:하|해)|말고|없이|빼고|제외|사용.{0,3}취소|필요\s*없)", text, re.I):
+            excluded.append(item)
+    if re.search(r"(?:고정(?:하|시키)?|묶).{0,4}(?:않|말|싫)|(?:고정|묶)(?:은|는|을)?\s*(?:안\s*(?:하|해)|생략|취소|거부)|안\s*(?:고정|묶)", text):
+        return classified("clarify", "고정하지 않는 방법은 안전한 밧줄 설치로 실행하지 않습니다.", excluded=excluded)
+    if re.search(r"쓰는\s*척|사용하는\s*척|이용하는\s*척", text):
+        return classified("clarify", "실제로 사용할 하강 방법을 확인해 주세요.")
+    if not re.search(r"(?:내려(?:간다|갑니다|가겠습니다|가겠다|갈게요|갈게|가자)|하강(?:한다|합니다|하겠습니다))\s*$", text.rstrip('.!。！').strip()):
+        return result
+    if excluded:
+        if re.search(r"맨손", text) or "rope" in excluded and re.search(r"밧줄\s*없이", text):
+            return classified("execute", "밧줄을 쓰지 않는 하강 방법을 확인합니다.", "risky", excluded)
+        return classified("clarify", "사용하지 않을 장비를 제외하고 하강 방법을 선택해 주세요.", excluded=excluded)
+    if re.search(r"맨손|장비\s*없이|밧줄\s*없이", text):
+        return classified("execute", "장비 없는 하강 방법을 확인합니다.", "risky", ("rope",))
+    if re.search(r"밧줄|쐐기|피톤|등반\s*장비|고정(?:해서|하고)|묶(?:어서|고)|안전한?\s*방법", text):
+        return classified("execute", "현재 준비된 안전한 하강 방법을 확인합니다.", "safe")
+    return result
+
+
 def descend(game, message):
     """방법 질문이 아닌 하강 선언에서, 말한 장비로 바로 할 수 있는 안전한 방법이 하나면 그 ID를 돌려줍니다."""
     text = plain_text(message)
-    if nonexecution_reason(message) or re.search(r"방법|계획|어떻게|준비|없이", text):
+    intent = descent_intent(message)
+    if not intent or intent["kind"] != "execute" or intent["style"] != "safe":
         return None
     flat = re.sub(r"\s+", "", text).casefold()
     said = set()
@@ -229,11 +281,9 @@ def plan_commit_style(message, plan=None):
     text = plain_text(message).rstrip('.!。！').strip()
     if plan and re.fullmatch(r"(?:(?:그|선택한|이)\s*방법으로\s*)?(?:실행|확정|진행)(?:한다|합니다|하겠습니다|할게요)?", text):
         return "selected"
-    if re.search(r"내려(?:간다|갑니다|가겠습니다|가겠다|갈게요)\s*$", text):
-        if re.search(r"맨손|장비\s*없이|밧줄\s*없이", text):
-            return "risky"
-        if re.search(r"밧줄.*타고|고정(?:해서|하고)|쐐기.*박고|안전한?\s*방법", text):
-            return "safe"
+    intent = descent_intent(message)
+    if intent and intent["kind"] == "execute":
+        return intent["style"]
     return None
 
 
@@ -480,7 +530,7 @@ def build_descent_plan(game, message=""):
                 if "rope_anchored" not in json.dumps(condition, ensure_ascii=False):
                     continue
                 methods.append({"id": "reuse_rope:" + target,
-                    "label": "이미 고정한 밧줄을 이용해 " + content.room_name(target) + "으로 내려간다",
+                    "label": "이미 고정한 밧줄로 내려간다: " + content.room_name(target),
                     "action_ids": entrances[:1] + ["move:" + target],
                     "requirements": ["이미 고정한 밧줄"], "item_options": [],
                     "satisfied": all(key in available for key in entrances[:1]),
@@ -652,7 +702,8 @@ def well_preparation_hint(game, inspected_action_id=None):
             safe.append({"action_id": choice["id"], "item_options": [sorted(row) for row in options]})
     item_options = list(dict.fromkeys(frozenset(row) for action in safe for row in action["item_options"]))
     missing_options = [frozenset(item for item in option if not state.has_item(item)) for option in item_options]
-    safe_ready = bool(missing_options) and any(not option for option in missing_options)
+    installed_rope = bool(state.vars.get("rope_anchored"))
+    safe_ready = installed_rope or bool(missing_options) and any(not option for option in missing_options)
     purchases = _shop_options(game, [option for option in missing_options if option])
     suggested = []
     for shop in purchases[0]["shops"] if purchases else []:
@@ -669,7 +720,9 @@ def well_preparation_hint(game, inspected_action_id=None):
     lighting = {"darkvision_ft": hero.darkvision, "light_spells": light_spells,
                 "owned_light_items": [key for key in sorted(LIGHT_ITEMS) if state.has_item(key)],
                 "active_light_state": "not_defined_by_source", "mandatory_purchase": False}
-    if safe_ready:
+    if installed_rope:
+        thought = "이미 고정한 밧줄이 남아 있다. 가방에서 장비를 다시 꺼내지 않고 설치한 밧줄로 내려갈 수 있다."
+    elif safe_ready:
         thought = "우물 아래는 깊고 어둡다. 챙긴 장비를 어떻게 고정해 내려갈지 먼저 확인해야겠다."
     elif purchases:
         thought = "우물 아래는 깊고 어둡다. 안전하게 내려가려면 밧줄과 고정 장비를 갖춰야 하니, 부족한 준비물은 마을 대장간에서 알아보자."

@@ -31,6 +31,69 @@ const GROUP_ORDER = ["pending", "combat_action", "bonus", "combat_other", "actio
 const G = { sid: null, meta: null, data: null, mode: "story", pickChar: null, pickEnc: null, arenaChar: "bran",
   shownScene2: false, busy: false, lastChoiceLabel: null };
 
+function setBusy(value) {
+  G.busy = value;
+  const retry = $("#btn-retry");
+  if (retry) retry.disabled = value;
+}
+
+// 숫자 표기는 그대로 두고, 읽는 방법만 덧붙입니다. 판정과 회복 계산은 서버가 합니다.
+function diceTerms(text) {
+  const terms = new Map();
+  for (const match of String(text || "").matchAll(/\b(\d*)d(\d+)\b/gi)) {
+    const count = Number(match[1] || 1), sides = Number(match[2]);
+    if (count < 1 || count > 100 || sides < 2 || sides > 10000) continue;
+    terms.set(match[0].toLowerCase(), `${match[0]}: ${sides}면 주사위 ${count}개${count > 1 ? "를 더함" : ""}`);
+  }
+  return [...terms.values()].slice(0, 2).join(" · ");
+}
+
+function choiceHelp(choice) {
+  if (choice.id === "cmb:wind") return "10면 주사위 1개 + 전사 레벨만큼 체력 회복 · 보너스 행동과 사용 횟수 각각 1회";
+  return diceTerms(`${choice.label} ${choice.check || ""}`);
+}
+
+const friendlyLabel = text => String(text || "").replace(/Second Wind|세컨드 윈드|재기의 바람/gi, "숨 고르기 (체력 회복)");
+
+const helpDialog = $("#help-dialog");
+let helpOpener = null;
+document.querySelectorAll("[data-help]").forEach(button => {
+  button.onclick = () => {
+    helpOpener = button;
+    if (!helpDialog.open) helpDialog.showModal();
+  };
+});
+$("#btn-help-close").onclick = () => helpDialog.close();
+helpDialog.addEventListener("keydown", event => event.stopPropagation());
+helpDialog.addEventListener("close", () => {
+  if (helpOpener && helpOpener.isConnected) helpOpener.focus();
+});
+
+function renderRetry(turn) {
+  const valid = Number.isInteger(turn) && turn > 0;
+  const area = $("#response-retry"), button = $("#btn-retry");
+  area.classList.toggle("hidden", !valid);
+  button.dataset.turn = valid ? String(turn) : "";
+  button.disabled = G.busy;
+}
+
+$("#btn-retry").onclick = async () => {
+  const turn = Number($("#btn-retry").dataset.turn), sid = G.sid;
+  if (G.busy || G.chapter || !sid || !Number.isInteger(turn) || turn <= 0) return;
+  setBusy(true);
+  try {
+    const result = await withThinking(() => api("/api/retry", { sid, turn_id: turn }));
+    if (G.sid === sid) render(result);
+  } catch (error) {
+    flash(error.message);
+    // 장소 이동 등으로 오래된 재시도 버튼은 서버의 현재 상태에 맞춥니다.
+    try {
+      const current = await api("/api/state?sid=" + encodeURIComponent(sid));
+      if (G.sid === sid && current.state) { G.data = current.state; renderState(current.state); }
+    } catch (_) { renderRetry(null); }
+  } finally { setBusy(false); }
+};
+
 // 서버 호출. body가 있으면 POST(JSON), 없으면 GET. 서버가 오류(400·404)를 주면 error 문장으로 예외를 던진다.
 async function api(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
@@ -162,17 +225,17 @@ async function withThinking(call) {
 
 async function choose(c) {
   if (G.busy || G.chapter) return;       // 챕터 화면이 떠 있는 동안은 선택 불가
-  G.busy = true; Sound.sfx("click");
+  setBusy(true); Sound.sfx("click");
   try { render(await withThinking(() => api("/api/choose", { sid: G.sid, id: c.id })), c.label); }
   catch (err) { flash(err.message); }
-  finally { G.busy = false; }
+  finally { setBusy(false); }
 }
 
 $("#free-form").onsubmit = async e => {
   e.preventDefault();
   const text = $("#free-input").value.trim();
   if (!text || G.busy) return;
-  G.busy = true;
+  setBusy(true);
   try {
     const r = await withThinking(() => api("/api/free", { sid: G.sid, text }));
     $("#free-input").value = "";
@@ -195,7 +258,7 @@ $("#free-form").onsubmit = async e => {
       showScenarioCards(f, G.sid);
     }
   } catch (err) { flash(err.message); }
-  finally { G.busy = false; }
+  finally { setBusy(false); }
 };
 
 // 배경 켜기/끄기: 글이 읽기 어려울 때 장소 그림을 끈다. 선택은 브라우저에 기억한다 (게임 규칙·서버와 무관한 화면 설정).
@@ -429,6 +492,7 @@ function renderState(s) {
   Sound.music(s.combat ? "combat" : s.scene >= 2 ? "dungeon" : "town");
 
   const hero = s.hero;
+  renderRetry(s.retry_turn_id);
   $("#hero-portrait").src = portraitSrc(hero.id);
   $("#hero-name").textContent = hero.name;
   $("#hero-class").textContent = `${hero.cls_ko} ${hero.level}레벨 · ${hero.species}`;
@@ -442,7 +506,8 @@ function renderState(s) {
     <div class="abil">${hero.abilities.map(a => `<div>${a.ko}<b>${a.score}</b>${a.mod >= 0 ? "+" : ""}${a.mod}</div>`).join("")}</div>
     <h4>상태 이상</h4><div class="chips">${conds}${hero.inspiration ? '<span class="chip good">영웅적 영감</span>' : ""}</div>${ds}
     <h4>체력 주사위</h4>${esc(hero.hd)}
-    <h4>직업 자원</h4>${hero.resources.length ? hero.resources.map(esc).join("<br>") : '<span class="muted">없음</span>'}`;
+    <h4>직업 자원</h4>${hero.resources.length ? hero.resources.map(text => esc(friendlyLabel(text))).join("<br>") : '<span class="muted">없음</span>'}
+    ${hero.resources.some(text => /second wind|second_wind|세컨드 윈드|재기의 바람|숨 고르기/i.test(text)) ? '<p class="resource-help">숨 고르기는 10면 주사위 1개 + 전사 레벨만큼 체력을 회복합니다. 자세한 사용법은 게임 도움말에서 확인하세요.</p>' : ""}`;
 
   $("#tab-items").innerHTML = `<h4>소지금</h4>${esc(s.gold)}<h4>소지품</h4>` + (s.inventory.length ?
     s.inventory.map(i => `<div class="item-row"><span>${esc(i.name)}${i.quest ? ' <span class="q">중요</span>' : ""}</span><span>×${i.count}</span></div>`).join("")
@@ -479,9 +544,9 @@ function renderTalkBar(s) {
   (s.suggestions || []).forEach(x => {
     const b = el("button", "chip-btn sug " + x.kind, esc(x.label));
     b.onclick = async () => {
-      if (G.busy) return; G.busy = true; Sound.sfx("click");
+      if (G.busy) return; setBusy(true); Sound.sfx("click");
       try { render(await withThinking(() => api("/api/suggest", { sid: G.sid, index: x.index })), x.label); }
-      catch (err) { flash(err.message); } finally { G.busy = false; }
+      catch (err) { flash(err.message); } finally { setBusy(false); }
     };
     sug.append(b);
   });
@@ -509,14 +574,30 @@ function pollSuggestions(r) {
   suggestTimer = setTimeout(tick, 2500);
 }
 
+function monsterHealth(monster) {
+  if (monster.hp == null || monster.hp_max == null) return null;
+  const maximum = Number(monster.hp_max), value = Number(monster.hp);
+  if (!Number.isFinite(maximum) || maximum <= 0 || !Number.isFinite(value)) return null;
+  const current = monster.out === "dead" ? 0 : Math.max(0, Math.min(maximum, value));
+  return { current, maximum, percent: current / maximum * 100 };
+}
+
+function monsterHealthBar(monster) {
+  const health = monsterHealth(monster);
+  if (!health) return '<div class="enemy-hp-unknown">체력 정보 없음</div>';
+  return `<div class="enemy-hp" role="progressbar" aria-label="${esc(monster.name)} 체력" aria-valuemin="0" aria-valuemax="${health.maximum}" aria-valuenow="${health.current}" aria-valuetext="체력 ${health.current} / ${health.maximum}">
+    <div class="enemy-hp-fill" style="width:${health.percent}%"></div><span>HP ${health.current} / ${health.maximum}</span></div>`;
+}
+
 function renderCombat(cb) {
   const p = $("#combat-panel");
   if (!cb) { p.classList.add("hidden"); return; }
   p.classList.remove("hidden");
   $("#combat-title").textContent = `⚔ ${cb.name}`;
   $("#combat-round").textContent = `${cb.round}라운드`;
-  $("#enemy-row").innerHTML = cb.enemies.map(m => `<div class="enemy ${m.out ? "out" : ""}" data-id="${m.id}">
+  $("#enemy-row").innerHTML = cb.enemies.map(m => `<div class="enemy ${m.out ? "out" : ""}" data-id="${esc(m.id)}">
     <img src="${monsterSrc(m.kind)}" alt=""><div class="n">${esc(m.name)}</div>
+    ${monsterHealthBar(m)}
     <div class="w ${m.bloodied && !m.out ? "bloodied" : ""}">${esc(m.wound)} · AC ${m.ac}</div>
     <div class="c">${m.conditions.map(esc).join(", ")}</div></div>`).join("");
   $("#turn-order").innerHTML = "순서: " + cb.order.map((n, i) => i === cb.turn_index ? `<b>${esc(n)}</b>` : esc(n)).join(" → ");
@@ -539,7 +620,9 @@ function renderChoices(choices) {
       G.numbered.push(c);
       const n = G.numbered.length;
       const badge = n <= 9 ? `<span class="k">${n}</span>` : "";
-      b.innerHTML = `${badge}<span>${esc(c.label)}${c.check ? `<span class="chk">${esc(c.check)}</span>` : ""}</span>`;
+      const help = choiceHelp(c);
+      b.innerHTML = `${badge}<span>${esc(friendlyLabel(c.label))}${c.check ? `<span class="chk">${esc(c.check)}</span>` : ""}${help ? `<span class="choice-explain">${esc(help)}</span>` : ""}</span>`;
+      if (help) b.title = help;
       b.onclick = () => choose(c);
       box.append(b);
     });
@@ -733,7 +816,7 @@ function modal(title, text, buttons, cls) {
 /* ---------------------------------------------------------------- 단축키·버튼 */
 // 키보드: 목록 왼쪽 번호(1~9)를 누르면 그 선택지를 고른다
 document.addEventListener("keydown", e => {
-  if (!$("#screen-game").classList.contains("active") || e.target.tagName === "INPUT" || !$("#modal").classList.contains("hidden")) return;
+  if (helpDialog.open || !$("#screen-game").classList.contains("active") || e.target.tagName === "INPUT" || !$("#modal").classList.contains("hidden")) return;
   if (!/^[1-9]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
   const hit = (G.numbered || [])[Number(e.key) - 1];
   if (hit) choose(hit);

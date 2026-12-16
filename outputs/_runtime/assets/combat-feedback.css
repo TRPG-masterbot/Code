@@ -10,6 +10,9 @@
 .enemy-caption {min-width:0;flex:1;text-align:left;line-height:1.4;}
 .enemy-caption b {display:block;font-size:13px;color:#eee9da;overflow-wrap:anywhere;}
 .enemy-caption small {display:block;font-size:12px;color:#c7b6a0;}
+.enemy-health {height:7px;margin:4px 0 2px;border-radius:4px;overflow:hidden;background:#17120f;border:1px solid #78504b;}
+.enemy-health>span {display:block;height:100%;background:#ce574a;transition:width .2s;}
+.enemy-caption .enemy-health-value {font-size:11px;color:#f3dfd0;}
 .enemy-token.is-out .monster-portrait {filter:grayscale(1);opacity:.45;}
 .enemy-token.is-out .enemy-caption {opacity:.65;}
 .trpg-combat-feedback {display:none!important;}

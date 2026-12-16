@@ -1,4 +1,4 @@
-# 출력 — 배준호 · 마지막 수정: 2026-12-11 17:05 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 """Gradio 화면과 게임 처리 함수를 연결합니다.
 
 입력: 모델·검색 함수가 담긴 api와, 화면에서 받은 입력문·선택지 ID·접속 토큰입니다.
@@ -82,11 +82,21 @@ GAME_HELP = """### 이야기 이어가기
 
 **주사위 판정** · 행동을 고른 뒤 가능한 판정 방법과 수정치·난이도를 확인하세요. 방법을 선택하고 주사위를 한 번 굴리면 그 결과로 이야기가 이어집니다. 실패해도 같은 결과를 다시 굴리지 않고 다른 선택을 찾아 진행합니다.
 
+### 처음 보는 용어
+
+- **HP(체력)**: 현재 버틸 수 있는 정도입니다. `8/12`는 최대 체력 12 중 8이 남았다는 뜻입니다.
+- **2d6**: 6면 주사위 2개를 굴려 더합니다. 합계는 2~12입니다. `2d6+3`은 그 합계에 3을 한 번 더해 5~15가 됩니다.
+- **d20과 수정치**: 20면 주사위 결과에 캐릭터의 보너스를 더합니다. `12+3=15`라면 최종 결과는 15입니다.
+- **DC(목표 난이도)**: 능력 판정은 최종 결과가 이 수치 이상이면 성공합니다. **AC(방어도)**는 공격의 목표 수치로, 공격 결과가 AC 이상이면 명중합니다. 공격 굴림의 자연 1·20은 별도 규칙을 따릅니다.
+- **이점·불리**: d20을 두 번 굴려 이점은 높은 값, 불리는 낮은 값을 사용합니다.
+- **숨 고르기(Second Wind, 재기의 바람)**: 전사가 자기 체력을 회복하는 기술입니다. 보너스 행동과 사용 횟수 1회를 쓰며, 10면 주사위 1개에 전사 레벨을 더해 회복합니다. 최대 체력을 넘지는 않습니다.
+- **행동·보너스 행동**: 전투에서 쓸 수 있는 서로 다른 자원입니다. 기술 이름 앞의 `(보너스)`는 보너스 행동을 쓴다는 뜻입니다.
+
 **새 여정과 저장** · 위에서 캐릭터를 고른 뒤 새 여정을 시작합니다. 기록 탭에서 저장하거나 이어 할 수 있습니다.
 
 **지도·인물·정보** · 발견한 길, 알게 된 사람, 실제로 들은 단서를 각 탭에서 확인합니다. 도입 글이 나타나는 중에는 이야기를 누르면 바로 끝까지 읽을 수 있습니다.
 
-**개발자 모드** · 모드를 켜도 일반 이야기의 선택지와 추천은 발견·진행 순서를 따릅니다. 보라색 전용 도구에서만 이동·만남·판정·전투 조건을 건너뛰어 시험합니다. 사망 후에는 기록 목록을 새로고침하고 이전 기록을 선택해 복구합니다. 사용한 조작은 기록에 남습니다.
+**개발자 모드** · 피해 무시와 디버그 도구를 사용하는 테스트 모드입니다. 일반 모험은 끈 상태로 진행하세요. 사용한 조작은 기록에 남습니다.
 """
 
 
@@ -424,7 +434,7 @@ SKILL_ABILITIES = {
     "deception": ("기만", "cha"), "intimidation": ("위협", "cha"),
     "performance": ("공연", "cha"), "persuasion": ("설득", "cha"),
 }
-RESOURCE_LABELS = {"second_wind": "재기의 바람", "action_surge": "행동 연쇄",
+RESOURCE_LABELS = {"second_wind": "숨 고르기 (체력 회복)", "action_surge": "행동 연쇄",
                    "arcane_recovery": "비전 회복", "channel_divinity": "신성 변환"}
 
 GAME_VIEWPORT_JS = """() => {
@@ -1876,12 +1886,12 @@ def build_game_demo(api):
                 plain_copy_button = gr.Button("대화 복사", size="sm", scale=0, min_width=72, elem_id="game-copy-plain")
                 copy_button = gr.Button("전체 진단 복사", size="sm", scale=0, min_width=108, elem_id="game-copy-conversation")
                 new_journey_button = gr.Button("새 여정", scale=0, min_width=88, size="sm")
-                help_button = gr.Button("조작법 ?", scale=0, min_width=88, size="sm")
+                help_button = gr.Button("도움말 ?", scale=0, min_width=88, size="sm")
             stats = gr.HTML("<div class='trpg-stats'>캐릭터를 고르고 여정을 시작하세요.</div>", elem_id="game-statusbar")
             with gr.Group(visible=False, elem_id="game-help-overlay") as help_overlay:
                 with gr.Column(elem_classes="game-help-card"):
                     with gr.Row():
-                        gr.Markdown("## 조작법")
+                        gr.Markdown("## 조작법과 주사위 도움말")
                         close_help = gr.Button("닫기 ×", scale=0, min_width=80, size="sm")
                     gr.Markdown(GAME_HELP)
             map_buttons, meet_buttons = [], []

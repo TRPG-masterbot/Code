@@ -1,4 +1,4 @@
-# 출력 — 배준호 · 마지막 수정: 2026-12-14 17:54 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 """게임 상태·행동·AI 대화를 연결합니다.
 
 규칙 판정은 game.Engine, 대사 생성은 전달받은 출력 모듈이 담당합니다.
@@ -19,7 +19,7 @@ import time
 from diagnostic_export import current_request_id, current_stage
 from diagnostic_export import public_snapshot, enrich_turn
 from evidence import covered_handoff
-from actions import plain_text, nonexecution_reason, explicit_acceptance, shopping_intent, descent_request, plan_commit_style, public_roles, imperative_action_request, descend
+from actions import plain_text, nonexecution_reason, explicit_acceptance, shopping_intent, descent_request, descent_intent, plan_commit_style, public_roles, imperative_action_request, descend
 from campaign import CONVERSATION_MILESTONES, EARLY_AMBIENT_ACTIONS, INTRODUCTION_SOURCES, NPC_STAGE, ROOM_STAGE, ROOM_INTRODUCTIONS, INTRODUCTION_CONTENT, INTRODUCTION_SPEECH, OBSERVATION_INTRODUCTIONS, pending_stage, reached
 from game.content import Content, npc_name
 from game.dice import Dice, DICE_EXPR
@@ -3028,7 +3028,10 @@ class PlaySession:
         for row in self.messages[arrival.get("index", len(self.messages)):]:
             text = row.get("content") if row.get("role") == "assistant" else None
             if isinstance(text, str) and text.strip():
-                rows.append({"speaker": row.get("speaker") or "GM", "text": self._presentation_text(text)[:300]})
+                rows.append({"speaker": row.get("speaker") or "GM", "text": self._presentation_text(text)[:300],
+                             "kind": row.get("kind") or "narration",
+                             "response_origin": row.get("response_origin") or "displayed_message",
+                             "semantic_verified": False})
         return rows[-limit:]
 
     def asked(self, choice_id):
@@ -3728,6 +3731,26 @@ class PlaySession:
             return route, {**common, "route": route, "kind": "action" if route == "PURCHASE" else "knowledge",
                 "intent": self.turn_intent, "shopping": shopping, "nonexecution_reason": reason,
                 "blocked_action": {"id": "purchase", "blocked_reason": shopping["reason"]} if shopping.get("reason") else None}
+        descent = descent_intent(message)
+        if descent:
+            metadata = {**common, "descent_intent": descent,
+                        "nonexecution_reason": None if descent["kind"] == "execute" else descent["reason"]}
+            if descent["kind"] == "information":
+                self.turn_intent, self.turn_needs_information = "ask", True
+                return "PREPARATION_INFO", {**metadata, "route": "PREPARATION_INFO", "kind": "knowledge",
+                    "intent": "ask", "needs_information": True, "fact_scope": "requirements"}
+            if descent["kind"] == "decline":
+                self.turn_intent = "decline"
+                return "CLARIFY", {**metadata, "route": "CLARIFY", "kind": "action", "intent": "decline",
+                    "blocked_action": {"id": "descent", "blocked_reason": descent["reason"]}}
+            if descent["kind"] in {"plan", "clarify"}:
+                self.turn_intent = "plan"
+                return "PLAN", {**metadata, "route": "PLAN", "kind": "plan", "intent": "plan"}
+            if descent["kind"] == "execute":
+                method = descend(self, message) if descent["style"] == "safe" else None
+                self.turn_intent = "action"
+                return "COMMIT_PLAN", {**metadata, "route": "COMMIT_PLAN", "kind": "action", "intent": "action",
+                    "plan_style": "named" if method else descent["style"], "method_id": method}
         if commit_style:
             return "COMMIT_PLAN", {**common, "route": "COMMIT_PLAN", "kind": "action", "intent": "action", "plan_style": commit_style}
         if descent_request(message) and reason not in {"decline", "quoted_command"}:
@@ -4089,6 +4112,8 @@ class PlaySession:
             self.plan_action(message, preview=True)
             return
         if route == "PLAN":
+            if route_debug.get("descent_intent", {}).get("kind") == "clarify":
+                self._controller_message(route_debug["descent_intent"]["reason"], origin="descent_not_executed")
             self.plan_action(message)
             return
         if route == "COMMIT_PLAN":
@@ -4274,12 +4299,17 @@ class PlaySession:
             retry_of_turn_id=expected_turn_id, seconds=0.0, classification_seconds=0.0,
             mapper_seconds=0.0, model_calls=0, classification_calls=0, mapper_calls=0)
         once_key = failed.get("suggestion_once_key")
+        previous_improvising = getattr(self, "_improvising", None)
+        if route_debug.get("improvised"):
+            self._improvising = failed["message"]
         try:
             result = self._generate_dialogue(failed["message"], failed["route"], route_debug)
         except Exception:
             if once_key and self._failed_dialogue is not None:
                 self._failed_dialogue["suggestion_once_key"] = once_key
             raise
+        finally:
+            self._improvising = previous_improvising
         if once_key:
             groups = self.engine.s.vars.setdefault("used_suggestion_groups", [])
             if once_key not in groups:
@@ -4350,6 +4380,7 @@ class PlaySession:
         payload["available_actions"] = [{"id": choice.id, "label": choice.label, "check": choice.check_text}
             for choice in self.choices() if not choice.id.startswith("npc:attack:")]
         payload["scene_context"] = self.scene_context()
+        payload["place_events"] = self.lately()
         payload["progression_options"] = self.progression_options()
         payload["story_progression"] = self.progression_context()
         payload["reference_required"] = bool(self.turn_needs_information

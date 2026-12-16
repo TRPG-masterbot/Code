@@ -1,14 +1,14 @@
-# 출력 — 배준호 · 마지막 수정: 2026-12-14 18:09 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 # 기준 출력의 함수 본문을 같은 실행 컨텍스트에서 사용합니다.
 # 직접 import하지 않고 outputs._context에서 한 번 구성합니다.
 
 # O3. 접속자별 대화와 프롬프트를 구성합니다.
 # 아래 지침·최근 대화·팀 근거·확정 게임 상태가 실제 모델 입력이 됩니다.
 
-# 출력 — 배준호 · 마지막 수정: 2026-12-10 09:41 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 # 출력 실행 보조 함수: 노트북과 같은 전역 공간에서 원본 본문을 실행합니다.
 
-# 출력 — 배준호 · 마지막 수정: 2026-12-10 09:41 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 """검색·모델 입력·공개할 내용·실제 표시 슬롯을 구분합니다.
 
 공개 원장은 컨트롤러 소유입니다. 이 파일은 게임 상태를 바꾸지 않으며, 대사의
@@ -813,7 +813,7 @@ def _npc_action_writing_frame(payload, contract, engine_result, sources):
         "이번 차례": "대화를 다시 이어감" if payload.get("action_kind") == "recontact" else "상대가 실행한 행동에 반응",
         "상대가 실행한 표시문": payload["player_input"]}
     if payload.get("action_kind") == "recontact" and payload.get("place_events"):
-        frame["이 장소에서 최근 일어난 일"] = deepcopy(payload["place_events"])
+        frame["이 장소에서 최근 표시한 일"] = _place_display_context(payload)
     offer = _current_interaction_contract(payload)["public_request"]
     if offer is not None:
         frame["공개된 부탁"] = {"부탁한 사람": party(offer.get("issuer")),
@@ -899,7 +899,7 @@ def _build_current_action_messages(payload, speaker, contract, engine_result, hi
 
 
 def _same_place(rows, room):
-    """'대화를 이어간다'용: 끝에서부터 같은 장소에서 나눈 대화만 남깁니다. 장소 표시가 없는 예전 기록은 그대로 둡니다."""
+    """현재 장소에서 이어진 대화만 남깁니다. 장소 표시가 없는 예전 기록은 그대로 둡니다."""
     if not room or not any("room" in row for row in rows):
         return rows
     kept = []
@@ -908,6 +908,18 @@ def _same_place(rows, room):
             break
         kept.append(row)
     return list(reversed(kept))
+
+
+def _place_display_context(payload):
+    """최근 공개 화면은 대화의 맥락이며, 엔진의 확정 사실·영수증과 구분합니다."""
+    rows = payload.get("place_events")
+    if not isinstance(rows, list):
+        return []
+    return [{"화자": str(row.get("speaker") or "GM"), "표시된 내용": row["text"][:300],
+             "표시 출처": str(row.get("response_origin") or "displayed_message"),
+             "설정 사실로 검증됨": False}
+            for row in rows[-4:] if isinstance(row, dict)
+            and isinstance(row.get("text"), str) and row["text"].strip()]
 
 
 def _plain_npc_conversation(history, speaker_id):
@@ -1342,10 +1354,16 @@ def build_npc_conversation_messages(payload, history, speaker, include_reference
     if pending_disclosures(local):
         instruction = ("이번에 공개할 근거의 내용을 현재 화자의 직접 대사로 완성한다. "
             "지정된 각 deliveries ID에 {kind, speaker_id, text} 발화 블록을 쓰고 blocks=[]로 반환한다.")
+    place_events = _place_display_context(local)
+    if place_events:
+        data["이 장소에서 최근 표시한 일"] = place_events
+    instruction += (" 지금 장소에서 이어진 직전 대화와 공개 화면의 맥락을 참고한다. "
+                    "이전 발언은 사실의 증명이 아니며, 의뢰·지급·전달의 완료 여부는 읽기 전용 확정 상태로 확인한다.")
     start = {"role": "system", "content": NPC_CONVERSATION_SYSTEM + "\n" + instruction}
     context = {"role": "system", "content": "현재 대화의 참고 자료입니다. 대화 이력은 실제 발언이며 사실의 증명은 아닙니다.\n" + _json_text(data)}
     # 참고 자료를 먼저 주고 실제 대화를 이어 붙여 가장 최근 발언을 마지막에 둡니다.
-    recent = _plain_npc_conversation(_history_before_current(local, history), identifier)
+    rows = _same_place(_history_before_current(local, history), (local.get("scene_context") or {}).get("room_id"))
+    recent = _plain_npc_conversation(rows, identifier)
     current = {"role": "user", "content": local["player_input"]}
     messages = [start, context, *recent, current]
     while recent and _prompt_characters(messages) > MAX_INPUT_CHARACTERS:

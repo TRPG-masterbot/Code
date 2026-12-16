@@ -1,3 +1,4 @@
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 """선택지 실행, 규칙 판정, 게임 상태 변경의 중심입니다.
 
 입력: Content, 선택한 캐릭터 ID, 주사위 객체와 현재 실행할 선택지 ID입니다.
@@ -524,6 +525,8 @@ class Engine(CombatMixin, SocialMixin):
                     events.append(Event("flag", f"(상태: {e['flag']})", {"flag": e["flag"]}))
             elif "var" in e:
                 self.s.vars[e["var"]] = e["value"]
+            elif "anchor_rope" in e:
+                events += self._anchor_rope()
             elif "give" in e:
                 self.s.inventory[e["give"]] = self.s.inventory.get(e["give"], 0) + e.get("n", 1)
                 events.append(Event("item", f"획득: {self.c.items[e['give']]['name']}", {"item": e["give"]}))
@@ -557,6 +560,33 @@ class Engine(CombatMixin, SocialMixin):
             else:
                 raise ValueError(f"알 수 없는 효과: {e}")
         return events
+
+    def _anchor_rope(self):
+        """설치할 장비를 한 번에 확인하고 가방에서 설치 상태로 옮깁니다."""
+        if self.s.vars.get("rope_anchored"):
+            raise ValueError("이미 고정한 밧줄이 있습니다. 설치한 밧줄을 이용하세요.")
+        if self.s.room != "shaft_upper" or not self.s.has_item("rope"):
+            raise ValueError("갱도 상부에서 설치할 밧줄이 필요합니다.")
+        support = ("iron_spikes" if self.s.has_item("iron_spikes") else
+                   "climbing_gear" if self.s.has_item("climbing_gear") else None)
+        if support is None:
+            raise ValueError("밧줄을 고정할 쐐기 또는 등반 장비가 필요합니다.")
+        installed = {"rope": 1}
+        if support == "iron_spikes":
+            installed["iron_spikes"] = 1
+        # 모든 조건을 확인한 뒤 차감합니다. 등반 장비 묶음 전체를 소모하지 않습니다.
+        for item, count in installed.items():
+            remaining = self.s.inventory[item] - count
+            if remaining:
+                self.s.inventory[item] = remaining
+            else:
+                self.s.inventory.pop(item)
+        self.s.vars["rope_installation"] = {"room": self.s.room, "items": installed,
+                                           "support": support}
+        self.s.vars["rope_anchored"] = True
+        return [Event("item", f"{josa(self.c.items[item]['name'], '를')} {count}개 설치해 가방에서 꺼냈다. 설치한 장비는 그대로 남는다.",
+                      {"item": item, "quantity_change": -count, "installed_items": dict(installed),
+                       "support": support}) for item, count in installed.items()]
 
     # ------------------------------------------------------------------ 함정 (W5: traps.json 데이터로 처리)
     def trap_active(self, trap_id):
@@ -702,7 +732,7 @@ class Engine(CombatMixin, SocialMixin):
             r = m.resources
             if "second_wind" in full and r.get("second_wind", 0) < full["second_wind"]:
                 r["second_wind"] += 1                 # 1회 회복 [SRD p.47]
-                events.append(Event("status", f"재기의 바람 1회 회복 (남은 {r['second_wind']}회)"))
+                events.append(Event("status", f"숨 고르기(체력 회복) 사용 횟수 1회 회복 (남은 {r['second_wind']}회)"))
             if "action_surge" in full and r.get("action_surge", 0) < full["action_surge"]:
                 r["action_surge"] = full["action_surge"]   # [SRD p.47]
                 events.append(Event("status", "행동 연쇄 회복"))

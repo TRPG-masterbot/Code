@@ -1,7 +1,7 @@
 {
   "schema": "output_core_sources.v1",
-  "version": "output-grounded-dialogue-r18-20261214",
-  "modified_kst": "2026-12-14 18:09",
+  "version": "output-installed-gear-combat-help-r19-20261216",
+  "modified_kst": "2026-12-16 17:07",
   "files": {
     "_core/configuration.py": {
       "bytes": 4419,
@@ -12,12 +12,12 @@
       "sha256": "d7f0e1e8c8cb9f7142e25f839f6d0edc3373438fce868ec242e47f8283750c79"
     },
     "_core/conversation.py": {
-      "bytes": 91028,
-      "sha256": "9f8e1417d4578d338a453a2d30a3f67e4eddae58586dd133a95364c1b82279ac"
+      "bytes": 92081,
+      "sha256": "49f25252f1df2707090d6eef4d94ae7937b9cdee84e21be46e34b8dd8778d6cd"
     },
     "_core/generation.py": {
-      "bytes": 122123,
-      "sha256": "e836d2ac349bc030fdeff6bef0a6e28a78734e979eeb321d6a3241a0e57e99f1"
+      "bytes": 122969,
+      "sha256": "4d094a4d6094e2106a682bafd6d86c8bb09874f07c143c0c9dcaf28f7c948d83"
     },
     "_core/recommendations.py": {
       "bytes": 4667,

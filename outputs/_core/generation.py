@@ -1,4 +1,4 @@
-# 출력 — 배준호 · 마지막 수정: 2026-12-14 17:54 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 # 기준 출력의 함수 본문을 같은 실행 컨텍스트에서 사용합니다.
 # 직접 import하지 않고 outputs._context에서 한 번 구성합니다.
 
@@ -43,22 +43,37 @@ _REGISTER_BANNED = {
     "polite": ("라", "해", "야", "다", "오", "소")}  # 해요체 인물이 해라체·반말·하오체로 끝냄
 
 
-def register_issue(text, identifier):
-    """NPC 대사의 문장 끝이 그 인물의 정해진 말투와 어긋나면 고칠 문제를 돌려줍니다."""
+def register_issue(text, identifier, payload=None):
+    """말투 차이는 경고로 남깁니다. 이름과 확인된 원문 인용은 종결형으로 보지 않습니다."""
     registry = globals().get("OPENING_LINES")
     register = (registry.get(identifier) or {}).get("speech_register") if isinstance(registry, dict) else None
     banned = _REGISTER_BANNED.get(register)
     if not banned or not isinstance(text, str):
         return None
-    for sentence in re.split(r"[.!?…\n]+", unescape(text)):
+    known_names = {row.get("name") for row in registry.values() if isinstance(row, dict)}
+    data = payload if isinstance(payload, dict) else {}
+    known_names.update(row.get("name") for row in data.get("allowed_speakers", []) if isinstance(row, dict))
+    sources = [row.get("text") for row in (data.get("retrieval") or {}).get("scenario_results", [])
+               if isinstance(row, dict)]
+    sources.append((data.get("speaker_profile") or {}).get("public_text"))
+    sources.extend(row.get("public_text") for row in data.get("disclosure_obligations", [])
+                   if isinstance(row, dict) and row.get("status", "pending") == "pending")
+    public_texts = [unescape(source) for source in sources if isinstance(source, str)]
+    # 모델이 임의로 붙인 따옴표는 제외하지 않습니다. 제공된 공개 원문의 정확한
+    # 인용만 말투 검사에서 빼며, 블록·화자·언어와 보호 사실 검사는 그대로 적용합니다.
+    def quoted(match):
+        inner = match.group(1) if match.group(1) is not None else match.group(2)
+        return " " if inner and any(inner in source for source in public_texts) else match.group()
+    checked_text = re.sub(r'“([^”]+)”|"([^"\n]+)"', quoted, unescape(text))
+    for sentence in re.split(r"[.!?…\n]+", checked_text):
         words = re.sub(r"[\"'“”‘’()\[\],~\s]+$", "", sentence.strip()).split()
         if len(words) < 2:
             continue                      # 짧은 감탄·이름 부르기는 말투 판단에서 뺍니다
         last = words[-1]
-        if not re.search(r"[가-힣]$", last) or last.endswith(("니다", "니까")):
+        if last in known_names or not re.search(r"[가-힣]$", last) or last.endswith(("니다", "니까")):
             continue                      # 숫자·영문으로 끝난 문장, 격식체(~습니다)는 허용
         if last.endswith(banned):
-            return {"code": "speech_register", "severity": "error",
+            return {"code": "speech_register", "severity": "warning",
                     "message": f"이 인물은 정해진 말투를 한 응답 안에서 유지해야 합니다. '{last}'로 끝난 문장의 말끝을 고쳐 쓰세요."}
     return None
 
@@ -298,10 +313,10 @@ def validate_response_block(row, allowed, payload=None, engine_result=None):
     else:
         raise _rejected_response("block_kind", "블록 종류는 narration 또는 speech여야 합니다.")
     report = inspect_response(text, payload, name, engine_result)
-    register = register_issue(text, identifier) if kind == "speech" else None
+    register = register_issue(text, identifier, payload) if kind == "speech" else None
     if register:
-        report = {**report, "status": "rejected", "issues": report["issues"] + [register],
-                  "hard_issues": report["hard_issues"] + [register]}
+        report = {**report, "status": "rejected" if report["hard_issues"] else "passed_with_warnings",
+                  "issues": report["issues"] + [register], "warnings": report["warnings"] + [register]}
     if report["hard_issues"]:
         # 교정 요청에는 실제 실패 이유를 전달합니다. 잘못된 초안 문장 자체를
         # 다시 입력할 필요 없이 언어 또는 응답 구조의 문제를 구분할 수 있습니다.
@@ -369,7 +384,11 @@ def parse_response_blocks(raw, payload, engine_result=None):
             raise
         if requirements["mode"] == "npc_dialogue":
             _reject_full_source_exposition_copy(row["text"], payload)
-        for issue in inspect_response(row["text"])["warnings"]:
+        block_warnings = inspect_response(row["text"])["warnings"]
+        register = register_issue(row["text"], row.get("speaker_id"), payload) if row["kind"] == "speech" else None
+        if register:
+            block_warnings.append(register)
+        for issue in block_warnings:
             warnings.append({**issue, "block_index": index})
     if requirements["speech_required"] and not any(row["kind"] == "speech"
             and row["speaker_id"] == requirements["target_speaker_id"] for row in blocks):
@@ -409,7 +428,7 @@ def _reject_full_source_exposition_copy(text, payload):
 
 
 # 출력 실행 보조 함수: 노트북과 같은 전역 공간에서 원본 본문을 실행합니다.
-# 출력 — 배준호 · 마지막 수정: 2026-12-10 09:41 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 
 """현재 확인된 사실을 근거로 대사와 장면을 생성합니다.
 
@@ -623,13 +642,12 @@ def _inspect_protected_answer(blocks, report, protected):
 
 
 def _protected_answer_fallback(payload, protected, engine_result=None, *, conversation_recovery=False):
-    """교정 실패 뒤 원문 사실·인용 또는 허용된 순수잡담 확인문을 검사해 표시합니다."""
+    """교정 실패 뒤 실제 원문 사실·인용만 복구합니다. 전달할 내용이 없으면 실패를 유지합니다."""
     from evidence import fact_only_text
     from response_guard import parse_response_blocks, response_requirements
     requirements, obligations = response_requirements(payload), pending_disclosures(payload)
     if requirements["mode"] != "npc_dialogue":
         return None
-    neutral = False
     quote_map = {}
     for quote in protected.get("required_public_quotes", []):
         quote_map.setdefault(quote["disclosure_id"], []).append(quote["text"])
@@ -639,20 +657,11 @@ def _protected_answer_fallback(payload, protected, engine_result=None, *, conver
             for row in obligations}, "blocks": []}
     elif not obligations and (text := fact_only_text(protected)):
         value = {"blocks": [{"kind": "speech", "speaker_id": requirements["target_speaker_id"], "text": text}]}
-    elif (conversation_recovery and _utterance_task(payload)["input_kind"] == "speech"
-            and requirements["phase"] == "continue" and payload.get("fact_scope") == "conversation"
-            and payload.get("needs_information") is False and not _reference_requested(payload)
-            and payload.get("needs_state") is not True and payload.get("needs_services") is not True
-            and not obligations and not protected.get("required_periods")
-            and not protected.get("required_public_quotes")):
-        value = {"blocks": [{"kind": "speech", "speaker_id": requirements["target_speaker_id"],
-                             "text": "네, 듣고 있어요."}]}
-        neutral = True
     else:
         return None
     blocks, report = parse_response_blocks(_json_text(value), payload, engine_result)
     blocks, report = _inspect_protected_answer(blocks, report, protected)
-    report["neutral_conversation_recovery" if neutral else "protected_fact_fallback"] = True
+    report["protected_fact_fallback"] = True
     return blocks, report
 
 
@@ -714,22 +723,30 @@ def _npc_epistemic_selection_request(payload, sources, protected, engine_result=
 def _npc_epistemic_selection_blocks(generated, payload, sources, protected, engine_result=None):
     """모델의 선택만 검증하고 현재 화자의 명시적 인용으로 표시한다."""
     from response_guard import parse_response_blocks, response_requirements, unique_json_keys
-    support, selected, rejected = "unavailable", [], []
+    def reject(reason, rejected=None):
+        error = _rejected_response("npc_evidence_selection", "공개 자료의 선택 결과를 확인할 수 없습니다.")
+        error.guard_report["npc_evidence_selection"] = {"rejected": rejected or [{"reason": reason}],
+            "technical_failure": True, "semantic_relevance_evaluated": False}
+        generated["validation"] = deepcopy(error.guard_report)
+        raise error
+    if (generated.get("done_reason") == "length"
+            or generated.get("output_tokens", 0) >= generated.get("generation_limit", MAX_NEW_TOKENS)):
+        reject("generation_limit")
     try:
         value = json.loads(generated["text"], object_pairs_hook=unique_json_keys)
         if (not isinstance(value, dict) or set(value) != {"support", "evidence"}
                 or value["support"] not in {"direct", "related", "unavailable"}):
             raise ValueError("invalid_selection_envelope")
-        support = value["support"]
-        selected, rejected = _gm_evidence_selection(_json_text({"evidence": value["evidence"]}), sources)
-        if support == "unavailable" and selected:
-            selected, rejected = [], rejected + [{"reason": "inconsistent_support"}]
     except (ValueError, TypeError) as error:
-        rejected.append({"reason": "invalid_selection_json", "error_type": type(error).__name__})
-    if generated.get("done_reason") == "length" or generated.get("output_tokens", 0) >= generated.get("generation_limit", MAX_NEW_TOKENS):
-        selected, rejected = [], rejected + [{"reason": "generation_limit"}]
-    if not selected:
-        support = "unavailable"
+        reject("invalid_selection_json", [{"reason": "invalid_selection_json", "error_type": type(error).__name__}])
+    support = value["support"]
+    selected, rejected = _gm_evidence_selection(_json_text({"evidence": value["evidence"]}), sources)
+    if rejected:
+        reject("invalid_evidence", rejected)
+    if support == "unavailable" and value["evidence"]:
+        reject("inconsistent_support")
+    if support != "unavailable" and not selected:
+        reject("missing_evidence")
     introduction = ("질문하신 부분은 이 내용만으로 단정할 수 없어요. 관련된 내용은 이렇습니다."
                     if support == "related" else "질문에 관해 전할 수 있는 내용은 이렇습니다.")
     text = (introduction + "\n" + "\n".join(
@@ -1056,13 +1073,9 @@ def _generate_npc_conversation(payload, history, speaker, *, engine_result=None,
             try:
                 _, blocks, report = _inspect_npc_conversation(generated, payload, engine_result, envelope=False)
             except (ValueError, TypeError) as error:
-                recover_conversation = (len(stages) == 2 and len(trace["request_trace"]) == 2
-                    and all(row.get("completed") is True for row in trace["request_trace"])
-                    and all((row.get("validation") or {}).get("status") == "rejected" for row in stages))
-                if recover_conversation:
-                    _raise_if_cancelled(cancel_event, inherited_events=_output_stream_cancel_events.get())
+                _raise_if_cancelled(cancel_event, inherited_events=_output_stream_cancel_events.get())
                 fallback = _protected_answer_fallback(payload, _protected_answer_contract(payload, engine_result),
-                    engine_result, conversation_recovery=recover_conversation)
+                    engine_result)
                 if fallback is None:
                     raise OutputFormatError("응답의 블록·화자·언어와 보호 사실을 확인할 수 없습니다.",
                         generated["text"], _validation_failure_report(error)) from error

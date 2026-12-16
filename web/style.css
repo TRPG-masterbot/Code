@@ -15,7 +15,7 @@ button { font-family: inherit; }
 img { display: block; }
 
 /* ---------- 배경 */
-.bg { position: fixed; inset: 0; z-index: 0; }
+.bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
 .bg-layer { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 1.4s ease; transform: scale(1.04); animation: drift 40s ease-in-out infinite alternate; }
 /* 글이 놓이는 왼쪽 위는 배경을 거의 지우고, 오른쪽 아래로 갈수록 그림이 비치게 대각선으로 마스크한다 */
 .bg-layer { -webkit-mask-image: linear-gradient(to bottom right, transparent 14%, rgba(0,0,0,.10) 46%, rgba(0,0,0,.55) 78%, rgba(0,0,0,.92) 100%); mask-image: linear-gradient(to bottom right, transparent 14%, rgba(0,0,0,.10) 46%, rgba(0,0,0,.55) 78%, rgba(0,0,0,.92) 100%); }
@@ -246,8 +246,8 @@ body.no-bg .bg-layer.show { opacity: 0; }               /* 상단 [배경: 꺼�
 .icon-btn.off { opacity: .5; }
 #btn-panel { display: none; }
 
-.game-main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 330px; gap: 16px; padding: 0 18px 16px; }
-.center { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.game-main { flex: 1; min-height: 0; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; padding: 0 18px 16px; }
+.center { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .log { flex: 1; min-height: 0; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px 22px; line-height: 1.75; font-size: 16px; backdrop-filter: blur(3px); scroll-behavior: smooth; }
 .log::-webkit-scrollbar, .tab-body::-webkit-scrollbar, .choices::-webkit-scrollbar { width: 8px; }
 .log::-webkit-scrollbar-thumb, .tab-body::-webkit-scrollbar-thumb, .choices::-webkit-scrollbar-thumb { background: rgba(214,176,106,.25); border-radius: 4px; }
@@ -302,7 +302,7 @@ body.no-bg .bg-layer.show { opacity: 0; }               /* 상단 [배경: 꺼�
 .chip-btn.sug.dialogue { border-color: rgba(159,195,220,.5); }
 .ev.say, .ev.narr, .ev.speech { white-space: normal; }
 .free-form { display: flex; gap: 8px; margin-top: 8px; }
-.free-form input { flex: 1; background: rgba(0,0,0,.45); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); padding: 9px 12px; font-family: inherit; font-size: 15px; }
+.free-form input { flex: 1; min-width: 0; background: rgba(0,0,0,.45); border: 1px solid var(--line); border-radius: 6px; color: var(--ink); padding: 9px 12px; font-family: inherit; font-size: 15px; }
 .free-form input:focus { outline: none; border-color: var(--gold); }
 
 /* ---------- 전투 패널 */
@@ -312,6 +312,10 @@ body.no-bg .bg-layer.show { opacity: 0; }               /* 상단 [배경: 꺼�
 .enemy { flex: none; width: 128px; background: rgba(0,0,0,.35); border: 1px solid rgba(196,72,62,.35); border-radius: 8px; padding: 6px; text-align: center; transition: opacity .4s, filter .4s; }
 .enemy img { width: 100%; aspect-ratio: 1; border-radius: 6px; }
 .enemy .n { font-size: 13px; margin-top: 4px; }
+.enemy-hp { position: relative; height: 22px; margin: 6px 0; overflow: hidden; border: 1px solid #a65a50; border-radius: 3px; background: #170e0e; }
+.enemy-hp-fill { height: 100%; background: linear-gradient(90deg, #7d211c, #c94d3f); transition: width .25s ease; }
+.enemy-hp span { position: absolute; inset: 0; display: grid; place-items: center; color: #fff4df; font: 600 12px/1 sans-serif; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+.enemy-hp-unknown { margin: 6px 0; color: var(--ink-dim); font-size: 12px; }
 .enemy .w { font-size: 12px; color: #e8c27a; }
 .enemy .w.bloodied { color: var(--blood); }
 .enemy .c { font-size: 11px; color: var(--ink-dim); }
@@ -431,7 +435,10 @@ body.no-bg .bg-layer.show { opacity: 0; }               /* 상단 [배경: 꺼�
 
 /* ---------- 좁은 화면 */
 @media (max-width: 900px) {
-  .game-main { grid-template-columns: 1fr; padding: 0 10px 10px; }
+  .game-main { grid-template-columns: minmax(0, 1fr); padding: 0 10px 10px; }
+  .center > * { min-width: 0; max-width: 100%; }
+  .enemy-row { min-width: 0; max-width: 100%; }
+  .choice > span:last-child { min-width: 0; overflow-wrap: anywhere; }
   .sheet { position: fixed; z-index: 20; top: 64px; right: 10px; left: 10px; bottom: 10px; display: none; }
   .sheet.open { display: flex; }
   #btn-panel { display: grid; }
@@ -616,6 +623,35 @@ body.no-bg .bg-layer.show { opacity: 0; }               /* 상단 [배경: 꺼�
 .modal-box p { color: #b4c8c1; }
 .modal.gameover .modal-box { border-color: rgba(196,72,62,.5); }
 .modal.gameover .modal-box h2 { color: var(--blood); text-shadow: 0 0 20px rgba(196,72,62,.35); }
+
+.enemy.out { opacity: .7; }
+
+/* 언제든 열 수 있는 초보자 도움말. 기본 dialog가 키보드 초점을 안에 유지합니다. */
+.help-dialog { width: min(700px, calc(100vw - 28px)); max-height: calc(100dvh - 36px); padding: 24px; overflow-y: auto; color: #e8e1d2; background: #101b1c; border: 1px solid #749e95; border-radius: 6px; box-shadow: 0 18px 60px #000a; }
+.help-dialog::backdrop { background: #020708d9; backdrop-filter: blur(3px); }
+.help-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.help-head h2 { margin: 0; color: #f1cf93; font-size: 22px; line-height: 1.5; }
+.help-head button { flex: none; }
+.help-intro { color: #c2d5ce; line-height: 1.7; }
+.help-terms { margin: 0; line-height: 1.8; font-size: 15px; }
+.help-terms > div { border-top: 1px solid #4d6f655e; padding: 14px 0; }
+.help-terms dt { color: #f1cf93; font-weight: 700; }
+.help-terms dd { margin: 5px 0 0; }
+.help-terms strong { color: #f4e5bf; }
+.help-dialog :focus-visible { outline: 2px solid #f3c67f; outline-offset: 4px; }
+.resource-help, .choice-explain { color: #bfd3c9; font-size: 12px; line-height: 1.6; }
+.resource-help { margin: 8px 0 0; }
+.choice-explain { display: block; margin-top: 5px; }
+.response-retry { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin-top: 8px; color: #e6d6b4; background: #182625; border: 1px solid #8b7952; border-radius: 3px; font-size: 13px; line-height: 1.6; }
+.response-retry .btn { flex: none; }
+@media (max-width: 900px) {
+  .topbar { flex-wrap: wrap; gap: 8px; }
+  .top-actions { flex-basis: 100%; flex-wrap: wrap; margin-left: 0; }
+  .help-dialog { padding: 18px; }
+  .help-head h2 { font-size: 19px; }
+  .response-retry { align-items: flex-start; flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) { .enemy-hp-fill { transition: none; } }
 
 /* ---------------------------------------------------------------- 결말 연출 화면 */
 .ending { position: fixed; inset: 0; z-index: 96; background: #020406; opacity: 0; transition: opacity 1.4s ease; cursor: pointer; overflow: hidden; }

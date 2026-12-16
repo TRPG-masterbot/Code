@@ -81,7 +81,7 @@ def _title(text, fallback):
 
 
 def _resources_ko(r):
-    names = {"second_wind": "재기의 바람", "action_surge": "행동 연쇄", "channel_divinity": "신성 전달",
+    names = {"second_wind": "숨 고르기 (체력 회복)", "action_surge": "행동 연쇄", "channel_divinity": "신성 전달",
              "arcane_recovery": "비전 회복"}
     out = []
     for k, v in r.items():
@@ -153,11 +153,17 @@ class BaeWeb:
         with self.sessions.lock:
             game = self.get(sid)
             mark = (len(game.messages), len(game.audit))
+            recorded_turns = len(game.turn_records)
             game.cancel_recommendations()
             try:
                 op(game)
             except (ValueError, KeyError):
-                raise
+                # 생성 검사 실패도 ValueError일 수 있습니다. 이번 요청의 실패한 대화만
+                # 상태와 함께 돌려주고, 잘못된 행동·오래된 재시도 요청은 그대로 거절합니다.
+                if (len(game.turn_records) <= recorded_turns
+                        or game.retryable_dialogue_turn_id() is None):
+                    raise
+                game.last_status = "이야기 생성에 실패했습니다. 질문은 남아 있습니다. 답변만 다시 받아 주세요."
             except Exception as err:                   # 모델·검색 실패: 게임은 계속, 화면에 알린다
                 traceback.print_exc()
                 game.last_status = "실행 실패: " + str(err)
@@ -215,6 +221,18 @@ class BaeWeb:
 
     def talk(self, body):
         return self._run(body["sid"], lambda game: game.talk_to(body.get("name") or ""))
+
+    def retry(self, body):
+        """현재 실패한 대사의 답변만 다시 받고, 질문·게임 행동을 반복하지 않습니다."""
+        turn = body.get("turn_id")
+        if type(turn) is not int or turn <= 0:
+            raise ValueError("다시 받을 답변의 번호를 확인하세요.")
+
+        def op(game):
+            if game.retryable_dialogue_turn_id() != turn:
+                raise ValueError("현재 대화에서 실패한 답변만 다시 받을 수 있습니다.")
+            game.retry_failed_dialogue(turn)
+        return self._run(body["sid"], op)
 
     def developer(self, body):
         """화면의 '개발자 보기'를 게임 엔진 개발자 모드(피해 무시·전체 선택지)와 맞춘다."""
@@ -359,6 +377,7 @@ class BaeWeb:
                 enemies.append({"id": m["id"], "kind": m["kind"], "name": m["name"],
                                 "wound": e.wound_text(m) if not m["out"] else ("쓰러짐" if m["out"] == "dead" else "달아남"),
                                 "out": m["out"], "ac": md["ac"], "type": md["type"],
+                                "hp": m["hp"], "hp_max": m["hp_max"],
                                 "conditions": [CONDITION_KO.get(k, k) for k in m["conditions"]],
                                 "bloodied": m["hp"] * 2 <= m["hp_max"]})
             order = [h.name if o == "hero" else cb["enemies"][o]["name"] for o in cb["order"]]
@@ -408,7 +427,8 @@ class BaeWeb:
             "visited": [c.room_name(r) for r in sorted(s.visited)], "visited_ids": sorted(s.visited),
             "combat": combat, "choices": choices, "pending": (pending or {}).get("type"),
             # 통합 노트북에서만 있는 칸
-            "npc": game.npc, "people": people, "suggestions": suggestions, "status": game.last_status}
+            "npc": game.npc, "people": people, "suggestions": suggestions, "status": game.last_status,
+            "retry_turn_id": game.retryable_dialogue_turn_id()}
 
 
 # ---------------------------------------------------------------- HTTP
@@ -498,9 +518,11 @@ def make_handler(web, web_dir=None):
             url = urlparse(self.path)
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                if not isinstance(body, dict):
+                    raise ValueError("요청 내용을 확인하세요.")
                 route = {"/api/new": web.new, "/api/choose": web.choose, "/api/restart": web.restart,
                          "/api/free": web.free, "/api/suggest": web.suggest, "/api/talk": web.talk,
-                         "/api/developer": web.developer}.get(url.path)
+                         "/api/developer": web.developer, "/api/retry": web.retry}.get(url.path)
                 if not route:
                     return self._send(404, {"error": "not found"})
                 return self._send(200, route(body))

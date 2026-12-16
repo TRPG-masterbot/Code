@@ -1,4 +1,4 @@
-# 출력 — 배준호 · 마지막 수정: 2026-12-10 09:41 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 """게임 상태·인물·전투 정보를 화면용 HTML로 표시합니다."""
 
 
@@ -316,13 +316,22 @@ def encounter_panel(game):
         wound = ({"dead": "쓰러짐", "fled": "달아남", "unconscious": "의식 없음"}.get(out, "전투에서 벗어남")
                  if out else engine.wound_text(enemy))
         token_class = "enemy-token is-out" if out else "enemy-token"
+        maximum = max(1, int(enemy.get("hp_max") or 1))
+        health = max(0, min(maximum, int(enemy.get("hp") or 0)))
+        if out in {"dead", "unconscious"}:
+            health = 0
+        health_bar = ('<div class="enemy-health" role="progressbar" aria-label="'
+                      + escape(enemy["name"] + " 체력", quote=True)
+                      + f'" aria-valuemin="0" aria-valuemax="{maximum}" aria-valuenow="{health}">'
+                      + f'<span style="width:{health / maximum * 100:.1f}%"></span></div>'
+                      + f'<small class="enemy-health-value">체력 {health} / {maximum}</small>')
         enemy_tokens.append(
             '<div class="' + token_class + '" data-enemy-id="'
             + escape(str(enemy.get("id") or ""), quote=True) + '" data-enemy-kind="'
             + escape(str(enemy.get("kind") or ""), quote=True) + '" data-enemy-state="'
             + escape(out or "active", quote=True) + '">'
             + monster_portrait(enemy) + '<div class="enemy-caption"><b>'
-            + escape(enemy["name"]) + '</b><small>' + escape(wound) + '</small></div></div>')
+            + escape(enemy["name"]) + '</b>' + health_bar + '<small>' + escape(wound) + '</small></div></div>')
     enemies = "".join(enemy_tokens)
     return (f'<div class="encounter-board"><div class="encounter-heading">'
             f'<b>{escape(game.content.encounters[combat["enc"]]["name"])}</b>'

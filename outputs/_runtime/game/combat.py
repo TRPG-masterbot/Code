@@ -1,3 +1,4 @@
+# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
 """Engine에 연결되는 전투 계산과 차례 진행을 담당합니다.
 
 입력: 조우 ID, 플레이어·몬스터 상태, 규칙 표, 주사위와 cmb: 형식의 선택지 ID입니다.
@@ -335,7 +336,7 @@ class CombatMixin:
                 if self.s.has_item(item_id) and self._usable(hero, self.c.items[item_id]["use"]):
                     add(f"cmb:use:{item_id}", f"(보너스) {self.c.items[item_id]['use']['label']}", key=f"b{i}")
             if "second_wind" in hero.features and hero.resources.get("second_wind", 0) > 0 and hero.hp < hero.max_hp:
-                add("cmb:wind", f"(보너스) 재기의 바람: {spread('1d10', hero.level)} 회복 (남은 {hero.resources['second_wind']}회)", key="b8")
+                add("cmb:wind", f"(보너스) 숨 고르기: 체력 {spread('1d10', hero.level)} 회복 (남은 {hero.resources['second_wind']}회)", key="b8")
             for sid in hero.spells:
                 sp = spells[sid]
                 if (sp["time"] == "bonus" and not t.get("slot_spent")
@@ -394,7 +395,7 @@ class CombatMixin:
             hero.resources["second_wind"] -= 1
             r, _ = self.dice.roll("1d10")
             before, hero.hp = hero.hp, min(hero.max_hp, hero.hp + r + hero.level)
-            events.append(Event("status", f"재기의 바람: {r + hero.level} 회복. HP {before} → {hero.hp}/{hero.max_hp}"))
+            events.append(Event("status", f"숨 고르기: 체력 {hero.hp - before} 회복. HP {before} → {hero.hp}/{hero.max_hp}"))
         elif kind == "surge":                                  # [SRD p.47] 행동 1회 추가 (Magic 행동 제외)
             hero.resources["action_surge"] -= 1
             t["action"] += 1

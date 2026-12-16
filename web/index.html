@@ -34,6 +34,7 @@
       <button class="btn primary" data-go="charselect">새 게임</button>
       <button class="btn" id="btn-continue" disabled title="저장 기능은 아직 구현되지 않았습니다 (W10)">이어하기 <small>준비 중</small></button>
       <button class="btn" data-go="arena">전투 시험장 <small>W6 전투 엔진</small></button>
+      <button class="btn ghost" data-help>처음이라면 · 게임 도움말</button>
       <button class="btn ghost" id="btn-sound-menu">소리 켜기</button>
     </nav>
     <p class="menu-note" id="menu-note">SRD 5.2 기반 1인 텍스트 어드벤처</p>
@@ -68,6 +69,7 @@
     <div class="loc"><div class="scene-name" id="scene-name"></div><div class="room-name" id="room-name"></div></div>
     <div class="meta"><span id="clock"></span><span id="checkpoint"></span></div>
     <div class="top-actions">
+      <button class="btn ghost small" data-help>게임 도움말</button>
       <button class="btn ghost small" id="btn-bg" title="뒷배경 그림 켜기/끄기 (글이 읽기 어려울 때)">배경: 켜짐</button>
       <button class="btn ghost small" id="btn-copy" title="지금까지의 대화를 글로 복사 (문제를 팀에 전달할 때)">대화 복사</button>
       <button class="btn ghost small" id="btn-diag" title="대화와 턴별 진단(시간·근거 카드·검사 결과)을 함께 복사 (문제를 BAE에 전달할 때)">진단 복사</button>
@@ -93,6 +95,10 @@
         <div><div class="dlg-name" id="dlg-name"></div><div class="dlg-text" id="dlg-text"></div></div>
         <button class="dlg-close" id="dlg-close" title="닫기">×</button>
       </div>
+      <div id="response-retry" class="response-retry hidden" role="status">
+        <span>질문은 남아 있습니다. 게임 행동을 반복하지 않고 답변만 다시 받습니다.</span>
+        <button class="btn small" id="btn-retry" type="button">답변 다시 받기</button>
+      </div>
       <div class="action-area">
         <div id="choices" class="choices"></div>
         <div id="talk-bar" class="chip-row hidden"></div>
@@ -110,7 +116,7 @@
         <div class="hero-id"><div class="hero-name" id="hero-name"></div><div class="hero-class" id="hero-class"></div></div>
       </div>
       <div class="hpbar"><div class="hpfill" id="hp-fill"></div><span id="hp-text"></span></div>
-      <div class="quick"><div><b id="ac">-</b><span>AC</span></div><div><b id="hd">-</b><span>Hit Dice</span></div><div><b id="gold">-</b><span>소지금</span></div></div>
+      <div class="quick"><div><b id="ac">-</b><span title="AC: 공격이 명중하려면 도달해야 할 방어 수치">방어도 (AC)</span></div><div><b id="hd">-</b><span title="짧은 휴식 때 사용해 체력을 회복하는 주사위">회복 주사위</span></div><div><b id="gold">-</b><span>소지금</span></div></div>
       <nav class="tabs"><button class="tab active" data-tab="stats">능력</button><button class="tab" data-tab="items">소지품</button><button class="tab" data-tab="clues">단서</button><button class="tab" data-tab="progress">진행</button><button class="tab" data-tab="map">지도</button></nav>
       <div class="tab-body active" id="tab-stats"></div>
       <div class="tab-body" id="tab-items"></div>
@@ -140,6 +146,20 @@
 <div id="dice" class="dice hidden"><div class="die"><img src="assets/icons/d20.svg" alt=""><span id="die-num"></span></div><div class="dice-text" id="dice-text"></div></div>
 
 <div id="modal" class="modal hidden"><div class="modal-box"><h2 id="modal-title"></h2><p id="modal-text"></p><div class="modal-buttons" id="modal-buttons"></div></div></div>
+
+<dialog id="help-dialog" class="help-dialog" aria-labelledby="help-title">
+  <div class="help-head"><h2 id="help-title">처음 하는 모험가를 위한 도움말</h2><button class="btn ghost small" id="btn-help-close" type="button" autofocus>닫기</button></div>
+  <p class="help-intro">선택지를 고르거나 하고 싶은 말을 입력하세요. 주사위와 체력 계산은 게임이 처리합니다.</p>
+  <dl class="help-terms">
+    <div><dt>체력 (HP) · 방어도 (AC)</dt><dd>HP는 현재 체력입니다. AC는 공격이 명중하려면 도달해야 할 방어 수치입니다. 공격의 판정 합계가 상대의 AC 이상이면 명중합니다.</dd></div>
+    <div><dt>d20 · 2d6은 무슨 뜻인가요?</dt><dd><strong>d20</strong>은 20면 주사위 1개를 굴린다는 뜻입니다. <strong>2d6</strong>은 6면 주사위 2개를 굴려 더한다는 뜻으로, 결과는 2~12입니다. <strong>1d10</strong>은 10면 주사위 1개라서 1~10이 나옵니다.</dd></div>
+    <div><dt>+3 · 난이도 (DC)</dt><dd><strong>+3</strong>은 주사위 값에 3을 더하는 보정입니다. 일반 능력 판정은 합계가 DC 이상이면 성공합니다. 예를 들어 주사위 12 + 보정 3 = 15이면 DC 15에 성공합니다.</dd></div>
+    <div><dt>이점 · 불리점</dt><dd>이점은 20면 주사위 2개 중 높은 값, 불리점은 낮은 값을 사용합니다. 두 값을 더하는 것은 아닙니다. 결과는 게임이 골라 줍니다.</dd></div>
+    <div><dt>행동 · 보너스 행동</dt><dd>전투의 자기 차례에는 보통 행동 1회와 보너스 행동 1회를 사용할 수 있습니다. 각 기술이 어느 쪽을 쓰는지 선택지에 표시됩니다. 둘은 별개이며, 보너스 행동을 두 번 쓸 수 있다는 뜻은 아닙니다.</dd></div>
+    <div><dt>숨 고르기 — 체력 회복 (Second Wind)</dt><dd>전사가 자기 차례에 보너스 행동 1회와 남은 사용 횟수 1회를 써서 체력을 회복합니다. 회복량은 <strong>10면 주사위 1개 + 전사 레벨</strong>이며 최대 체력을 넘지 않습니다. 남은 횟수는 상태창에 표시됩니다.</dd></div>
+    <div><dt>휴식 · 회복 주사위</dt><dd>안전한 장소의 짧은 휴식은 게임 속 1시간입니다. 남은 회복 주사위를 써서 체력을 회복하고, 숨 고르기는 최대 횟수 안에서 1회 충전됩니다. 긴 휴식은 게임 속 8시간으로 체력과 직업 자원을 회복합니다. 가능한 장소·비용·조건은 휴식 선택지를 확인하세요.</dd></div>
+  </dl>
+</dialog>
 
 <!-- audio.js(window.Sound)를 먼저 불러와야 app.js가 쓸 수 있다 -->
 <div id="hit-fx" aria-hidden="true"></div>
