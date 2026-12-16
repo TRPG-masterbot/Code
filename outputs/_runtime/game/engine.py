@@ -332,7 +332,7 @@ class Engine(CombatMixin, SocialMixin):
             h = self.hero
             out = []
             if h.hd_left > 0 and h.hp < h.max_hp:
-                out.append(ChoiceView("hd:spend", f"Hit Point Die 1개를 쓴다 (d{h.hit_die}{h.mod('con'):+d}, 남은 {h.hd_left}개)", [], key="t"))
+                out.append(ChoiceView("hd:spend", f"체력 주사위 1개를 쓴다 (d{h.hit_die}{h.mod('con'):+d}, 남은 {h.hd_left}개)", [], key="t"))
             out.append(ChoiceView("hd:done", "짧은 휴식을 끝낸다", [], key="n"))
             return out
         if self.s.combat:
@@ -371,7 +371,7 @@ class Engine(CombatMixin, SocialMixin):
                 out.append(ChoiceView(f"use:{item_id}", f"{it['use']['label']} (남은 {self.s.inventory[item_id]}개)",
                                       [hero.id], hero.id, key=f"u{i}"))
         if self.c.rooms[self.s.room].get("rest") == "short" and self._short_rest_useful():
-            out.append(ChoiceView("rest:short", f"짧은 휴식을 한다 (1시간, Hit Point Dice 남은 {hero.hd_left}개)", [], key="t"))
+            out.append(ChoiceView("rest:short", f"짧은 휴식을 한다 (1시간, 체력 주사위 남은 {hero.hd_left}개)", [], key="t"))
         if self.c.rooms[self.s.room].get("shop") and "scn-m-shop-goods" in self.s.shown:
             for i, item_id in enumerate(self.c.shop_order, 1):
                 it = self.c.items[item_id]
@@ -389,11 +389,11 @@ class Engine(CombatMixin, SocialMixin):
         return out
 
     def _stabilize_choices(self, target):
-        """쓰러진 동료를 돕는 선택지 (Healer's Kit / 응급 처치). 1인 플레이에서는 도울 동료가 없어 나오지 않는다."""
+        """쓰러진 동료를 돕는 선택지 (응급 처치 도구 / 응급 처치). 1인 플레이에서는 도울 동료가 없어 나오지 않는다."""
         out = []
         helpers = [m for m in self.s.party if m.can_act()]
         if self.s.has_item("healers_kit") and self.s.vars.get("healers_kit_uses", 0) > 0 and helpers:
-            out.append(ChoiceView(f"kit:{target.id}", f"Healer's Kit로 쓰러진 {target.name}를 안정시킨다",
+            out.append(ChoiceView(f"kit:{target.id}", f"응급 처치 도구로 쓰러진 {target.name}를 안정시킨다",
                                   [h.id for h in helpers], helpers[0].id, key="x1"))
         if helpers:
             best = max(helpers, key=lambda m: self.check_mod(m, {"ability": "wis", "skill": "medicine"})[0])
@@ -650,11 +650,11 @@ class Engine(CombatMixin, SocialMixin):
 
     # ------------------------------------------------------------------ 짧은 휴식·Hit Point Dice (W5)
     def _hd_useful(self, m):
-        """Hit Point Die를 쓸 수 있고 쓸 이유가 있는지 (의식이 있고, 다쳤고, 주사위가 남음)."""
+        """체력 주사위를 쓸 수 있고 쓸 이유가 있는지 (의식이 있고, 다쳤고, 주사위가 남음)."""
         return m.hp >= 1 and m.hp < m.max_hp and m.hd_left > 0
 
     def _recharge_pending(self, m):
-        """짧은 휴식으로 회복할 직업 기능이 남아 있는지 (Second Wind 1회, Action Surge, Channel Divinity 1회, Arcane Recovery)."""
+        """짧은 휴식으로 회복할 직업 기능이 남아 있는지 (재기의 바람 1회, 행동 연쇄, 신성 전달 1회, 비전 회복)."""
         full = self.c.rules["class_levels"].get(m.cls, {}).get(str(m.level), {})
         for k in ("second_wind", "action_surge", "channel_divinity"):
             if k in full and m.resources.get(k, 0) < full[k]:
@@ -673,21 +673,21 @@ class Engine(CombatMixin, SocialMixin):
         events.append(Event("rest", "잠시 숨을 돌리며 상처를 살핀다. (짧은 휴식 1시간)"))
         if self._hd_useful(self.hero):
             self.s.pending = {"type": "hit_dice"}
-            events.append(Event("status", f"Hit Point Dice를 몇 개 쓸지 고른다. (남은 {self.hero.hd_left}개, d{self.hero.hit_die})"))
+            events.append(Event("status", f"체력 주사위를 몇 개 쓸지 고른다. (남은 {self.hero.hd_left}개, d{self.hero.hit_die})"))
             return events
         return events + self._finish_short_rest()
 
     def _spend_hit_die(self):
-        """'hd:spend' — Hit Point Die 1개를 굴려 회복. 더 쓸 수 없게 되면 휴식을 자동으로 끝낸다."""
+        """'hd:spend' — 체력 주사위 1개를 굴려 회복. 더 쓸 수 없게 되면 휴식을 자동으로 끝낸다."""
         m = self.hero
         r, _ = self.dice.roll(f"1d{m.hit_die}")
         gain = max(1, r + m.mod("con"))
         twice = ""
         if self.s.has_item(PERIAPT_WOUND):  # [원본 scn-h-fighter-periapt] Hit Point Die 회복량 두 배
-            gain, twice = gain * 2, " ×2 (Periapt)"
+            gain, twice = gain * 2, " ×2 (부적)"
         m.hd_left -= 1
         before, m.hp = m.hp, min(m.max_hp, m.hp + gain)
-        events = [Event("status", f"{m.name}가 Hit Point Die를 썼다: d{m.hit_die}({r}) {m.mod('con'):+d}{twice} = {gain} 회복. "
+        events = [Event("status", f"{m.name}가 체력 주사위를 썼다: d{m.hit_die}({r}) {m.mod('con'):+d}{twice} = {gain} 회복. "
                                   f"HP {before} → {m.hp}/{m.max_hp} (남은 주사위 {m.hd_left}/{m.hd_max})")]
         if not self._hd_useful(m):  # 더 쓸 주사위가 없거나 HP가 가득 차면 휴식을 마친다
             events += self._finish_short_rest()
@@ -702,13 +702,13 @@ class Engine(CombatMixin, SocialMixin):
             r = m.resources
             if "second_wind" in full and r.get("second_wind", 0) < full["second_wind"]:
                 r["second_wind"] += 1                 # 1회 회복 [SRD p.47]
-                events.append(Event("status", f"Second Wind 1회 회복 (남은 {r['second_wind']}회)"))
+                events.append(Event("status", f"재기의 바람 1회 회복 (남은 {r['second_wind']}회)"))
             if "action_surge" in full and r.get("action_surge", 0) < full["action_surge"]:
                 r["action_surge"] = full["action_surge"]   # [SRD p.47]
-                events.append(Event("status", "Action Surge 회복"))
+                events.append(Event("status", "행동 연쇄 회복"))
             if "channel_divinity" in full and r.get("channel_divinity", 0) < full["channel_divinity"]:
                 r["channel_divinity"] += 1            # 1회 회복 [SRD p.37]
-                events.append(Event("status", f"Channel Divinity 1회 회복 (남은 {r['channel_divinity']}회)"))
+                events.append(Event("status", f"신성 전달 1회 회복 (남은 {r['channel_divinity']}회)"))
             if r.get("arcane_recovery") and r.get("slots") and r["slots"] != full.get("slots"):
                 # Arcane Recovery: 합계 레벨 ≤ 마법사 레벨의 절반(올림), 긴 휴식마다 1회 [SRD p.78]
                 # 쓴 슬롯이 있으면 자동 사용, 높은 슬롯부터 [보완]
@@ -721,7 +721,7 @@ class Engine(CombatMixin, SocialMixin):
                         got.append(lv)
                 if got:
                     r["arcane_recovery"] = 0
-                    events.append(Event("status", f"Arcane Recovery: 주문 슬롯 회복 {got} (남은 슬롯 {r['slots']})"))
+                    events.append(Event("status", f"비전 회복: 주문 슬롯 회복 {got} (남은 슬롯 {r['slots']})"))
         return events
 
     # ------------------------------------------------------------------ 영웅적 영감 (W5)
@@ -795,7 +795,7 @@ class Engine(CombatMixin, SocialMixin):
         note = ""
         if d <= 9 and self.s.has_item(PERIAPT_WOUND):
             # [원본 scn-h-fighter-periapt] 착용하면 죽음 구원 굴림에서 9 이하가 나와도 10으로 바꿀 수 있다
-            note, d = f" (Periapt of Wound Closure: {d} → 10)", 10
+            note, d = f" (상처 봉합의 부적: {d} → 10)", 10
         if d == 1:
             st["fail"] += 2
             result = "실패 2회 (1)"
@@ -829,14 +829,14 @@ class Engine(CombatMixin, SocialMixin):
         return [Event("status", f"{char.name}가 안정되었다. 의식은 없지만 더는 위험하지 않다.")]
 
     def _stabilize(self, kind, target, helper):
-        """동료가 쓰러진 캐릭터를 돕는다 (kit: Healer's Kit / aid: 지혜(의학) DC 10). 먼저 그 턴의 죽음 구원을 굴린다."""
+        """동료가 쓰러진 캐릭터를 돕는다 (kit: 응급 처치 도구 / aid: 지혜(의학) DC 10). 먼저 그 턴의 죽음 구원을 굴린다."""
         events = self._death_save(target)
         if "dying" not in target.conditions:
             return events
         if kind == "kit":
             # [원본 scn-g-chest-loot] Healer's Kit: 판정 없이 안정
             self.s.vars["healers_kit_uses"] -= 1
-            events.append(Event("say", f"{helper.name}가 Healer's Kit로 상처를 묶는다. (남은 사용 {self.s.vars['healers_kit_uses']}회)"))
+            events.append(Event("say", f"{helper.name}가 응급 처치 도구로 상처를 묶는다. (남은 사용 {self.s.vars['healers_kit_uses']}회)"))
             return events + self._make_stable(target)
         ok, ev = self.roll_check(helper, {"ability": "wis", "skill": "medicine", "dc": 10})
         events.append(ev)
@@ -912,7 +912,7 @@ class Engine(CombatMixin, SocialMixin):
                 m.hd_left = m.hd_max  # 쓴 Hit Point Dice를 모두 회복 [SRD Rules Glossary: Long Rest]
                 self.init_resources(m)  # 주문 슬롯·Second Wind 등 모두 회복 [SRD 직업 기능]
         s.vars["last_long_rest_end"] = s.minutes
-        events.append(Event("rest", "여관에서 하룻밤을 보냈다. (긴 휴식: HP와 Hit Point Dice를 모두 회복) 종소리는 밤새 이어졌다."))
+        events.append(Event("rest", "여관에서 하룻밤을 보냈다. (긴 휴식: HP와 체력 주사위를 모두 회복) 종소리는 밤새 이어졌다."))
         self._save_checkpoint("긴 휴식 직후")
         events.append(Event("status", "(체크포인트 저장: 긴 휴식 직후)"))
         return events

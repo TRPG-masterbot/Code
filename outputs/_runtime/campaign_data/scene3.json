@@ -6,7 +6,7 @@
     "F1": "점액은 회랑 중간 첫 입장 때 만난다. 소음 때문에 움직이는 규칙(점액 위치 변수)은 다음 단계.",
     "F6": "게 은신 우회는 '소리가 나면 몰려든다'를 근거로 한 보완(DC 12).",
     "F8": "약품실 긴 휴식은 지금은 항상 가능. 파수 없이 쉬면 점액이 습격하는 규칙은 다음 단계.",
-    "knock": "Knock 선택지는 3레벨 전에는 숨기기로(F4) 해서 이번 초안에는 없음.",
+    "knock": "열림 선택지는 3레벨 전에는 숨기기로(F4) 해서 이번 초안에는 없음.",
     "flags": "opened_infirmary, found_quarry_passage, got_wax_plugs, took_garen_tools는 원본 flag. ooze_noticed는 encounters.json의 기습 면제 flag.",
     "items": "장갑·행운석·귀마개·열쇠·종채는 아이템 대신 flag/var로 기록(F10~F12). 물약·해독제만 items.json의 기존 아이템을 지급.",
     "scene4": "장면 4가 없어 sd_enter가 장면 3 완료로 끝냄 [임시]. scriptorium_hall이 로드되면 room_loaded 조건으로 숨고 출구가 열림."
@@ -93,7 +93,7 @@
           ],
           "source": {
             "type": "original",
-            "ref": "scn-s3-monster-ooze (물에 녹아든 Gray Ooze, 알아채지 못하면 기습, 물 밖으로 끌어내면 떼어놓음). 입장 시 만나도록 연결 [보완 F1 단순화]"
+            "ref": "scn-s3-monster-ooze (물에 녹아든 회색 점액, 알아채지 못하면 기습, 물 밖으로 끌어내면 떼어놓음). 입장 시 만나도록 연결 [보완 F1 단순화]"
           }
         }
       ]
@@ -145,7 +145,7 @@
           ],
           "source": {
             "type": "supplement",
-            "ref": "[보완] 주인공 독백. 상태를 바꾸지 않고 비밀(scn-s3-secret-why-walked)을 밝히지 않음. 의뢰 갱신은 팀(BAE)과 확정 필요"
+            "ref": "[보완] 주인공 독백. 상태를 바꾸지 않고 비밀(scn-s3-secret-why-walked)을 밝히지 않음. 의뢰 갱신은 팀과 확정 필요"
           }
         }
       ]
@@ -845,7 +845,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-q2-clue-loot, scn-g-antitoxin (Potion of Healing 2, Antitoxin 2, 밀랍 귀마개 4쌍 → flag got_wax_plugs)"
+        "ref": "scn-q2-clue-loot, scn-g-antitoxin (회복약 2, 해독제 2, 밀랍 귀마개 4쌍 → flag got_wax_plugs)"
       }
     },
     {

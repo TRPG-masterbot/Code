@@ -320,7 +320,7 @@ class CombatMixin:
                     add(f"cmb:holy:{m['id']}", f"성수 투척 → {m['name']} (남은 {self.s.inventory['holy_water']}병)")
             if (not t["surged"] and "turn_undead" in hero.features and hero.resources.get("channel_divinity", 0) > 0
                     and any(self.c.monsters[m["kind"]]["type"] == "undead" for m in foes)):
-                add("cmb:turn", f"Turn Undead (Channel Divinity 남은 {hero.resources['channel_divinity']}회)")
+                add("cmb:turn", f"언데드 퇴치 (신성 전달 남은 {hero.resources['channel_divinity']}회)")
             if "grappled" in hero.conditions:
                 g = next(iter(hero.conditions["grappled"].values()))
                 add("cmb:escape", f"붙잡힘에서 벗어난다 (근력(운동)/민첩(곡예) DC {g['dc']})")
@@ -335,7 +335,7 @@ class CombatMixin:
                 if self.s.has_item(item_id) and self._usable(hero, self.c.items[item_id]["use"]):
                     add(f"cmb:use:{item_id}", f"(보너스) {self.c.items[item_id]['use']['label']}", key=f"b{i}")
             if "second_wind" in hero.features and hero.resources.get("second_wind", 0) > 0 and hero.hp < hero.max_hp:
-                add("cmb:wind", f"(보너스) Second Wind: 1d10+{hero.level} 회복 (남은 {hero.resources['second_wind']}회)", key="b8")
+                add("cmb:wind", f"(보너스) 재기의 바람: 1d10+{hero.level} 회복 (남은 {hero.resources['second_wind']}회)", key="b8")
             for sid in hero.spells:
                 sp = spells[sid]
                 if (sp["time"] == "bonus" and not t.get("slot_spent")
@@ -343,7 +343,7 @@ class CombatMixin:
                     add(f"cmb:cast:{sid}:self", f"(보너스) 주문: {sp['name']} (자신 치유, 슬롯 {self._slot_level(hero, sp['level'])})", key="b9")
         if (t["action"] == 0 and not t["surged"] and "action_surge" in hero.features
                 and hero.resources.get("action_surge", 0) > 0):
-            add("cmb:surge", "Action Surge: 행동을 한 번 더 한다", key="v")
+            add("cmb:surge", "행동 연쇄: 행동을 한 번 더 한다", key="v")
         add("cmb:end", "차례를 마친다", key="z")
         return out
 
@@ -394,12 +394,12 @@ class CombatMixin:
             hero.resources["second_wind"] -= 1
             r, _ = self.dice.roll("1d10")
             before, hero.hp = hero.hp, min(hero.max_hp, hero.hp + r + hero.level)
-            events.append(Event("status", f"Second Wind: 1d10({r})+{hero.level} 회복. HP {before} → {hero.hp}/{hero.max_hp}"))
+            events.append(Event("status", f"재기의 바람: 1d10({r})+{hero.level} 회복. HP {before} → {hero.hp}/{hero.max_hp}"))
         elif kind == "surge":                                  # [SRD p.47] 행동 1회 추가 (Magic 행동 제외)
             hero.resources["action_surge"] -= 1
             t["action"] += 1
             t["surged"] = True
-            events.append(Event("combat", f"{hero.name}가 한계를 넘어 한 번 더 움직인다! (Action Surge)"))
+            events.append(Event("combat", f"{hero.name}가 한계를 넘어 한 번 더 움직인다! (행동 연쇄)"))
         if self.s.combat and not self.s.ended:
             events += self._check_end()
         if self.s.combat and not self.s.ended:
@@ -568,7 +568,7 @@ class CombatMixin:
         """[SRD p.37] 30ft 안의 언데드: 지혜 구원 실패 → Frightened + Incapacitated 1분. 피해를 받으면 끝."""
         hero = self.hero
         hero.resources["channel_divinity"] -= 1
-        events = [Event("combat", f"{hero.name}가 성표를 높이 든다! (Turn Undead)")]
+        events = [Event("combat", f"{hero.name}가 성표를 높이 든다! (언데드 퇴치)")]
         for m in self.living_enemies():
             md = self.c.monsters[m["kind"]]
             if md["type"] != "undead":
@@ -642,7 +642,7 @@ class CombatMixin:
                 events.append(ev)
                 if ok:
                     m["hp"] = 1
-                    events.append(Event("status", f"{m['name']}이(가) 쓰러졌다가 다시 몸을 일으킨다! (Undead Fortitude)"))
+                    events.append(Event("status", f"{m['name']}이(가) 쓰러졌다가 다시 몸을 일으킨다! (언데드의 강인함)"))
                     return events
             m["out"] = "dead"
             self.s.combat["xp"] += md["xp"]
@@ -745,10 +745,10 @@ class CombatMixin:
         if atk.get("grapple"):                                   # [SRD 블록: 중형 이하 대상, 탈출 DC]
             g = hero.conditions.setdefault("grappled", {})
             g[m["id"]] = {"dc": atk["grapple"]["dc"], "restrained": bool(atk["grapple"].get("restrained"))}
-            text = f"{hero.name}가 {m['name']}에게 붙잡혔다 (Grappled, 탈출 DC {atk['grapple']['dc']})"
+            text = f"{hero.name}가 {m['name']}에게 붙잡혔다 (붙잡힘, 탈출 DC {atk['grapple']['dc']})"
             if atk["grapple"].get("restrained"):
                 hero.conditions.setdefault("restrained", "grapple")
-                text += " · Restrained"
+                text += " · 포박"
             events.append(Event("status", text + "."))
         if atk.get("corrode_armor") and hero.armor != "none":    # 비마법 방어구 AC −1, 10이 되면 파괴 [SRD p.290]
             hero.armor_penalty += 1

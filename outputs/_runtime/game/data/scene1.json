@@ -757,7 +757,7 @@
     {
       "id": "st_detect_poison",
       "room": "halvik_study",
-      "label": "Detect Poison and Disease(의식)로 독을 찾는다",
+      "label": "독·질병 탐지(의식)로 독을 찾는다",
       "actor": "cls:cleric",
       "once": true,
       "requires": {

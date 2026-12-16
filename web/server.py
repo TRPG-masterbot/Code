@@ -32,7 +32,7 @@ MIME = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", 
 MEDIA_SUFFIXES = {".svg", ".png", ".webp", ".jpg", ".jpeg", ".mp4", ".webm", ".mp3", ".ogg", ".wav", ".ico"}
 
 # ---------------------------------------------------------------- 화면 표시용 정리 (규칙 아님)
-CONDITION_KO = {"poisoned": "중독", "antitoxin": "해독제 효과", "restrained": "포박(Restrained)", "grappled": "붙잡힘",
+CONDITION_KO = {"poisoned": "중독", "antitoxin": "해독제 효과", "restrained": "포박", "grappled": "붙잡힘",
                 "dying": "빈사", "stable": "안정(의식 없음)", "dead": "사망", "in_pit": "구덩이에 빠짐",
                 "protection_from_evil_and_good": "보호의 결계(집중)", "incapacitated": "행동 불능",
                 "frightened": "겁에 질림", "turned": "퇴치됨", "hidden": "숨음"}
@@ -81,8 +81,8 @@ def _title(text, fallback):
 
 
 def _resources_ko(r):
-    names = {"second_wind": "Second Wind", "action_surge": "Action Surge", "channel_divinity": "Channel Divinity",
-             "arcane_recovery": "Arcane Recovery"}
+    names = {"second_wind": "재기의 바람", "action_surge": "행동 연쇄", "channel_divinity": "신성 전달",
+             "arcane_recovery": "비전 회복"}
     out = []
     for k, v in r.items():
         if k == "slots":

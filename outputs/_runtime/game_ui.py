@@ -2047,7 +2047,7 @@ def build_game_demo(api):
                                 refresh_button = gr.Button("새로고침", size="sm", scale=0, min_width=100)
                             with gr.Accordion("근거·모델 입력·판정 기록", open=False):
                                 debug = gr.Textbox(label="실제 모델 입력과 처리 결과", lines=10, interactive=False)
-                                state_view = gr.Textbox(label="현재 게임 상태(JSON)", lines=8, interactive=False)
+                                state_view = gr.Textbox(label="현재 게임 상태", lines=8, interactive=False)
                                 logs = gr.Textbox(label="최근 엔진·주사위 사건", lines=10, interactive=False)
                             examples = gr.Dataset(components=["textbox"], type="values", samples=[
                                 ["안녕하세요"], ["제가 도와드릴 일이 있나요?"], ["인형은 어떤 물건인가요?"],

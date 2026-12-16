@@ -518,11 +518,11 @@ def _install_scenario_chapters(content):
                 raise ValueError("연결할 출구의 방이 없습니다.")
     content._check_trap_refs()
     content.items.update({
-        "pearl_power": {"name": "마력의 진주 (Pearl of Power)", "magic": True,
+        "pearl_power": {"name": "마력의 진주", "magic": True,
             "attunement_required": True, "source_card": "scn-h-wizard-pearl"},
         "shield_plus1": {"name": "+1 방패", "magic": True, "source_card": "scn-g-shield-loot"},
         "mace_plus1": {"name": "+1 철퇴", "magic": True, "source_card": "scn-g-mace-loot"},
-        "cloak_elvenkind": {"name": "엘프의 망토 (Cloak of Elvenkind)", "magic": True,
+        "cloak_elvenkind": {"name": "엘프의 망토", "magic": True,
             "attunement_required": True, "source_card": "scn-i-rogue-cloak"},
     })
     content.rules["weapons"]["mace_plus1"] = {
@@ -639,7 +639,7 @@ def extend_campaign(content, *, chapter_source=None):
         "wax_earplugs": {"name": "밀랍 귀마개", "quest": True, "source_card": "scn-q2-clue-loot"},
         "tinkers_tools": {"name": "가렌의 땜장이 도구", "quest": True, "source_card": "scn-q6-clue-garen"},
         "infirmary_key": {"name": "약품실 열쇠", "quest": True, "source_card": "scn-v8-zombie-monk"},
-        "cloak_protection": {"name": "보호의 망토 (Cloak of Protection)", "magic": True,
+        "cloak_protection": {"name": "보호의 망토", "magic": True,
                              "attunement_required": True, "source_card": "scn-e-reward-drain"},
     })
     answered = deepcopy(c.encounters["ending2_hold"])
@@ -1084,7 +1084,7 @@ class CampaignProgressionMixin:
         die, note = natural, ""
         if die <= 9 and self.s.has_item(PERIAPT_WOUND):
             # 원본 펜던트는 1도 10으로 바꿉니다. 망토는 주사위 눈을 바꾸지 않습니다.
-            note, die = f" (Periapt of Wound Closure: {die} → 10)", 10
+            note, die = f" (상처 봉합의 부적: {die} → 10)", 10
         bonus = 1 + int(self._scene3_attuned("luckstone", char))
         total = die + bonus
         if die == 1:

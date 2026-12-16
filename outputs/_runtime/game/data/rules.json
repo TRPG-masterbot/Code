@@ -174,7 +174,7 @@
   },
   "spells": {
     "fire_bolt": {
-      "name": "Fire Bolt",
+      "name": "화염 화살",
       "level": 0,
       "time": "action",
       "kind": "attack",
@@ -182,7 +182,7 @@
       "type": "fire"
     },
     "ray_of_frost": {
-      "name": "Ray of Frost",
+      "name": "서리 광선",
       "level": 0,
       "time": "action",
       "kind": "attack",
@@ -190,7 +190,7 @@
       "type": "cold"
     },
     "sacred_flame": {
-      "name": "Sacred Flame",
+      "name": "성스러운 불꽃",
       "level": 0,
       "time": "action",
       "kind": "save",
@@ -199,7 +199,7 @@
       "type": "radiant"
     },
     "magic_missile": {
-      "name": "Magic Missile",
+      "name": "마법 화살",
       "level": 1,
       "time": "action",
       "kind": "missile",
@@ -208,7 +208,7 @@
       "type": "force"
     },
     "guiding_bolt": {
-      "name": "Guiding Bolt",
+      "name": "인도의 화살",
       "level": 1,
       "time": "action",
       "kind": "attack",
@@ -218,7 +218,7 @@
       "guide": true
     },
     "cure_wounds": {
-      "name": "Cure Wounds",
+      "name": "상처 치료",
       "level": 1,
       "time": "action",
       "kind": "heal",
@@ -226,7 +226,7 @@
       "upcast": "2d8"
     },
     "healing_word": {
-      "name": "Healing Word",
+      "name": "치유의 말",
       "level": 1,
       "time": "bonus",
       "kind": "heal",
@@ -234,7 +234,7 @@
       "upcast": "2d4"
     },
     "protection_from_evil_and_good": {
-      "name": "Protection from Evil and Good",
+      "name": "선악으로부터의 보호",
       "level": 1,
       "time": "action",
       "kind": "ward",

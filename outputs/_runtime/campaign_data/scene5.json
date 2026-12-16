@@ -1,7 +1,7 @@
 {
   "_source": "장면 5 · 종실 (초안 v1). 원본 분석 04-5. 방에 들어가면 원본 장면 묘사 카드가 자동 표시된다. source.type: original = 원본 카드 근거, supplement = 원본에 규칙이 없어 정한 것, adaptation = 1인 진행용 연결. 'say' 문장 중 원본 카드 문장이 아닌 것은 [보완] 서술.",
   "_decisions": {
-    "level": "장면 5 종료 시 3레벨 (원본 p.5). bc_ascend에서 level_up 3 후 end_scene [임시]. Heroic Inspiration은 구현하지 않음.",
+    "level": "장면 5 종료 시 3레벨 (원본 p.5). bc_ascend에서 level_up 3 후 end_scene [임시]. 영웅적 영감은 구현하지 않음.",
     "pull": "종소리의 끌림(지혜 구원 DC 12/라운드)과 귀마개 이점은 뺌. 라운드 단위 위험 요소는 장면 데이터로 걸 수 없음.",
     "doll": "bc_doll은 flag(rina_shadow_calmed)만 남김. 전투 중 한 라운드 정지는 엔진에 없음.",
     "octopus": "전투는 선택(bt_fight) 또는 은신 실패(bt_sneak). 병 획득 두 갈래를 은신 DC 14 / 문어 처치 후 운동 DC 12로 단순화.",
@@ -145,7 +145,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-s5-monster-shadows (Shadow 3). 횃불을 끄면 숨는다 = encounters.json shadows.options torch_out"
+        "ref": "scn-s5-monster-shadows (그림자 3). 횃불을 끄면 숨는다 = encounters.json shadows.options torch_out"
       }
     },
     {
@@ -299,7 +299,7 @@
     {
       "id": "ub_detect",
       "room": "bell_underside",
-      "label": "탐지 주문(Detect Magic)을 의식으로 펼쳐 물속의 마법 기운을 찾는다",
+      "label": "탐지 주문을 의식으로 펼쳐 물속의 마법 기운을 찾는다",
       "actor": "cls:wizard",
       "once": true,
       "effects": [
@@ -415,7 +415,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-v8-octopus (Giant Octopus 1, 선택 구역)"
+        "ref": "scn-v8-octopus (거대 문어 1, 선택 구역)"
       }
     },
     {
@@ -558,7 +558,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-i-rogue-cloak (도적 전용, 지혜(감지) DC 14). Cloak of Elvenkind는 items.json에 없어 flag로만 기록 [요청]"
+        "ref": "scn-i-rogue-cloak (도적 전용, 지혜(감지) DC 14). 엘프의 망토는 items.json에 없어 flag로만 기록 [요청]"
       }
     },
     {

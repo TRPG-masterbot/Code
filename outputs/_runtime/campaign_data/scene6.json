@@ -6,7 +6,7 @@
     "K3": "할빅은 종루 단 첫 입장 때 합류.",
     "K4": "결말 1 할빅 자원은 halvik_confessed 필요.",
     "K5": "결말 1에서 물 빼기는 요구하지 않음.",
-    "K12": "Heroic Inspiration, Cloak of Protection 아이템은 구현하지 않음(flag만).",
+    "K12": "영웅적 영감, 보호의 망토 아이템은 구현하지 않음(flag만).",
     "evidence": "증거 3종 = 단서 카드 열람(scn-s1-clue-hands, scn-s3-clue-tools) + 수문 구멍 확인(halvik_hole_found). 열람 기록으로 판정 [K9]. 도적 전용 카드를 못 본 일행은 증거가 줄어든다.",
     "endings": "ending_toll / ending_drain / ending_flee 중 하나가 켜지면 다른 결말은 막힌다. 모든 결말은 end_scene으로 게임을 끝낸다."
   },
@@ -125,7 +125,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-h-cleric-protection (성직자 전용, Protection from Evil and Good, 성수 소모). 주문 효과·성수 소모는 엔진에 없어 flag만 [요청]"
+        "ref": "scn-h-cleric-protection (성직자 전용, 선악으로부터의 보호, 성수 소모). 주문 효과·성수 소모는 엔진에 없어 flag만 [요청]"
       }
     },
     {

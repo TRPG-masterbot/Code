@@ -7,7 +7,7 @@
       "stock": null
     },
     "iron_spikes": {
-      "name": "쐐기 (Iron Spikes)",
+      "name": "쐐기",
       "price_cp": 100,
       "stock": null
     },
@@ -62,41 +62,41 @@
       "stock": null
     },
     "healers_kit": {
-      "name": "응급 처치 도구 (Healer's Kit)",
+      "name": "응급 처치 도구",
       "price_cp": 500,
       "stock": null,
       "uses": 10
     },
     "potion_healing": {
-      "name": "회복약 (Potion of Healing)",
+      "name": "회복약",
       "price_cp": 5000,
       "stock": 2,
       "use": {
         "heal": "2d4+2",
-        "label": "Potion of Healing을 마신다 (2d4+2 HP 회복)",
+        "label": "회복약을 마신다 (2d4+2 HP 회복)",
         "source": "SRD p.99 / 원본 scn-m-shop-goods: 보너스 행동, 2d4+2"
       }
     },
     "antitoxin": {
-      "name": "해독제 (Antitoxin)",
+      "name": "해독제",
       "price_cp": 5000,
       "stock": 1,
       "use": {
         "condition": "antitoxin",
         "minutes": 60,
-        "label": "Antitoxin을 마신다 (1시간 동안 중독 구원에 이점)",
+        "label": "해독제를 마신다 (1시간 동안 중독 구원에 이점)",
         "source": "SRD p.94: 보너스 행동, 1시간 동안 중독을 피하거나 끝내는 구원에 이점"
       }
     },
     "holy_water": {
-      "name": "성수 (Holy Water)",
+      "name": "성수",
       "price_cp": 2500,
       "stock": 0
     },
     "periapt_wound_closure": {
-      "name": "상처 봉합의 부적 (Periapt of Wound Closure)",
+      "name": "상처 봉합의 부적",
       "magic": true,
-      "_source": "원본 scn-h-fighter-periapt: 죽음 구원 9 이하 → 10, Hit Point Die 회복 두 배. 동조 절차 생략 [보완 W7]"
+      "_source": "원본 scn-h-fighter-periapt: 죽음 구원 9 이하 → 10, 체력 주사위 회복 두 배. 동조 절차 생략 [보완 W7]"
     },
     "rina_doll": {
       "name": "리나의 인형",

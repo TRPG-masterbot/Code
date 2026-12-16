@@ -132,7 +132,7 @@
         }
       ],
       "dim_light": false,
-      "_dim_light_note": "Shadow Stealth는 Dim Light·Darkness에서만. 종실 밝기는 원본에 없음 → 기본 false [미확인]",
+      "_dim_light_note": "그림자 Stealth는 Dim Light·Darkness에서만. 종실 밝기는 원본에 없음 → 기본 false [미확인]",
       "options": [
         {
           "id": "torch_out",

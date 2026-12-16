@@ -141,7 +141,7 @@
       },
       "max_triggers": 1,
       "trigger_text": "머리 위에서 무거운 그물이 떨어진다!",
-      "fail_condition_text": "{name}가 그물에 갇혔다 (Restrained)."
+      "fail_condition_text": "{name}가 그물에 갇혔다."
     },
     "poisoned_darts": {
       "name": "독침 다트",

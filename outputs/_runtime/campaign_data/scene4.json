@@ -8,7 +8,7 @@
     "H5": "scn-s4-secret-order(공개 태그 없음)와 scn-s4-secret-ledger(장면 6)는 직접 공개하지 않음.",
     "H6": "기록물은 아이템으로 두지 않는다(엔진에 아이템 제거 효과 없음).",
     "H7": "armor_calmed는 flag만 남긴다. 장면 5의 동료 규칙은 엔진에 아군 개념이 없어 팀과 확정 필요.",
-    "items": "Pearl of Power, Shield +1은 items.json에 없어 flag로만 기록. holy_water만 기존 아이템 지급.",
+    "items": "마력의 진주, Shield +1은 items.json에 없어 flag로만 기록. holy_water만 기존 아이템 지급.",
     "retry": "그물 살피기, 그물 탈출, 서랍(2종), 도기 병, 종소리 박자는 path:true. 실패해도 다시 시도할 수 있다.",
     "stairs": "장면 5가 없어 st_descend가 장면 4 완료로 끝냄 [임시]. bell_chamber가 로드되면 room_loaded 조건으로 숨고 출구가 열림."
   },
@@ -158,7 +158,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-g-net-trap (모르고 밟으면 민첩 구원 DC 10, 실패 시 Restrained)"
+        "ref": "scn-g-net-trap (모르고 밟으면 민첩 구원 DC 10, 실패 시 포박)"
       }
     },
     {
@@ -551,7 +551,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-h-wizard-pearl (마법사 전용, 지능(비전) DC 12). Pearl of Power는 items.json에 없어 flag로만 기록 [요청]"
+        "ref": "scn-h-wizard-pearl (마법사 전용, 지능(비전) DC 12). 마력의 진주는 items.json에 없어 flag로만 기록 [요청]"
       }
     },
     {
@@ -652,7 +652,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-h-cleric-holywater (성직자 전용, 지혜(통찰) DC 12). Holy Water 3병"
+        "ref": "scn-h-cleric-holywater (성직자 전용, 지혜(통찰) DC 12). 성수 3병"
       }
     },
     {
