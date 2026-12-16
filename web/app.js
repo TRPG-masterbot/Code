@@ -465,26 +465,15 @@ function renderState(s) {
   renderTalkBar(s);
 }
 
-/* ---------------------------------------------------------------- 통합 노트북 전용: 대화 상대·추천 */
-// 서버가 people(말을 걸 수 있는 사람)·npc(지금 대화 상대)·suggestions(다음에 할 만한 말·행동)를 줄 때만 보인다.
+/* ---------------------------------------------------------------- 통합 노트북 전용: 추천 */
+// 서버가 people·npc·suggestions(다음에 할 만한 말·행동)를 줄 때만 보인다.
+// '대화 상대' 막대는 선택지의 "○○에게 말을 건다"와 겹쳐 쓰지 않는다. 입력창에 이름을 부르면 상대가 바뀐다.
 function renderTalkBar(s) {
-  const bar = $("#talk-bar"), sug = $("#suggest");
+  const sug = $("#suggest");
   const has = Array.isArray(s.people);
-  bar.classList.toggle("hidden", !has);
+  $("#talk-bar").classList.add("hidden");
   sug.classList.toggle("hidden", !(has && s.suggestions && s.suggestions.length));
   if (!has) return;
-  bar.innerHTML = '<span class="muted">대화 상대</span>';
-  const mk = (label, name) => {
-    const b = el("button", "chip-btn" + ((s.npc || "") === name ? " on" : ""), esc(label));
-    b.onclick = async () => {
-      if (G.busy) return; G.busy = true;
-      try { render(await api("/api/talk", { sid: G.sid, name }), name ? `${name}에게 말을 건다` : null); }
-      catch (err) { flash(err.message); } finally { G.busy = false; }
-    };
-    bar.append(b);
-  };
-  mk("장면 / GM", "");
-  s.people.forEach(n => mk(n, n));
   $("#free-input").placeholder = s.npc ? `${s.npc}에게 할 말이나 행동을 입력하세요` : "하고 싶은 말이나 행동을 입력하세요 (예: 우물을 살펴본다)";
   sug.innerHTML = '<span class="muted">추천</span>';
   (s.suggestions || []).forEach(x => {
