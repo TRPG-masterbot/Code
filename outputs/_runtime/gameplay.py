@@ -1249,7 +1249,14 @@ class PlaySession:
                        "모험이 끝났습니다. 새 여정을 시작하거나 개발자 기록에서 이전 선택을 복구할 수 있습니다.")
             name, action, next_room, guidance, pending = "", "", state.room, [], False
             goal = "확정된 결말을 유지한다. 추가 조사나 새로운 의뢰를 안내하지 않는다."
+        improvised = getattr(self, "_improvising", None)
+        if improvised:
+            goal = ("플레이어가 선택지에 없는 행동(improvised_action)을 시도했다. 그 시도와 결과를 장면 속 이야기로 짧게 표현한다. "
+                    "소지품·돈·HP·위치·의뢰·판정 기록은 바뀌지 않으므로 획득·지급·부상·사망·이동이 일어났다고 말하지 않는다. "
+                    "NPC는 죽거나 쓰러지지 않고 성격대로 반응한다(거절, 경계, 분노, 말리기 등). 보수·선금은 의뢰 기록에 있는 금액만 말한다.")
         return {"stage": stage, "title": title, "summary": summary, "next_step": summary,
+                "improvised_action": improvised or "",
+                "player_story_actions": deepcopy(state.vars.get("story_actions", [])[-6:]),
                 "next_npc": name, "next_action_id": action, "next_room_id": next_room,
                 "response_goal": goal, "allowed_guidance": guidance, "reference_required": False,
                 "introduction_pending": pending, "first_contact_guidance": False,
@@ -4111,8 +4118,14 @@ class PlaySession:
             attempted = next((row for row in self.content.choices.values()
                 if row["room"] == self.engine.s.room
                 and re.sub(r"[\W_]+", "", row["label"]).casefold() == request_text), None)
-            if attempted and (attempted["id"], self.engine.hero.id) in self.engine.s.failed:
+            failed = bool(attempted and (attempted["id"], self.engine.hero.id) in self.engine.s.failed)
+            if failed:
                 text = "이미 실패한 판정입니다. 같은 조건에서 다시 굴릴 수 없습니다. 다른 방법을 선택해 주세요."
+            elif (route_debug.get("kind") == "action" and not route_debug.get("navigation_resolution")
+                    and not route_debug.get("blocked_action")):
+                # 이동이 아닌 즉흥 행동은 거절하지 않고 상태를 바꾸지 않는 이야기로 풉니다.
+                self.improvise(message, route_debug, turn_started)
+                return
             if options:
                 text += "\n\n" + " · ".join(options)
             self.messages.append({"role": "assistant", "content": text})
@@ -4137,6 +4150,20 @@ class PlaySession:
                 return
         route_debug["_turn_started"] = turn_started
         self._generate_dialogue(message, route, route_debug)
+
+    def improvise(self, message, route_debug, started):
+        """선택지에 없는 행동을 이야기로만 서술하고, 플레이어가 한 일로 기억에 남깁니다.
+        소지품·돈·HP·위치·의뢰 기록은 바꾸지 않으며 NPC는 죽지 않습니다."""
+        record = self.engine.s.vars.setdefault("story_actions", [])
+        record.append({"text": message, "room": self.content.room_name(self.engine.s.room),
+                       "npc": self.npc or "", "scene": self.engine.s.scene})
+        del record[:-12]
+        route_debug.update(improvised=True, _turn_started=started)
+        self._improvising = message
+        try:
+            self._generate_dialogue(message, "TALK", route_debug)
+        finally:
+            self._improvising = None
 
     def retryable_dialogue_turn_id(self):
         """실패 뒤 같은 대화·장소에 머물러 있을 때만 재시도 대상을 반환합니다."""
