@@ -394,7 +394,7 @@ class CombatMixin:
             hero.resources["second_wind"] -= 1
             r, _ = self.dice.roll("1d10")
             before, hero.hp = hero.hp, min(hero.max_hp, hero.hp + r + hero.level)
-            events.append(Event("status", f"재기의 바람: 1d10({r})+{hero.level} 회복. HP {before} → {hero.hp}/{hero.max_hp}"))
+            events.append(Event("status", f"재기의 바람: {r + hero.level} 회복. HP {before} → {hero.hp}/{hero.max_hp}"))
         elif kind == "surge":                                  # [SRD p.47] 행동 1회 추가 (Magic 행동 제외)
             hero.resources["action_surge"] -= 1
             t["action"] += 1
@@ -467,7 +467,7 @@ class CombatMixin:
             return events
         dmg, rolls = self._roll_damage(w["damage"], crit)
         dmg = max(0, dmg + hero.mod(ab))
-        why = f"{w['damage']}({'+'.join(map(str, rolls))}){hero.mod(ab):+d}"
+        why = w["name"]
         t = self.s.combat["turn"]
         if ("sneak_attack" in hero.features and not t["sneak"] and mode == "advantage"
                 and ("finesse" in w["props"] or w["kind"] == "ranged")):
@@ -476,7 +476,7 @@ class CombatMixin:
             extra, er = self._roll_damage(f"{nd}d6", crit)
             dmg += extra
             t["sneak"] = True
-            why += f" + 암습 {nd}d6({'+'.join(map(str, er))})"
+            why += f" + 암습 {extra}"
         events += self._hurt_monster(m, dmg, w["type"], crit, why)
         if "corrosive_form" in md["traits"] and dmg > 0 and w["kind"] == "melee" and not w.get("thrown"):
             # 비마법 무기: 피해를 준 뒤 명중 −1 누적, −5면 파괴 [SRD p.290]
@@ -507,7 +507,7 @@ class CombatMixin:
             if hit:
                 expr = sp["damage"] if not up else _add_dice(sp["damage"], sp["upcast"], up)
                 dmg, rolls = self._roll_damage(expr, crit)
-                events += self._hurt_monster(m, dmg, sp["type"], crit, f"{expr}({'+'.join(map(str, rolls))})")
+                events += self._hurt_monster(m, dmg, sp["type"], crit, sp["name"])
                 if sp.get("guide") and not m["out"]:
                     self.s.combat["guided"] = {"mid": m["id"], "round": self.s.combat["round"]}
                     events.append(Event("status", f"{m['name']}이(가) 빛에 휩싸였다. 다음 공격은 이점을 받는다."))
@@ -516,7 +516,7 @@ class CombatMixin:
             events.append(ev)
             if not ok:
                 dmg, rolls = self._roll_damage(sp["damage"])
-                events += self._hurt_monster(m, dmg, sp["type"], False, f"{sp['damage']}({'+'.join(map(str, rolls))})")
+                events += self._hurt_monster(m, dmg, sp["type"], False, sp["name"])
         elif sp["kind"] == "missile":                           # 자동 명중 [SRD p.146]
             darts = sp["darts"] + up
             total, all_rolls = 0, []
@@ -524,13 +524,13 @@ class CombatMixin:
                 v, r = self._roll_damage(sp["damage"])
                 total += v
                 all_rolls += r
-            events += self._hurt_monster(m, total, sp["type"], False, f"{darts}발 × {sp['damage']}({'+'.join(map(str, all_rolls))})")
+            events += self._hurt_monster(m, total, sp["type"], False, f"{sp['name']} {darts}발")
         elif sp["kind"] == "heal":
             expr = sp["heal"] if not up else _add_dice(sp["heal"], sp["upcast"], up)
             v, r = self._roll_damage(expr)
             amount = v + hero.mod(hero.spellcasting)
             before, hero.hp = hero.hp, min(hero.max_hp, hero.hp + amount)
-            events.append(Event("status", f"{sp['name']}: {expr}({'+'.join(map(str, r))}){hero.mod(hero.spellcasting):+d} 회복. HP {before} → {hero.hp}/{hero.max_hp}"))
+            events.append(Event("status", f"{sp['name']}: {amount} 회복. HP {before} → {hero.hp}/{hero.max_hp}"))
         elif sp["kind"] == "ward":                              # [SRD p.157] 성수 소모, 집중 10분
             self.s.inventory[sp["material"]] -= 1
             self._end_concentration(hero)
@@ -559,7 +559,7 @@ class CombatMixin:
         events.append(ev)
         if not ok and self.c.monsters[m["kind"]]["type"] in FIEND_UNDEAD:
             dmg, rolls = self._roll_damage("2d8")
-            events += self._hurt_monster(m, dmg, "radiant", False, f"2d8({'+'.join(map(str, rolls))})")
+            events += self._hurt_monster(m, dmg, "radiant", False, "언데드 퇴치")
         elif not ok:
             events.append(Event("combat", "성수가 튀었지만 아무 효과가 없다."))
         return events
@@ -627,7 +627,7 @@ class CombatMixin:
             m["hp"], m["out"] = 1, "unconscious"
             m["conditions"]["unconscious"] = None
         result = "의식을 잃음" if knocked_out else self.wound_text(m) if m["hp"] else "쓰러짐"
-        events = [Event("damage", f"{m['name']}에게 {DTYPE_KO.get(dtype, dtype)} 피해 {dmg} ({why}{note}) → {result}",
+        events = [Event("damage", f"{m['name']}에게 {dmg}의 {DTYPE_KO.get(dtype, dtype)} 피해를 주었다 ({why}{note}) → {result}",
                         {"target": m["id"], "amount": dmg, "hp": m["hp"]})]
         if dmg > 0 and "turned" in m["conditions"]:            # Turn Undead는 피해를 받으면 끝 [SRD p.37]
             for c in ("turned", "frightened", "incapacitated"):
@@ -720,7 +720,7 @@ class CombatMixin:
         if atk.get("bloodied_damage") and m["hp"] * 2 <= m["hp_max"]:
             expr = atk["bloodied_damage"]                        # 쥐 떼: 피투성이면 1d4 [SRD p.359]
         dmg, r = self._roll_damage(expr, crit)
-        why = f"{m['name']}의 {atk['name']} {expr}({'+'.join(map(str, r))}) {DTYPE_KO.get(atk['type'], atk['type'])}"
+        why = f"{m['name']}의 {atk['name']}, {DTYPE_KO.get(atk['type'], atk['type'])}"
         if self.resists(hero, atk["type"]):
             dmg //= 2
             why += " · 저항"

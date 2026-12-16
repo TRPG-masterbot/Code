@@ -51,8 +51,8 @@
       "sha256": "437e0af009a6f6d6b38e316b7d029039c9fb261e6297749edc557ba1628211ac"
     },
     "campaign.py": {
-      "bytes": 120476,
-      "sha256": "dd9469b266e4ff608a571e058268c78c0876b965123db208102a7eafd3d9a409"
+      "bytes": 120349,
+      "sha256": "6ab43ed4e0584cb42a4702798b6865d21b1eedfdf12fe569514e90e6b350f59b"
     },
     "campaign_data/scene3.json": {
       "bytes": 35761,
@@ -87,8 +87,8 @@
       "sha256": "bacad40ec16ff5acdc0e1a7f6ed6407c75b24f5584fb7abeaf5dbd7fb6dc2deb"
     },
     "game/combat.py": {
-      "bytes": 48609,
-      "sha256": "be50811d11706056a391e15fbdbd38bb464b60cc8bf21671f84209ce99c1a543"
+      "bytes": 48336,
+      "sha256": "7446c0cf8a774ca543e5e94660402456c951e0340cd5419909526da3718d4d0d"
     },
     "game/content.py": {
       "bytes": 8494,
@@ -139,8 +139,8 @@
       "sha256": "d59a34318934531f8f6a0cc69e520c1d8c0090b9dca03f0ded587c069ab798e6"
     },
     "game/engine.py": {
-      "bytes": 59917,
-      "sha256": "0490ea3ec23838bab85aa7caf994610006a86a315815aea341c65c21e1983ad0"
+      "bytes": 59762,
+      "sha256": "526c3d196d50c399c0cc965f39d959bcc4b56f07716a36f02fa36d40ae898f57"
     },
     "game/events.py": {
       "bytes": 1949,

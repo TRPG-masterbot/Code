@@ -1001,7 +1001,7 @@ class CampaignProgressionMixin:
             return [event]
         damage, rolls = self._roll_damage(weapon["damage"], critical)
         modifier = self.hero.mod(ability)
-        why = f"{weapon['damage']}({'+'.join(map(str, rolls))}){modifier:+d}"
+        why = weapon["name"]
         return [event] + self._hurt_monster(target, max(0, damage + modifier),
                                            weapon["type"], critical, why)
 
@@ -1300,7 +1300,7 @@ class CampaignProgressionMixin:
         ready = self._scene3_next_dawn()
         self.s.vars["periapt_health_recharge_at"] = ready
         remaining = ready - self.s.minutes
-        return [Event("status", f"건강의 펜던트: 2d4+2({'+'.join(map(str, rolls))}+2) = {amount} 회복. "
+        return [Event("status", f"건강의 펜던트: {amount} 회복. "
                       f"HP {before} → {self.hero.hp}/{self.hero.max_hp}. 다음 새벽까지 게임 시간 {remaining // 60}시간 {remaining % 60}분 후 다시 사용할 수 있다.",
                       {"item": "periapt_health", "heal": self.hero.hp - before, "recharge_at": ready})]
 
@@ -1550,7 +1550,7 @@ class CampaignProgressionMixin:
                 events.append(check)
                 if not held:
                     amount, rolls = self.dice.roll("2d6")
-                    events += self._damage(self.hero, amount, "사슬 계단에서 20피트 낙하 2d6(" + "+".join(map(str, rolls)) + ")")
+                    events += self._damage(self.hero, amount, "사슬 계단에서 20피트 낙하")
                     if not self.s.ended:
                         events += self._enter("bell_chamber")
                     return events

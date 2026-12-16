@@ -597,7 +597,7 @@ class Engine(CombatMixin, SocialMixin):
                 rolls += self.dice.roll(t["damage"])[1]
             dmg = sum(rolls)
             dtype = t.get("damage_type", "")
-            why += f"{DAMAGE_KO.get(dtype, dtype)} 피해 {t['damage']}({'+'.join(map(str, rolls))})"
+            why += f"{DAMAGE_KO.get(dtype, dtype)} 피해"
             if ok:  # 성공 시 절반, 내림 [SRD p.17]
                 dmg //= 2
                 why += " 절반"
@@ -621,7 +621,7 @@ class Engine(CombatMixin, SocialMixin):
         dice = min(20, feet // 10)
         dmg, rolls = self.dice.roll(f"{dice}d6")
         events = [Event("say", f"손이 미끄러진다! {feet}피트 아래로 떨어졌다.", {"fall_ft": feet})]
-        return events + self._damage(char, dmg, f"낙하 {feet}피트 {dice}d6({'+'.join(map(str, rolls))})")
+        return events + self._damage(char, dmg, f"낙하 {feet}피트")
 
     # ------------------------------------------------------------------ 소모품 (W5)
     def _usable(self, char, use):
@@ -641,7 +641,7 @@ class Engine(CombatMixin, SocialMixin):
             amount, rolls = self.dice.roll(use["heal"])
             before = user.hp
             user.hp = min(user.max_hp, user.hp + amount)
-            events.append(Event("status", f"{use['heal']}({'+'.join(map(str, rolls))}) = {amount} 회복. "
+            events.append(Event("status", f"{amount} 회복. "
                                           f"HP {before} → {user.hp}/{user.max_hp}", {"heal": user.hp - before}))
         if "condition" in use:
             user.conditions[use["condition"]] = use["minutes"]
@@ -687,7 +687,7 @@ class Engine(CombatMixin, SocialMixin):
             gain, twice = gain * 2, " ×2 (부적)"
         m.hd_left -= 1
         before, m.hp = m.hp, min(m.max_hp, m.hp + gain)
-        events = [Event("status", f"{m.name}가 체력 주사위를 썼다: d{m.hit_die}({r}) {m.mod('con'):+d}{twice} = {gain} 회복. "
+        events = [Event("status", f"{m.name}가 체력 주사위를 썼다: {gain} 회복{twice}. "
                                   f"HP {before} → {m.hp}/{m.max_hp} (남은 주사위 {m.hd_left}/{m.hd_max})")]
         if not self._hd_useful(m):  # 더 쓸 주사위가 없거나 HP가 가득 차면 휴식을 마친다
             events += self._finish_short_rest()
@@ -744,10 +744,10 @@ class Engine(CombatMixin, SocialMixin):
             return events
         if getattr(self, "developer", False) and char in self.s.party:
             # 개발자 모드는 테스트가 막히지 않도록 일행의 HP를 줄이지 않습니다. 맞은 기록은 남깁니다.
-            return [Event("damage", f"{char.name}가 {amount} 피해를 받았지만 개발자 모드라 HP가 줄지 않았다 ({why}). "
+            return [Event("damage", f"{char.name}가 {amount}의 피해를 받았지만 개발자 모드라 HP가 줄지 않았다 ({why}). "
                                     f"HP {char.hp}/{char.max_hp}", {"char": char.id, "amount": 0, "developer_ignored": amount})]
         if char.hp == 0:  # 이미 0 HP에서 피해 [SRD p.18]
-            events.append(Event("damage", f"{char.name}가 쓰러진 채로 {amount} 피해를 입었다 ({why})."))
+            events.append(Event("damage", f"{char.name}가 쓰러진 채로 {amount}의 피해를 입었다 ({why})."))
             if amount >= char.max_hp:
                 return events + self._die(char, "쓰러진 상태에서 최대 HP 이상의 피해")
             char.conditions.pop("stable", None)
@@ -758,7 +758,7 @@ class Engine(CombatMixin, SocialMixin):
             return events + self._after_dropping(char)
         remainder = amount - char.hp
         char.hp = max(0, char.hp - amount)
-        events.append(Event("damage", f"{char.name}가 {amount} 피해를 입었다 ({why}). HP {char.hp}/{char.max_hp}",
+        events.append(Event("damage", f"{char.name}가 {amount}의 피해를 입었다 ({why}). HP {char.hp}/{char.max_hp}",
                             {"char": char.id, "amount": amount}))
         events += self._concentration_check(char, amount)  # 집중 유지 [SRD 용어집 Concentration]
         if char.hp > 0:
