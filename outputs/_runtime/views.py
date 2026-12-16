@@ -198,7 +198,7 @@ def action_entries(game):
     rows = []
     if game.pending or game.engine.s.ended:
         return rows
-    for choice in game.choices():
+    for choice in game.shown():
         if choice.id.startswith("npc:attack:"):
             continue  # 자유 입력의 공격 선언과 별도로, 기본 진행 카드는 탐사에 집중합니다.
         definition = game.content.choices.get(choice.id, {})

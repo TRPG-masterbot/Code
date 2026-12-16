@@ -911,7 +911,7 @@ def build_game_demo(api):
         """행동 문구는 현재 엔진 선택지를, 대화 문구는 실제 생성 결과를 사용합니다."""
         if game.pending or game.engine.s.combat or game.engine.s.ended:
             return []
-        available = {choice.id: choice for choice in game.choices()}
+        available = {choice.id: choice for choice in game.shown()}
         primary = action_entries(game) if primary_actions is None else primary_actions
         primary_ids = {row["id"] for row in primary}
         shown_actions = set()
@@ -1037,7 +1037,7 @@ def build_game_demo(api):
             combat += "\n\n행동·보너스 행동은 자신의 차례 시작에 다시 준비됩니다. 보너스 행동은 해당 기능이 있을 때 사용합니다."
         else:
             combat = "현재 전투가 없습니다. 전투 중에는 이번 차례의 행동·보너스 행동 잔여 횟수가 표시됩니다."
-        choices = [(v.label + (" · " + v.check_text if v.check_text else ""), v.id) for v in game.choices()]
+        choices = [(v.label + (" · " + v.check_text if v.check_text else ""), v.id) for v in game.shown()]
         npc_options = [("장면 / 게임 마스터", "")] + game.nearby_npcs()
         pending = game.pending
         plan = action_plan(game)
@@ -1063,7 +1063,7 @@ def build_game_demo(api):
         capture_diagnostics(token, game, current_state)
         return [game.messages, stats, inventory, equipment, combat,
                 gr.update(choices=choices, value=None), gr.update(choices=npc_options, value=profiles.get(game.npc, {}).get("id", "")),
-                gr.update(value=roll_markup, visible=bool(roll_markup)), gr.update(visible=bool(pending), value="🎲 주사위 굴리기" if pending and pending.get("roll") else "실행하기"),
+                gr.update(value=roll_markup, visible=bool(roll_markup)), gr.update(visible=bool(pending), value=("🎲 " if pending and pending.get("roll") else "") + "실행: " + str((pending or {}).get("label", ""))),
                 game.last_status, json.dumps(game.debug, ensure_ascii=False, indent=2),
                 json.dumps(current_state, ensure_ascii=False, indent=2),
                 quest, logs, game.engine.developer,
@@ -1650,7 +1650,7 @@ def build_game_demo(api):
         def action(game):
             if not choice:
                 raise ValueError("행동을 먼저 선택하세요.")
-            view = next((v for v in game.choices() if v.id == choice), None)
+            view = next((v for v in game.shown() if v.id == choice), None)
             if view is None:
                 raise ValueError("현재 실행할 수 없는 행동입니다.")
             game.last_input_kind = "action"
@@ -1659,7 +1659,7 @@ def build_game_demo(api):
                                   "speaker_id": game.engine.hero.id, "speaker": game.engine.hero.name})
             game.propose(choice, direct=True)
         def preview(game):
-            selected = next((item for item in game.choices() if item.id == choice), None)
+            selected = next((item for item in game.shown() if item.id == choice), None)
             return {"content": "**" + selected.label + "**", "input_kind": "action",
                     "action_id": choice, "speaker_id": game.engine.hero.id,
                     "speaker": game.engine.hero.name} if selected else None
@@ -1704,7 +1704,7 @@ def build_game_demo(api):
             if len(matches) != 1:
                 raise ValueError("현재 장면의 선택지를 다시 골라 주세요.")
             row = matches[0]
-            current = next(choice for choice in game.choices() if choice.id == row["id"])
+            current = next(choice for choice in game.shown() if choice.id == row["id"])
             game._consume_suggestions()
             game.last_input_kind = "action"
             game.messages.append({"role": "user", "content": "**" + current.label + "**",

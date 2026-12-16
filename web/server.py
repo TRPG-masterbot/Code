@@ -365,7 +365,7 @@ class BaeWeb:
                        {"id": "__cancel__", "key": "2", "label": "취소", "check": "", "group": "pending"}]
         else:
             choices = []
-            for i, v in enumerate(game.choices()):
+            for i, v in enumerate(game.shown()):
                 choices.append({"id": v.id, "key": v.key or (str(i + 1) if i < 9 else ""), "label": v.label,
                                 "check": v.check_text, "group": _group(v.id)})
         inv = [{"id": i, "name": c.items[i]["name"], "count": n, "quest": bool(c.items[i].get("quest"))}

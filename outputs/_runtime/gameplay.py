@@ -1249,6 +1249,9 @@ class PlaySession:
     def _story_room_allowed(self, room_id):
         if self.engine.s.scene != 1 or room_id == self.engine.s.room:
             return True
+        # 데이터에서 '이름만으로 알 수 있는 이웃'으로 표시한 곳은 진행 조건 없이 공개합니다.
+        if any(room_id in self.content.rooms[rid].get("open_exits", []) for rid in self.engine.s.visited):
+            return True
         if room_id in {"well_side", "shaft_upper"}:
             # 마른 우물은 이미 눈앞에 있습니다. 수색 수락 뒤의 물리적 접근에
             # 촌장 방문·탐사 의뢰 수락·메라 대화 조건을 덧붙이지 않습니다.
@@ -1801,6 +1804,7 @@ class PlaySession:
             annotation = source.get("discover", {})
             if isinstance(annotation, dict):
                 rooms.update(rid for rid in annotation.get("rooms", []) if rid in self.content.rooms)
+                self.reveal(annotation.get("actions", []))
                 for cid in annotation.get("npcs", []):
                     card = self.content.cards.get(cid, {})
                     if not self._story_person_allowed(card):
@@ -1811,6 +1815,7 @@ class PlaySession:
                         people.add(cid)
                         rooms.add(card["room"])
         current = self.content.rooms[self.engine.s.room]
+        rooms.update(rid for rid in current.get("open_exits", []) if rid in self.content.rooms)
         paths = record.setdefault("paths", {})
         for number, destination in enumerate(self.content.exits(self.engine.s.room), 1):
             if self.engine.cond(current.get("exit_requires", {}).get(destination)):
@@ -2188,7 +2193,7 @@ class PlaySession:
         if self.pending or self.engine.s.combat or self.engine.s.ended:
             self.suggestions = []
             return
-        choices = self.choices()
+        choices = self.shown()
         available = {choice.id for choice in choices}
         available.update("meet:" + person["card_id"] for room in self.map_locations()
                          for person in room["npcs"] if person["can_meet"] and person["name"] != self.npc)
@@ -2952,6 +2957,40 @@ class PlaySession:
         self.last_status = f"대화 상대: {name}. 기존 대화 이력을 유지합니다."
         self.refresh_suggestions()
 
+    def shown(self):
+        """화면에 보일 선택지입니다. 일반 플레이는 단서로 열린 조사 행동만, 개발자 모드는 전부 보입니다."""
+        views = self.choices()
+        if not self.engine.developer:
+            # 인물과 묶인 행동(대화 카드의 action_ids, interaction 표시)은 그 인물 조건으로 이미 걸러집니다.
+            talkers = {identifier for card in self.content.cards.values()
+                       for identifier in (card.get("dialogue") or {}).get("action_ids", [])}
+            opened = set(self.engine.s.vars.get("revealed_actions", []))
+            views = [view for view in views if view.id not in self.content.choices
+                     or self.content.choices[view.id].get("interaction") or view.id in talkers or view.id in opened]
+        if not (self.pending or self.engine.s.pending or self.engine.s.combat or self.engine.s.ended):
+            views.append(ChoiceView("look:surroundings", "주변을 둘러본다", [], ""))
+        return views
+
+    def reveal(self, identifiers):
+        """단서로 알게 된 조사 행동을 열린 기록에 더합니다. 저장 파일에도 함께 남습니다."""
+        record = self.engine.s.vars.setdefault("revealed_actions", [])
+        for identifier in identifiers:
+            if identifier in self.content.choices and identifier not in record:
+                record.append(identifier)
+
+    def surroundings(self, message):
+        """현재 장소를 둘러보고, 이 장소의 조사 행동을 엽니다."""
+        self.reveal(row["id"] for row in self.content.choices_in_room(self.engine.s.room))
+        context = self.scene_context()
+        texts = [context["observation"], self.scene_opportunities()]
+        reference = "\n\n".join(value for value in texts if isinstance(value, str) and value.strip())
+        if reference:
+            # 관찰 자료도 같은 행동 결과 출력 경로에서 이번 차례에 한 번만 표현합니다.
+            self._record([Event("scene_cue", reference)], player_input=message)
+        else:
+            self.last_status = "현재 장소에서 새로 표현할 공개 관찰 자료가 없습니다."
+        self.refresh_suggestions()
+
     def choices(self):
         views = [row for row in self.engine.available_choices() if self._story_choice_allowed(row.id)]
         if self.engine.s.combat or self.engine.s.pending or self.engine.s.ended:
@@ -3023,9 +3062,14 @@ class PlaySession:
         return bool(ch.get("check")) or choice_id.startswith(("cmb:attack:", "cmb:cast:", "cmb:holy:", "cmb:escape", "cmb:unarmed:", "cmb:subdue:"))
 
     def propose(self, choice_id, direct=False):
+        if choice_id == "look:surroundings" and not self._travel_blocked():
+            self.surroundings("주변을 둘러본다")
+            return
         available = {c.id: c for c in self.choices()}
         if choice_id not in available:
             raise ValueError("현재 실행할 수 없는 행동입니다.")
+        # 숨은 행동도 플레이어가 직접 하면 그때부터 열린 것으로 봅니다.
+        self.reveal([choice_id])
         if self.engine.s.room == "well_side" and not getattr(self, "_committing_action_plan", False):
             entries = [row for row in self.content.choices_in_room("well_side") if row.get("operation") == "enter"]
             destinations = {effect["enter"] for row in entries for effect in row.get("effects", []) if "enter" in effect}
@@ -3057,7 +3101,7 @@ class PlaySession:
             self.resolve_pending()
         else:
             text = available[choice_id].check_text or "선택한 행동을 실행합니다."
-            self.messages.append({"role": "assistant", "content": f"**행동 확인** · {available[choice_id].label}\n{text}\n아래 버튼으로 실행하거나 ‘굴린다’라고 입력하세요."})
+            self.messages.append({"role": "assistant", "content": f"**행동 확인** · {available[choice_id].label}\n{text}\n아래 버튼으로 실행하거나 ‘실행’이라고 입력하세요."})
             self.last_status = "행동을 확인한 뒤 실행할 수 있습니다."
             self._capture_developer_checkpoint("판정 대기 · " + available[choice_id].label)
 
@@ -4037,16 +4081,8 @@ class PlaySession:
             self.refresh_suggestions()
             return
         if route == "LOOK":
-            context = self.scene_context()
-            texts = [context["observation"], self.scene_opportunities()]
             self.debug = {"의도 해석": route_debug, "표시": "현재 장소의 공개 관찰 자료"}
-            reference = "\n\n".join(value for value in texts if isinstance(value, str) and value.strip())
-            if reference:
-                # 관찰 자료도 같은 행동 결과 출력 경로에서 이번 차례에 한 번만 표현합니다.
-                self._record([Event("scene_cue", reference)], player_input=message)
-            else:
-                self.last_status = "현재 장소에서 새로 표현할 공개 관찰 자료가 없습니다."
-            self.refresh_suggestions()
+            self.surroundings(message)
             return
         if route == "TALK" and not self.npc and not self.scene_focus_explicit:
             people = self.visible_people()
