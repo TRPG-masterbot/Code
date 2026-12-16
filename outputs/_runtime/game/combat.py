@@ -15,7 +15,7 @@ Engine이 CombatMixin을 상속하여 self.c·self.s·self.dice를 공유합니�
 import math
 import re
 
-from .dice import DICE_EXPR
+from .dice import DICE_EXPR, spread
 from .events import ChoiceView, Event
 
 OUTCOME_KO = {"victory": "승리", "retreat": "물러남", "avoid": "전투 회피", "peace": "적대 해제", "defeat": "패배"}
@@ -300,7 +300,7 @@ class CombatMixin:
                 w = self.c.rules["weapons"][wid]
                 ab, bonus = self.weapon_attack(hero, wid)
                 for m in foes:
-                    add(f"cmb:attack:{wid}:{m['id']}", f"공격: {w['name']} → {m['name']} ({self.wound_text(m)}) [명중 {bonus:+d}, {w['damage']}{hero.mod(ab):+d}]")
+                    add(f"cmb:attack:{wid}:{m['id']}", f"공격: {w['name']} → {m['name']} ({self.wound_text(m)}) [명중 {bonus:+d}, 피해 {spread(w['damage'], hero.mod(ab))}]")
             for sid in hero.cantrips + hero.spells:
                 sp = spells[sid]
                 # Action Surge의 추가 행동은 Magic 불가, 슬롯은 턴당 한 번만 사용 [SRD p.48·105].
@@ -335,7 +335,7 @@ class CombatMixin:
                 if self.s.has_item(item_id) and self._usable(hero, self.c.items[item_id]["use"]):
                     add(f"cmb:use:{item_id}", f"(보너스) {self.c.items[item_id]['use']['label']}", key=f"b{i}")
             if "second_wind" in hero.features and hero.resources.get("second_wind", 0) > 0 and hero.hp < hero.max_hp:
-                add("cmb:wind", f"(보너스) 재기의 바람: 1d10+{hero.level} 회복 (남은 {hero.resources['second_wind']}회)", key="b8")
+                add("cmb:wind", f"(보너스) 재기의 바람: {spread('1d10', hero.level)} 회복 (남은 {hero.resources['second_wind']}회)", key="b8")
             for sid in hero.spells:
                 sp = spells[sid]
                 if (sp["time"] == "bonus" and not t.get("slot_spent")

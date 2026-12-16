@@ -73,7 +73,7 @@
       "stock": 2,
       "use": {
         "heal": "2d4+2",
-        "label": "회복약을 마신다 (2d4+2 HP 회복)",
+        "label": "회복약을 마신다 (4~10 HP 회복)",
         "source": "SRD p.99 / 원본 scn-m-shop-goods: 보너스 행동, 2d4+2"
       }
     },

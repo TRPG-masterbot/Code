@@ -18,7 +18,7 @@ import re
 
 from .combat import CombatMixin
 from .content import Content, npc_name
-from .dice import Dice
+from .dice import Dice, spread
 from .events import ChoiceView, Event
 from .model import ABILITY_KO, GameState
 from .social import SocialMixin
@@ -332,7 +332,7 @@ class Engine(CombatMixin, SocialMixin):
             h = self.hero
             out = []
             if h.hd_left > 0 and h.hp < h.max_hp:
-                out.append(ChoiceView("hd:spend", f"체력 주사위 1개를 쓴다 (d{h.hit_die}{h.mod('con'):+d}, 남은 {h.hd_left}개)", [], key="t"))
+                out.append(ChoiceView("hd:spend", f"체력 주사위 1개를 쓴다 ({spread(f'1d{h.hit_die}', h.mod('con'), 1)} 회복, 남은 {h.hd_left}개)", [], key="t"))
             out.append(ChoiceView("hd:done", "짧은 휴식을 끝낸다", [], key="n"))
             return out
         if self.s.combat:
@@ -363,7 +363,7 @@ class Engine(CombatMixin, SocialMixin):
         if self._ready_deferred():
             out.append(ChoiceView(f"revisit:{self.s.room}", "다시 둘러보며 새 소식을 듣는다", [], key="r"))
         for stable in [m for m in self.s.party if m.down and "stable" in m.conditions]:
-            out.append(ChoiceView(f"wake:{stable.id}", f"안정된 {stable.name}가 깨어날 때까지 기다린다 (1d4시간)", [], key="w"))
+            out.append(ChoiceView(f"wake:{stable.id}", f"안정된 {stable.name}가 깨어날 때까지 기다린다 (1~4시간)", [], key="w"))
         hero = self.hero
         for i, item_id in enumerate(self.c.use_order, 1):  # 소모품 사용 (W5)
             if hero.can_act() and self.s.has_item(item_id) and self._usable(hero, self.c.items[item_id]["use"]):

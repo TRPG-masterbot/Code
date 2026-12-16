@@ -13,6 +13,16 @@ import re
 DICE_EXPR = re.compile(r"^\s*(\d*)d(\d+)\s*([+-]\s*\d+)?\s*$")
 
 
+def spread(expr, bonus=0, low=0):
+    """주사위 식에 보정치를 더했을 때 나올 수 있는 최솟값~최댓값을 '4~10'처럼 돌려줍니다 (화면 표시용)."""
+    m = DICE_EXPR.match(expr)
+    if not m:
+        return expr
+    count, sides = int(m.group(1) or 1), int(m.group(2))
+    total = bonus + (int(m.group(3).replace(" ", "")) if m.group(3) else 0)
+    return f"{max(low, count + total)}~{max(low, count * sides + total)}"
+
+
 class Dice:
     """한 게임에서 사용할 주사위 난수 생성기를 보관합니다.
 

@@ -85,6 +85,7 @@ import json
 from pathlib import Path
 
 from game.combat import _mode
+from game.dice import spread
 from game.engine import PERIAPT_WOUND
 from game.events import ChoiceView, Event
 from game.model import ABILITY_KO
@@ -1162,7 +1163,7 @@ class CampaignProgressionMixin:
                 and self.s.minutes >= self.s.vars.get("periapt_health_recharge_at", 0)
                 and (not self.s.combat or turn and turn.get("action", 0) > 0 and not turn.get("surged"))):
             left = self._scene3_next_dawn() - self.s.minutes
-            rows.append(ChoiceView("magic:periapt_health", f"건강의 펜던트로 2d4+2 회복한다 (마법 행동, 다음 새벽까지 {left // 60}시간 {left % 60}분)",
+            rows.append(ChoiceView("magic:periapt_health", f"건강의 펜던트로 {spread('2d4+2')} 회복한다 (마법 행동, 다음 새벽까지 {left // 60}시간 {left % 60}분)",
                                    [self.hero.id], self.hero.id, key="periapt"))
         return rows + self._chapter_magic_choices()
 
