@@ -2687,9 +2687,18 @@ class PlaySession:
             # 직전 장소에서 함께 있던 사람(뒤따라오는 동행)은 도착할 때마다 다시 알리지 않습니다.
             before = set(self.engine.s.vars.get("people_here", []))
             self.engine.s.vars["people_here"] = [person["card_id"] for person in people]
+            # 이번 턴에 합류 카드가 공개된 사람은 '이곳에 있다' 대신 그 카드의 등장 서술을 보여 줍니다.
+            arrived = chapter_arrived_npcs(self.engine)
+            fresh = {row.get("source_card_id"): row.get("public_text") for row in narratives if row.get("kind") == "card"}
             if people:
                 for person in people:
                     if person["card_id"] in before:
+                        continue
+                    source = arrived.get(person["card_id"])
+                    intro = fresh.get(source)
+                    if isinstance(intro, str) and intro.strip():
+                        text += "\n\n" + self._presentation_text(present_world_observation(self.engine, intro,
+                            source_kind="card", source_id=source)).strip()
                         continue
                     if person["label"] not in "\n".join(observations):
                         text += "\n\n" + person["presence"]

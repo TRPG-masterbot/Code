@@ -51,8 +51,8 @@
       "sha256": "437e0af009a6f6d6b38e316b7d029039c9fb261e6297749edc557ba1628211ac"
     },
     "campaign.py": {
-      "bytes": 120416,
-      "sha256": "c243debfb1fbf6468773420b226d798c5a068ff8a06be2e1eed4accba7f37874"
+      "bytes": 120590,
+      "sha256": "f004971023ee2039546eb4aeb70baf37fba327cb82d57452f9dddf5433bad481"
     },
     "campaign_data/scene3.json": {
       "bytes": 35761,
@@ -95,8 +95,8 @@
       "sha256": "06112a76d67597438bb79c65db748e183ce01e39e200a5e75be57e06346d75e1"
     },
     "game/data/cards.json": {
-      "bytes": 214296,
-      "sha256": "b2b2923fef5e6c08f78e0cf4ef8ac76a15135ba70f364543dccd5562753af554"
+      "bytes": 214299,
+      "sha256": "4fb1203d51462b78e33e402b1e0d2c1a394ac4cc2d45f33f8960da7fd20592f8"
     },
     "game/data/characters.json": {
       "bytes": 4787,
@@ -163,8 +163,8 @@
       "sha256": "f52548baa57449a7cbe120e48ddb827f0cae35ba75092de60b91662f895420f5"
     },
     "gameplay.py": {
-      "bytes": 329403,
-      "sha256": "41b3c725576003d79e2e14a20795873d083f0d0cb1c306085296a8db37fe2bae"
+      "bytes": 330112,
+      "sha256": "6c9b14bb8fed85c6854e594a19c01c54f96b66708218ff41555baefbfb3ddba6"
     },
     "ollama_backend.py": {
       "bytes": 11204,

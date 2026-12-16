@@ -1470,12 +1470,14 @@ class CampaignProgressionMixin:
                     event.text = event.text.replace("여관에서 하룻밤을 보냈다.", "문을 닫은 마른 약품실에서 긴 휴식을 마쳤다.")
         remaining = self.s.vars.get("halvik_arrival_turns")
         if remaining is not None and self.s.scene >= 5 and not self.s.vars.get("halvik_arrived") and not self.s.ended:
-            remaining -= 1
-            self.s.vars["halvik_arrival_turns"] = remaining
-            if remaining <= 0 and self.npc_can_talk("scn-s1-npc-halvik"):
+            if remaining > 0:
+                remaining -= 1
+                self.s.vars["halvik_arrival_turns"] = remaining
+            # 시나리오 32쪽: 합류 카드는 장면 6 종루 단에 있습니다. 종실 도착 뒤 1d4턴이 지났고
+            # 일행이 종루 단에 있을 때 내려옵니다. 장면 5에서는 나타나지 않습니다.
+            if remaining <= 0 and self.s.room == "belfry_platform" and self.npc_can_talk("scn-s1-npc-halvik"):
                 self.s.vars["halvik_arrived"] = True
                 self.s.shown.setdefault("scn-s1-npc-halvik", [self.hero.id])
-                # 원본대로 종실 도착 1d4턴 뒤 일행이 있는 곳에 나타나므로, 그 자리에서 등장을 알립니다.
                 events += self._show("scn-s6-npc-halvik-arrives")
         self._campaign_sync_people()
         return events

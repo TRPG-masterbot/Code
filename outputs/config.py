@@ -7,7 +7,7 @@ import importlib
 OUTPUT_VERSION = "output-grounded-dialogue-r18-20261214"
 BASELINE_VERSION = "output-structural-fixes-20261207"
 LAST_MODIFIED_KST = "2026-12-14 18:09"
-RUNTIME_MANIFEST_SHA256 = "0a0b4356243acfb19afa2fe296a7b89de0959ed346093de9068afc3c4a42c93a"
+RUNTIME_MANIFEST_SHA256 = "88178449dc1acd6ffc8d89234f94981274503e285f786c0a7981f538918a8edd"
 
 # 팀 공통 코드에 없는 출력 설정입니다. 새 모델을 설치하거나 GPU를 변경하지 않습니다.
 DEFAULTS = {
