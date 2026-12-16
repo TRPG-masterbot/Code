@@ -3111,6 +3111,11 @@ class PlaySession:
         available = {c.id: c for c in self.choices()}
         if choice_id not in available:
             raise ValueError("현재 실행할 수 없는 행동입니다.")
+        item = self.content.items.get(choice_id[4:]) if choice_id.startswith("buy:") else None
+        if item and self.engine.s.gold_cp < item["price_cp"]:
+            # 돈 부족 표시로 남긴 상품은 확인·시간 경과 없이 이유만 알립니다.
+            raise ValueError(f"돈이 모자라 {item['name']}을(를) 살 수 없습니다. "
+                             f"(가격 {fmt_money(item['price_cp'])}, 가진 돈 {fmt_money(self.engine.s.gold_cp)})")
         # 숨은 행동도 플레이어가 직접 하면 그때부터 열린 것으로 봅니다.
         self.reveal([choice_id])
         if self.engine.s.room == "well_side" and not getattr(self, "_committing_action_plan", False):

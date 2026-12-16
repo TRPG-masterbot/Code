@@ -375,9 +375,12 @@ class Engine(CombatMixin, SocialMixin):
         if self.c.rooms[self.s.room].get("shop") and "scn-m-shop-goods" in self.s.shown:
             for i, item_id in enumerate(self.c.shop_order, 1):
                 it = self.c.items[item_id]
-                if self.s.stock.get(item_id) == 0 or self.s.gold_cp < it["price_cp"]:
+                if self.s.stock.get(item_id) == 0:
                     continue
-                out.append(ChoiceView(f"buy:{item_id}", f"구입: {it['name']} ({fmt_money(it['price_cp'])})", [], key=f"p{i}"))
+                label = f"구입: {it['name']} ({fmt_money(it['price_cp'])})"
+                if self.s.gold_cp < it["price_cp"]:   # 돈이 모자라도 숨기지 않고 이유를 보여 준다 (누르면 사지 않음)
+                    label += f" — 돈 부족 (가진 돈 {fmt_money(self.s.gold_cp)})"
+                out.append(ChoiceView(f"buy:{item_id}", label, [], key=f"p{i}"))
         gates = self.c.rooms[self.s.room].get("exit_requires", {})  # 조건이 붙은 출구 (W7, 예: 밧줄을 고정해야 내려감)
         for i, ex in enumerate(self.c.exits(self.s.room)):
             if self.cond(gates.get(ex)):
@@ -951,6 +954,9 @@ class Engine(CombatMixin, SocialMixin):
     def _buy(self, item_id):
         """상점 구입 (buy: 선택지). 살 수 있는지(돈·재고)는 available_choices에서 이미 걸렀으므로 여기서는 바로 처리한다."""
         it = self.c.items[item_id]
+        if self.s.gold_cp < it["price_cp"]:
+            return [Event("status", f"돈이 모자라 {it['name']}을(를) 살 수 없다. "
+                                    f"(가격 {fmt_money(it['price_cp'])}, 가진 돈 {fmt_money(self.s.gold_cp)})")]
         self.s.gold_cp -= it["price_cp"]
         if self.s.stock.get(item_id) is not None:
             self.s.stock[item_id] -= 1
