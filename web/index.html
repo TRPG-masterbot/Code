@@ -29,14 +29,14 @@
   <div class="menu-wrap">
     <img class="menu-bell" src="assets/icons/bell.svg" alt="">
     <h1 class="title">잠긴 종</h1>
-    <p class="subtitle">말라붙은 우물 아래, 누군가 아직 종을 울리고 있다</p>
+    <p class="subtitle">우물 아래 잠긴 종, 누군가 아직 종을 울리고 있다</p>
     <nav class="menu-buttons">
       <button class="btn primary" data-go="charselect">새 게임</button>
       <button class="btn" id="btn-continue" disabled title="저장 기능은 아직 구현되지 않았습니다 (W10)">이어하기 <small>준비 중</small></button>
       <button class="btn" data-go="arena">전투 시험장 <small>W6 전투 엔진</small></button>
       <button class="btn ghost" id="btn-sound-menu">소리 켜기</button>
     </nav>
-    <p class="menu-note" id="menu-note">SRD 5.2 기반 1인 텍스트 어드벤처 · MVP (장면 1 → 장면 2 입구)</p>
+    <p class="menu-note" id="menu-note">SRD 5.2 기반 1인 텍스트 어드벤처</p>
   </div>
 </section>
 
@@ -120,6 +120,22 @@
     </aside>
   </main>
 </section>
+
+<!-- 챕터 전환 화면: 장면이 바뀔 때(그리고 새 게임 시작 때) 전체 화면을 덮고 "챕터 N / 장소 이름"이 서서히 떠오른다. app.js showChapter()가 채운다 -->
+<div id="chapter-card" class="chapter-card hidden" aria-hidden="true"><div class="cc-img" id="cc-img"></div><div class="cc-shade"></div><div class="cc-fog"></div><div class="cc-fog f2"></div>
+  <div class="cc-inner"><div class="cc-num" id="cc-num"></div><div class="cc-rule"></div><div class="cc-title" id="cc-title"></div></div></div>
+
+<!-- 결말 연출 화면: 결말이 나면 장면 이미지가 겹쳐 바뀌고 서술이 한 줄씩 떠오른다. 클릭으로 넘기고, 마지막에 제목 카드와 버튼이 나온다. app.js showEnding()이 채운다 -->
+<div id="ending" class="ending hidden" aria-hidden="true">
+  <div class="en-bg"><img id="en-a" class="en-img" alt=""><img id="en-b" class="en-img" alt=""></div>
+  <div class="en-vignette"></div>
+  <button id="en-skip" class="en-skip" type="button">건너뛰기</button>
+  <div class="en-text" id="en-text"><p id="en-line"></p><span class="en-next" id="en-next">▾</span></div>
+  <div class="en-title hidden" id="en-title">
+    <div class="et-kicker" id="et-kicker"></div><div class="et-rule"></div><div class="et-name" id="et-name"></div><div class="et-sub" id="et-sub"></div>
+    <div class="et-buttons"><button id="et-new" class="btn primary" type="button">새 게임</button><button id="et-menu" class="btn" type="button">메인 메뉴</button></div>
+  </div>
+</div>
 
 <div id="dice" class="dice hidden"><div class="die"><img src="assets/icons/d20.svg" alt=""><span id="die-num"></span></div><div class="dice-text" id="dice-text"></div></div>
 

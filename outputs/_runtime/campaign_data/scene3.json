@@ -1,0 +1,1077 @@
+{
+  "_source": "장면 3 · 수몰된 회랑 (초안 v1). 원본 분석 04-3, 설계 장면3_설계문서.md. 방에 들어가면 원본 장면 묘사 카드가 자동 표시된다. source.type: original = 원본 카드 근거, supplement = 원본에 규칙이 없어 정한 것, adaptation = 1인 진행용 연결. 'say' 문장 중 원본 카드 문장이 아닌 것은 [보완] 서술.",
+  "_decisions": {
+    "D": "장면 3을 2레벨로 시작(회랑 입구 첫 입장 시 level_up 2). 05-9 전투 난이도 비교의 B+D 안. 팀과 확정 전까지 임시.",
+    "B": "거대 게 2→1, 좀비 2→1은 encounters.json 수정이 필요해 이 파일에는 없음. 원본 수(게 2·좀비 2)로 먼저 동작을 확인한다.",
+    "F1": "점액은 회랑 중간 첫 입장 때 만난다. 소음 때문에 움직이는 규칙(점액 위치 변수)은 다음 단계.",
+    "F6": "게 은신 우회는 '소리가 나면 몰려든다'를 근거로 한 보완(DC 12).",
+    "F8": "약품실 긴 휴식은 지금은 항상 가능. 파수 없이 쉬면 점액이 습격하는 규칙은 다음 단계.",
+    "knock": "Knock 선택지는 3레벨 전에는 숨기기로(F4) 해서 이번 초안에는 없음.",
+    "flags": "opened_infirmary, found_quarry_passage, got_wax_plugs, took_garen_tools는 원본 flag. ooze_noticed는 encounters.json의 기습 면제 flag.",
+    "items": "장갑·행운석·귀마개·열쇠·종채는 아이템 대신 flag/var로 기록(F10~F12). 물약·해독제만 items.json의 기존 아이템을 지급.",
+    "scene4": "장면 4가 없어 sd_enter가 장면 3 완료로 끝냄 [임시]. scriptorium_hall이 로드되면 room_loaded 조건으로 숨고 출구가 열림."
+  },
+  "scene": 3,
+  "title": "수몰된 회랑",
+  "rooms": {
+    "cloister_entry": {
+      "name": "회랑 입구",
+      "scene": 3,
+      "exits": [
+        "shaft_lower",
+        "cloister_mid"
+      ],
+      "look_text": "아치 기둥이 늘어선 회랑이 허리 높이의 검은 물에 잠겨 있다. 횃불 빛이 수면에 기름처럼 번지고, 안쪽은 빛이 닿지 않아 어둡고 탁하다. 기둥 사이 얕은 곳에서 검푸른 등딱지 같은 것들이 물결도 없이 느리게 움직인다. 집게발이 돌바닥을 긁는 소리가 물 아래에서 희미하게 들린다. 안쪽으로 가려면 저것들을 지나야 한다.",
+      "exit_requires": {
+        "cloister_mid": {
+          "var": "crabs_resolved"
+        }
+      },
+      "on_enter": [
+        {
+          "effects": [
+            {
+              "level_up": 2
+            },
+            {
+              "say": "갱도를 내려오며 겪은 일들이 몸에 익은 듯, 손놀림이 한결 매끄럽다. 하지만 물에 잠긴 이 회랑에서는 한 걸음마다 신중해야 한다."
+            }
+          ],
+          "source": {
+            "type": "supplement",
+            "ref": "[보완 D안] 장면 3을 2레벨로 시작 (05-9 전투 난이도 비교의 B+D). 팀과 확정 전까지는 임시값"
+          }
+        }
+      ]
+    },
+    "cloister_mid": {
+      "name": "회랑 중간",
+      "scene": 3,
+      "exits": [
+        "cloister_entry",
+        "cloister_bodies",
+        "infirmary"
+      ],
+      "look_text": "아치 기둥 사이로 물이 느리게 흔들린다. 서쪽 벽은 두꺼운 이끼에 덮여 있고, 천장을 떠받치는 나무 받침은 물기에 삭아 군데군데 내려앉았다. 그 받침 사이로 가느다란 철사 한 줄이 희미하게 번뜩인다. 바닥은 탁한 물에 가려 보이지 않는다.",
+      "exit_requires": {
+        "infirmary": {
+          "flag": "opened_infirmary"
+        }
+      },
+      "on_enter": [
+        {
+          "requires": {
+            "not": {
+              "var": "ooze_resolved"
+            }
+          },
+          "effects": [
+            {
+              "say": "물이라고 생각한 것이 일어난다 — 물에 녹아든 회색 덩어리가 움직인다!"
+            },
+            {
+              "combat": "ooze",
+              "on_victory": [
+                {
+                  "var": "ooze_resolved",
+                  "value": true
+                },
+                {
+                  "say": "점액은 물속에서 풀어지며 가라앉았다."
+                }
+              ],
+              "on_retreat": [
+                {
+                  "var": "ooze_resolved",
+                  "value": true
+                },
+                {
+                  "say": "물 밖으로 올라서자 점액은 느릿느릿 뒤처졌다. 당분간은 따라오지 못한다."
+                }
+              ]
+            }
+          ],
+          "source": {
+            "type": "original",
+            "ref": "scn-s3-monster-ooze (물에 녹아든 Gray Ooze, 알아채지 못하면 기습, 물 밖으로 끌어내면 떼어놓음). 입장 시 만나도록 연결 [보완 F1 단순화]"
+          }
+        }
+      ]
+    },
+    "cloister_bodies": {
+      "name": "시신이 가라앉은 곳",
+      "scene": 3,
+      "exits": [
+        "cloister_mid",
+        "monk_cells",
+        "scriptorium_door"
+      ],
+      "look_text": "물이 허리 위까지 올라와 시야가 탁하다. 발밑에서 차가운 흐름이 다리를 감아 돌고, 아치 기둥 사이 바닥에 무언가 가라앉아 있다. 갈라진 복도 하나는 수도사 숙소로, 다른 하나는 쇠테 두른 문이 있는 쪽으로 이어진다.",
+      "on_enter": [
+        {
+          "effects": [
+            {
+              "say": "물속의 시신 셋 곁에서 소지품이 눈에 띈다 — 허리띠 버클의 채석장 각인, 손목에 땋은 끈, 앞치마 주머니의 땜납 막대. 토브와 리나, 그리고 땜장이 가렌이다. 신발이 벗겨지지 않았다. 끌려 내려온 게 아니라 제 발로 내려온 것 같다."
+            },
+            {
+              "var": "bodies_identified",
+              "value": true
+            }
+          ],
+          "source": {
+            "type": "adaptation",
+            "ref": "scn-s3-secret-villagers(GM) 중 소지품으로 확인되는 부분만 장면 서술로 보여 줌 [보완 F5: 방에 들어가면 공개]. 왜 걸어 내려왔는지(scn-s3-secret-why-walked)는 보여 주지 않음"
+          }
+        },
+        {
+          "requires": {
+            "item": "rina_doll"
+          },
+          "effects": [
+            {
+              "say": "품속의 인형이 갑자기 무겁게 느껴진다. 세라는 이걸 보면 아이가 알아볼 거라고 했다. 하지만 인형을 건넬 아이는 아무 대답 없이 물 밑에 누워 있다. 손목의 땋은 끈이 물결에 가볍게 흔들린다."
+            }
+          ],
+          "source": {
+            "type": "supplement",
+            "ref": "[보완] 리나의 인형(scene1 sq_take_doll)을 가진 경우의 반응 문장. 상태는 바꾸지 않음"
+          }
+        },
+        {
+          "effects": [
+            {
+              "say": "숨을 고른다. 이 소식을 세라에게 어떻게 전해야 할까. 사실대로 말하면 그녀의 마지막 희망이 꺼지고, 숨기면 그녀는 오늘 밤에도 우물가에서 기다릴 것이다. 하지만 지금은 전할 말보다 확인할 것이 먼저다. 이들은 왜 이 깊은 곳까지 제 발로 내려왔을까."
+            }
+          ],
+          "source": {
+            "type": "supplement",
+            "ref": "[보완] 주인공 독백. 상태를 바꾸지 않고 비밀(scn-s3-secret-why-walked)을 밝히지 않음. 의뢰 갱신은 팀(BAE)과 확정 필요"
+          }
+        }
+      ]
+    },
+    "monk_cells": {
+      "name": "수도사 숙소",
+      "scene": 3,
+      "exits": [
+        "cloister_bodies"
+      ],
+      "look_text": "좁은 방 일곱 칸이 한 줄로 이어진다. 문 옆마다 이름을 새긴 목찰이 걸려 있고, 물이 빠진 자리마다 곰팡이와 소금기가 허옇게 말라붙었다. 어딘가에서 낡은 천이 바닥에 끌리는 소리가 느릿하게 들린다."
+    },
+    "infirmary": {
+      "name": "수도원 약품실",
+      "scene": 3,
+      "exits": [
+        "cloister_mid",
+        "infirmary_inner"
+      ],
+      "look_text": "턱을 올라서자 물소리가 한 겹 멀어진다. 물이 닿지 않는 높은 바닥이라 선반이 말라 있고, 약초와 오래된 약재의 쓴 냄새가 남아 있다. 입구 안쪽 바닥은 주변과 같은 돌로 덮여 있어 겉보기엔 평평하다.",
+      "exit_requires": {
+        "infirmary_inner": {
+          "var": "pit_safe"
+        }
+      },
+      "rest": "short"
+    },
+    "infirmary_inner": {
+      "name": "약품실 안쪽",
+      "scene": 3,
+      "exits": [
+        "infirmary",
+        "quarry_passage"
+      ],
+      "look_text": "마른 선반과 침상 둘. 침수 뒤 성한 이들이 이곳에서 지낸 흔적이 남아 있다. 구겨진 담요, 반쯤 탄 초 동강, 벽에 손톱으로 새긴 날짜 눈금이 보인다.",
+      "exit_requires": {
+        "quarry_passage": {
+          "flag": "found_quarry_passage"
+        }
+      }
+    },
+    "quarry_passage": {
+      "name": "수도사들의 보급 통로",
+      "scene": 3,
+      "exits": [
+        "infirmary_inner"
+      ],
+      "look_text": "약품실 뒤로 이어지는 좁은 경사 통로가 위쪽 어둠으로 올라간다. 공기가 건조하고, 발소리가 낮은 천장에 둔하게 울린다."
+    },
+    "scriptorium_door": {
+      "name": "필사실 문 앞",
+      "scene": 3,
+      "exits": [
+        "cloister_bodies",
+        "scriptorium_hall"
+      ],
+      "look_text": "쇠테를 두른 참나무 문이다. 빗장이 안쪽에서 걸려 있고, 문 아래 틈으로 찬 바람이 들어온다. 그 바람에는 오래 닫혀 있던 종이와 먹 냄새가 섞여 있다.",
+      "exit_requires": {
+        "scriptorium_hall": {
+          "var": "scriptorium_door_open"
+        }
+      },
+      "on_enter": [
+        {
+          "effects": [
+            {
+              "show": "scn-s3-clue-door"
+            }
+          ],
+          "source": {
+            "type": "original",
+            "ref": "scn-s3-clue-door (문을 본 순간 공개되는 단서)"
+          }
+        }
+      ]
+    }
+  },
+  "choices": [
+    {
+      "id": "ce_gloves",
+      "room": "cloister_entry",
+      "label": "아치 기둥 밑동의 물속에서 반짝이는 것을 건져 낸다",
+      "actor": "cls:rogue",
+      "once": true,
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 13
+      },
+      "success": [
+        {
+          "show": "scn-h-rogue-gloves"
+        },
+        {
+          "flag": "got_gloves"
+        },
+        {
+          "say": "기둥 밑동의 진흙 속에서 가죽 장갑 한 켤레를 건져 냈다. 물에 오래 잠겼는데도 가죽이 질기고 손가락 마디가 알맞게 길들어 있다. 헤엄을 치거나 벽을 탈 때 쓸 만하다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "물이 탁해서, 방금 번뜩인 것이 무엇인지 끝내 찾지 못했다. 손끝에 닿는 건 차가운 진흙뿐이다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-h-rogue-gloves (도적 전용, 지혜(감지) DC 13)"
+      }
+    },
+    {
+      "id": "ce_scan",
+      "room": "cloister_entry",
+      "label": "회랑 안쪽의 탁한 물을 오래 들여다본다",
+      "once": true,
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 15
+      },
+      "success": [
+        {
+          "flag": "ooze_noticed"
+        },
+        {
+          "say": "게들 너머, 안쪽 물이 군데군데 이상하게 흐르지 않는다. 물결이 번지다 멈추는 자리에 무언가 물에 섞여 있다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "눈이 시리도록 들여다봐도 물은 그저 탁하고 어둡기만 하다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s3-monster-ooze (지혜(감지) DC 15로 알아채지 못하면 기습). 알아채면 flag ooze_noticed"
+      }
+    },
+    {
+      "id": "ce_crabs_fight",
+      "room": "cloister_entry",
+      "label": "물속에서 움직이는 집게발들을 상대한다",
+      "requires": {
+        "not": {
+          "var": "crabs_resolved"
+        }
+      },
+      "effects": [
+        {
+          "say": "물을 가르며 걸음을 내딛자 기둥 사이의 그림자가 일제히 몸을 일으킨다. 등딱지가 검푸른 거대 게들이 허리 높이 물속에서 집게를 치켜들고 기어 나온다!"
+        },
+        {
+          "combat": "crabs",
+          "on_victory": [
+            {
+              "var": "crabs_resolved",
+              "value": true
+            },
+            {
+              "say": "게들의 움직임이 멎었다. 회랑 안쪽으로 가는 길이 열렸다."
+            }
+          ]
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-crab (거대 게, 소리가 나면 몰려든다)"
+      }
+    },
+    {
+      "id": "ce_crabs_sneak",
+      "room": "cloister_entry",
+      "label": "물소리를 죽이며 게들 곁을 천천히 지나간다",
+      "requires": {
+        "not": {
+          "var": "crabs_resolved"
+        }
+      },
+      "check": {
+        "ability": "dex",
+        "skill": "stealth",
+        "dc": 12
+      },
+      "success": [
+        {
+          "var": "crabs_resolved",
+          "value": true
+        },
+        {
+          "say": "숨을 죽이고 발끝으로 바닥을 더듬으며 나아갔다. 게들은 기둥 그늘에 웅크린 채 집게 하나 들지 않았고, 물살만 잔잔히 갈라졌다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "발밑에서 돌이 미끄러지며 물이 크게 튄다. 집게발 소리가 사방에서 일제히 커진다. 게들이 몰려든다!"
+        },
+        {
+          "combat": "crabs",
+          "on_victory": [
+            {
+              "var": "crabs_resolved",
+              "value": true
+            },
+            {
+              "say": "게들의 움직임이 멎었다. 회랑 안쪽으로 가는 길이 열렸다."
+            }
+          ]
+        }
+      ],
+      "source": {
+        "type": "supplement",
+        "ref": "scn-v8-crab ('소리가 나면 몰려든다'를 근거로 한 은신 우회) [보완 F6: 판정 DC 12]"
+      }
+    },
+    {
+      "id": "cm_wire",
+      "room": "cloister_mid",
+      "label": "삭아 내려앉은 천장 받침과 그 사이에 걸린 철사를 살핀다",
+      "once": true,
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 11
+      },
+      "success": [
+        {
+          "disarm_trap": "collapsing_roof"
+        },
+        {
+          "var": "roof_trap_disarmed",
+          "value": true
+        },
+        {
+          "say": "철사는 삭은 받침 하나를 위태롭게 붙들고 있다. 잘못 건드리면 천장이 통째로 무너질 장치다. 숨을 고르고 철사를 느슨하게 풀어 받침 사이에 안전하게 걸어 두었다. 이제 이 구간 천장은 위험하지 않다."
+        }
+      ],
+      "failure": [
+        {
+          "trap": "collapsing_roof"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-g-roof-trap / traps.json collapsing_roof (지혜(감지) DC 11, 알아채면 판정 없이 해제, 실패하면 발동)"
+      }
+    },
+    {
+      "id": "cm_door_find",
+      "room": "cloister_mid",
+      "label": "서쪽 벽을 더듬어 이끼 덮인 문을 찾는다",
+      "once": true,
+      "path": true,
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 13
+      },
+      "success": [
+        {
+          "var": "moss_door_found",
+          "value": true
+        },
+        {
+          "say": "두꺼운 이끼를 손으로 쓸어내리자 아래로 나무 문의 윤곽과 녹슨 경첩이 드러난다. 문고리에 손을 대 보니 잠겨 있다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "손에 묻어나는 건 미끄러운 이끼뿐이다. 벽은 그저 젖은 돌처럼 보인다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q2-check-door (지혜(감지) DC 13)"
+      }
+    },
+    {
+      "id": "cm_pick",
+      "room": "cloister_mid",
+      "label": "도둑 도구로 이끼 문의 자물쇠를 딴다",
+      "actor": "tool:thieves_tools",
+      "requires": {
+        "all": [
+          {
+            "var": "moss_door_found"
+          },
+          {
+            "not": {
+              "flag": "opened_infirmary"
+            }
+          }
+        ]
+      },
+      "check": {
+        "ability": "dex",
+        "tool": "thieves_tools",
+        "dc": 15
+      },
+      "success": [
+        {
+          "flag": "opened_infirmary"
+        },
+        {
+          "say": "녹슨 걸쇠가 딸깍 풀리며 문이 밀려난다. 문 너머로 물기 없는 마른 공기와 약초 냄새가 흘러나온다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "녹이 슨 자물쇠가 도구를 물고 놓지 않는다. 열리지 않는다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q2-check-door (도둑 도구 DC 15)"
+      }
+    },
+    {
+      "id": "cm_bash",
+      "room": "cloister_mid",
+      "label": "어깨로 이끼 문을 부순다",
+      "requires": {
+        "all": [
+          {
+            "var": "moss_door_found"
+          },
+          {
+            "not": {
+              "flag": "opened_infirmary"
+            }
+          }
+        ]
+      },
+      "path": true,
+      "check": {
+        "ability": "str",
+        "skill": "athletics",
+        "dc": 15
+      },
+      "success": [
+        {
+          "flag": "opened_infirmary"
+        },
+        {
+          "var": "noise:moss_door",
+          "value": true
+        },
+        {
+          "say": "어깨를 부딪치자 삭은 나무가 터지듯 부서진다. 쾅 하는 소리가 아치 사이로 길게 울려 퍼진다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "문은 꿈쩍도 하지 않는다. 쿵 소리와 함께 어깨만 얼얼하다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q2-check-door (근력(운동) DC 15, 소리가 난다)"
+      }
+    },
+    {
+      "id": "cm_key",
+      "room": "cloister_mid",
+      "label": "숙소에서 얻은 열쇠로 이끼 문을 연다",
+      "requires": {
+        "all": [
+          {
+            "var": "moss_door_found"
+          },
+          {
+            "var": "has_infirmary_key"
+          },
+          {
+            "not": {
+              "flag": "opened_infirmary"
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "flag": "opened_infirmary"
+        },
+        {
+          "say": "칼릭의 열쇠가 자물쇠에 맞물려 부드럽게 돌아간다. 문이 소리 없이 열리며 마른 공기가 얼굴에 닿는다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q2-check-door (수도사 숙소의 관리인이 열쇠를 지닌다)"
+      }
+    },
+    {
+      "id": "cm_luckstone",
+      "room": "cloister_mid",
+      "label": "아치 기둥 틈에 끼인 광택 나는 돌 조각을 살핀다",
+      "actor": "cls:wizard",
+      "once": true,
+      "check": {
+        "ability": "int",
+        "skill": "arcana",
+        "dc": 12
+      },
+      "success": [
+        {
+          "show": "scn-i-wizard-luckstone"
+        },
+        {
+          "flag": "got_luckstone"
+        },
+        {
+          "say": "기둥 틈에서 광택 나는 돌 조각을 조심스레 빼냈다. 손바닥에 올리자 희미한 온기가 번지고, 마력의 결이 매끄럽게 정돈되어 있는 것이 느껴진다. 행운을 끌어당기는 종류의 물건이다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "돌 조각에서 희미한 온기가 느껴지지만, 그 기운이 무엇인지 짚어 내지 못한다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-i-wizard-luckstone (마법사 전용, 지능(비전) DC 12)"
+      }
+    },
+    {
+      "id": "cm_font",
+      "room": "cloister_mid",
+      "label": "벽감을 살피며 성수반을 찾는다",
+      "actor": "cls:cleric",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s3-clue-rites"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s3-clue-rites (성직자 전용, 판정 없음)"
+      }
+    },
+    {
+      "id": "cb_examine",
+      "room": "cloister_bodies",
+      "label": "시신의 상태를 살핀다",
+      "once": true,
+      "check": {
+        "ability": "wis",
+        "skill": "medicine",
+        "dc": 10
+      },
+      "success": [
+        {
+          "show": "scn-s3-clue-bodies"
+        },
+        {
+          "var": "bodies_not_drowned",
+          "value": true
+        },
+        {
+          "say": "입가와 콧구멍에 거품이 없고, 가슴을 눌러도 물이 올라오지 않는다. 물을 마신 흔적이 없다. 이들은 익사한 것이 아니다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "차게 불어 터진 살갗 때문에 죽은 이유를 가늠하기 어렵다. 이 단서는 놓쳤다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s3-clue-bodies (지혜(의학) DC 10 — 익사한 것이 아니다)"
+      }
+    },
+    {
+      "id": "cb_garen",
+      "room": "cloister_bodies",
+      "label": "가렌의 앞치마 안쪽 도구 두루마리를 챙긴다",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-q6-clue-garen"
+        },
+        {
+          "flag": "took_garen_tools"
+        },
+        {
+          "say": "가렌의 앞치마 안쪽에서 가죽 도구 두루마리를 풀었다. 작은 망치, 펜치, 줄칼, 기름병이 가지런히 들어 있다. 평생 손에 익은 도구를 마지막까지 품고 있었다. '쓸 일이 있을 겁니다.' 낮게 중얼이며 두루마리를 챙겼다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q6-clue-garen (가져가도 되고 두고 가도 된다), flag took_garen_tools"
+      }
+    },
+    {
+      "id": "cb_tools",
+      "room": "cloister_bodies",
+      "label": "물속에 잠긴 공구를 건져 살핀다",
+      "actor": "cls:rogue",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s3-clue-tools"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s3-clue-tools (도적 전용, 판정 없음)"
+      }
+    },
+    {
+      "id": "cb_wounds",
+      "room": "cloister_bodies",
+      "label": "시신의 상처를 자세히 본다",
+      "actor": "cls:fighter",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s3-clue-wounds"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s3-clue-wounds (전사 전용, 판정 없음)"
+      }
+    },
+    {
+      "id": "mc_look",
+      "room": "monk_cells",
+      "label": "방마다 걸린 목찰과 안쪽 벽을 살핀다",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-v8-cells-tally"
+        },
+        {
+          "show": "scn-v8-cells-relics"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-cells-tally, scn-v8-cells-relics (판정 없음)"
+      }
+    },
+    {
+      "id": "mc_zombie",
+      "room": "monk_cells",
+      "label": "수도복을 걸친 걸음걸이의 시신에게 맞선다",
+      "requires": {
+        "not": {
+          "var": "zombies_resolved"
+        }
+      },
+      "effects": [
+        {
+          "say": "방 사이를 오가던 수도복의 시신들이 일제히 고개를 돌린다. 눈이 있던 자리가 텅 비어 있다. 팔을 들어 허공의 무언가를 치는 동작을 세 번, 쉬고, 세 번 되풀이하며 이쪽으로 다가온다."
+        },
+        {
+          "combat": "zombies",
+          "on_victory": [
+            {
+              "var": "zombies_resolved",
+              "value": true
+            },
+            {
+              "var": "has_infirmary_key",
+              "value": true
+            },
+            {
+              "var": "got_clapper",
+              "value": true
+            },
+            {
+              "say": "쓰러진 수도사의 허리에서 열쇠 꾸러미가, 손에서 닳은 종채가 떨어진다. 목찰의 이름으로 칼릭임을 알 수 있다."
+            }
+          ]
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-zombie-monk (수도사 좀비, 한 구는 열쇠 꾸러미, 다른 한 구는 종채). 원본은 2마리"
+      }
+    },
+    {
+      "id": "if_pit",
+      "room": "infirmary",
+      "label": "입구 안쪽 바닥을 가까이서 살핀다",
+      "once": true,
+      "check": {
+        "ability": "int",
+        "skill": "investigation",
+        "dc": 15
+      },
+      "success": [
+        {
+          "disarm_trap": "hidden_pit"
+        },
+        {
+          "var": "pit_safe",
+          "value": true
+        },
+        {
+          "say": "바닥을 가까이서 훑자 한 구간만 이음매의 결이 다르다. 얇은 돌판으로 덮은 구덩이 뚜껑이다. 그 곁 벽을 끼고 돌면 안쪽으로 안전하게 갈 수 있다."
+        }
+      ],
+      "failure": [
+        {
+          "trap": "hidden_pit"
+        },
+        {
+          "remove_condition": "in_pit"
+        },
+        {
+          "var": "pit_safe",
+          "value": true
+        },
+        {
+          "say": "손을 짚자 돌판이 아래로 꺼진다. 어둠 속으로 떨어졌다가 벽을 더듬어 겨우 올라섰다. 이제 구덩이가 어디인지는 확실히 알았다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-g-pit-trap / traps.json hidden_pit (지능(수사) DC 15). 실패하면 구덩이에 떨어짐"
+      }
+    },
+    {
+      "id": "if_cross",
+      "room": "infirmary",
+      "label": "바닥을 살피지 않고 안쪽으로 건너간다",
+      "requires": {
+        "not": {
+          "var": "pit_safe"
+        }
+      },
+      "effects": [
+        {
+          "trap": "hidden_pit"
+        },
+        {
+          "remove_condition": "in_pit"
+        },
+        {
+          "var": "pit_safe",
+          "value": true
+        },
+        {
+          "say": "[보완] 발밑 돌판이 꺼져 어둠 속으로 떨어졌다. 벽을 더듬어 구덩이에서 기어 올라와, 이번에는 구덩이를 피해 안쪽으로 건넜다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-g-pit-trap (모르고 밟으면 10피트 낙하 1d6)"
+      }
+    },
+    {
+      "id": "if_rest",
+      "room": "infirmary",
+      "label": "약품실에서 긴 휴식을 한다 (8시간)",
+      "actor": "party",
+      "requires": {
+        "var": "pit_safe"
+      },
+      "effects": [
+        {
+          "long_rest": {
+            "cost_cp_per_person": 0
+          }
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-h-rest-infirmary (물이 닿지 않는 높은 바닥, 두꺼운 벽. 긴 휴식 가능). 파수·점액 습격은 다음 단계 [보완 F8]"
+      }
+    },
+    {
+      "id": "ii_shelves",
+      "room": "infirmary_inner",
+      "label": "선반을 차례로 뒤진다",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-q2-clue-loot"
+        },
+        {
+          "show": "scn-g-antitoxin"
+        },
+        {
+          "give": "potion_healing",
+          "n": 2
+        },
+        {
+          "give": "antitoxin",
+          "n": 2
+        },
+        {
+          "flag": "got_wax_plugs"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q2-clue-loot, scn-g-antitoxin (Potion of Healing 2, Antitoxin 2, 밀랍 귀마개 4쌍 → flag got_wax_plugs)"
+      }
+    },
+    {
+      "id": "ii_periapt",
+      "room": "infirmary_inner",
+      "label": "약상자 바닥을 더듬어 이중 칸을 찾는다",
+      "actor": "cls:cleric",
+      "once": true,
+      "check": {
+        "ability": "wis",
+        "skill": "medicine",
+        "dc": 12
+      },
+      "success": [
+        {
+          "show": "scn-i-cleric-periapt"
+        },
+        {
+          "flag": "got_periapt_health"
+        },
+        {
+          "say": "약상자 바닥의 얇은 판을 들어내자 이중 칸이 열리고, 천에 싸인 작은 펜던트가 나온다. 치유의 기도가 새겨진 듯한 물건이다. 쓰다 만 약초 향이 아직 배어 있다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "약상자 바닥을 두드려 봤지만 평범한 나무 소리만 난다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-i-cleric-periapt (성직자 전용, 지혜(의학) DC 12). 아이템 이름이 Health/Wound Closure로 갈려 지금은 기록만"
+      }
+    },
+    {
+      "id": "ii_wax",
+      "room": "infirmary_inner",
+      "label": "귀마개 밀랍 안쪽에 눌린 문장을 읽는다",
+      "actor": "cls:cleric",
+      "once": true,
+      "requires": {
+        "flag": "got_wax_plugs"
+      },
+      "effects": [
+        {
+          "show": "scn-q2-clue-wax"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q2-clue-wax (성직자 전용, 판정 없음)"
+      }
+    },
+    {
+      "id": "ii_wall",
+      "room": "infirmary_inner",
+      "label": "선반 뒤 거친 벽을 살핀다",
+      "once": true,
+      "path": true,
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 13
+      },
+      "success": [
+        {
+          "flag": "found_quarry_passage"
+        },
+        {
+          "say": "선반 뒤 벽 한 면의 틈새로 바람이 스친다. 손바닥으로 밀자 돌문이 묵직하게 돌며 좁은 통로가 열린다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "선반 뒤 벽은 거칠고 차가운 돌일 뿐, 이상한 데가 보이지 않는다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-quarry-door (지혜(감지) DC 13, 이중 벽 → flag found_quarry_passage)"
+      }
+    },
+    {
+      "id": "qp_look",
+      "room": "quarry_passage",
+      "label": "통로를 따라 쌓인 상자와 벽의 줄을 살핀다",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-v8-quarry-crates"
+        },
+        {
+          "show": "scn-v8-quarry-cord"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-quarry-crates, scn-v8-quarry-cord (판정 없음)"
+      }
+    },
+    {
+      "id": "qp_collapse",
+      "room": "quarry_passage",
+      "label": "막힌 위쪽을 올려다본다",
+      "once": true,
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 12
+      },
+      "success": [
+        {
+          "say": "무너진 암석이 안쪽에서 바깥쪽으로 밀려 쓰러졌다. 누가 쌓아 막은 것이 아니라 처음 들이닥친 물살에 무너진 것이다. 이 통로는 위로 이어지지 않는다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "막힌 구간은 올라갈 수 없을 만큼 무너져 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-quarry-collapse (지혜(감지) DC 12, 마을로 가는 지름길이 아님)"
+      }
+    },
+    {
+      "id": "sd_push",
+      "room": "scriptorium_door",
+      "label": "빗장이 걸린 문을 어깨로 밀어 연다",
+      "requires": {
+        "not": {
+          "var": "scriptorium_door_open"
+        }
+      },
+      "path": true,
+      "check": {
+        "ability": "str",
+        "skill": "athletics",
+        "dc": 15
+      },
+      "success": [
+        {
+          "var": "scriptorium_door_open",
+          "value": true
+        },
+        {
+          "var": "noise:scriptorium_door",
+          "value": true
+        },
+        {
+          "say": "어깨를 싣자 안쪽 빗장이 우지끈 부러지며 문이 열린다. 그 소리가 물 위로 길게 울려 퍼진다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "물기에 부푼 쇠테가 문틀에 단단히 끼어 있다. 문은 흔들리지도 않는다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s3-clue-door (근력(운동) DC 15, 소리가 난다)"
+      }
+    },
+    {
+      "id": "sd_lift",
+      "room": "scriptorium_door",
+      "label": "도둑 도구로 빗장을 들어 올린다",
+      "actor": "tool:thieves_tools",
+      "requires": {
+        "not": {
+          "var": "scriptorium_door_open"
+        }
+      },
+      "check": {
+        "ability": "dex",
+        "tool": "thieves_tools",
+        "dc": 13
+      },
+      "success": [
+        {
+          "var": "scriptorium_door_open",
+          "value": true
+        },
+        {
+          "say": "문 틈으로 가는 도구를 밀어 넣어 안쪽 빗장을 천천히 들어 올렸다. 문이 소리 없이 열린다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "도구 끝이 빗장 아래를 헛돈다. 걸리는 느낌이 없다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s3-clue-door (도구로 빗장을 들어 올리면 소리 없이 열린다) [보완: 도둑 도구 민첩 DC 13]"
+      }
+    },
+    {
+      "id": "sd_enter",
+      "room": "scriptorium_door",
+      "label": "열린 문 안으로 들어선다",
+      "actor": "party",
+      "requires": {
+        "all": [
+          {
+            "var": "scriptorium_door_open"
+          },
+          {
+            "not": {
+              "room_loaded": "scriptorium_hall"
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "say": "문 안쪽에 필사실의 긴 어둠이 펼쳐진다. 지금까지 알아낸 것을 가지고 마을로 돌아가 보고할 수 있다. (장면 4는 아직 준비 중입니다.)"
+        },
+        {
+          "end_scene": "필사실 문을 열고 장면 3(수몰된 회랑)을 마쳤다."
+        }
+      ],
+      "source": {
+        "type": "adaptation",
+        "ref": "scn-g-door-sounds. 장면 4(필사실 홀)가 아직 없어 장면 3 완료로 끝냄 [임시]. 장면 4 파일이 생기면 room_loaded 조건으로 이 선택지는 숨고 출구가 열림"
+      }
+    }
+  ]
+}
