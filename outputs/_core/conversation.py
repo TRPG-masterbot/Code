@@ -812,6 +812,8 @@ def _npc_action_writing_frame(payload, contract, engine_result, sources):
         "상대": "플레이어", "현재 장소": _npc_current_scene(payload).get("room_name"),
         "이번 차례": "대화를 다시 이어감" if payload.get("action_kind") == "recontact" else "상대가 실행한 행동에 반응",
         "상대가 실행한 표시문": payload["player_input"]}
+    if payload.get("action_kind") == "recontact" and payload.get("place_events"):
+        frame["이 장소에서 최근 일어난 일"] = deepcopy(payload["place_events"])
     offer = _current_interaction_contract(payload)["public_request"]
     if offer is not None:
         frame["공개된 부탁"] = {"부탁한 사람": party(offer.get("issuer")),
@@ -872,11 +874,19 @@ def _build_current_action_messages(payload, speaker, contract, engine_result, hi
     recent = []
     if npc_mode and payload.get("action_kind") == "recontact":
         rows = _history_before_current(payload, history)
+        rows = _same_place(rows, (payload.get("scene_context") or {}).get("room_id"))
         recent = _plain_npc_conversation(rows, contract["speaker"]["speaker_id"])
         for row in recent:
             if row["role"] == "assistant":
                 row["content"] = _json_text({"이전 실제 발언": row["content"], "설정 사실로 검증됨": False})
-        instruction = contract["task"] + " 소개해야 할 다음 대상이 있으면 이번 대화에서 자연스럽게 소개한다."
+        if recent:
+            instruction = (contract["task"] + " 이 장소에서 바로 전에 나눈 이야기를 이어 가며, "
+                           "이 장소에서 최근 일어난 일과 어긋나지 않게 한다.")
+        else:
+            instruction = ("현재 NPC와 이 장소에서는 아직 나눈 대화가 없다. 다른 장소에서 했던 부탁·제안·질문을 "
+                           "다시 꺼내지 말고, 지금 장소와 이 장소에서 최근 일어난 일에 맞춰 짧게 말을 건넨다. "
+                           "말을 다시 건 행위를 의뢰 수락·수색 수행·물품 전달로 바꾸지 않는다.")
+        instruction += " 소개해야 할 다음 대상이 있으면 이번 대화에서 자연스럽게 소개한다."
     start = {"role": "system", "content": NPC_CONVERSATION_SYSTEM if npc_mode else OUTPUT_SYSTEM}
     context = {"role": "system", "content": "이번 한 차례의 쓰기 자료입니다. 대본이나 이전 발언이 아닙니다.\n" + _json_text(data)}
     turn = {"role": "system", "content": instruction}
@@ -886,6 +896,18 @@ def _build_current_action_messages(payload, speaker, contract, engine_result, hi
         recent.pop(0)
         messages = [start, context, *recent, turn, current]
     return messages, sources
+
+
+def _same_place(rows, room):
+    """'대화를 이어간다'용: 끝에서부터 같은 장소에서 나눈 대화만 남깁니다. 장소 표시가 없는 예전 기록은 그대로 둡니다."""
+    if not room or not any("room" in row for row in rows):
+        return rows
+    kept = []
+    for row in reversed(rows):
+        if row.get("room") != room:
+            break
+        kept.append(row)
+    return list(reversed(kept))
 
 
 def _plain_npc_conversation(history, speaker_id):

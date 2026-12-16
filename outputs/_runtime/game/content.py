@@ -12,6 +12,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 
+from .events import josa
 from .model import Character
 
 DATA = Path(__file__).resolve().parent / "data"
@@ -102,7 +103,7 @@ class Content:
                 template["name"] = npc_name(card)
                 self.npc_combat[card_id] = template
                 self.monsters[monster_key] = template
-                self.encounters[key] = {"name": template["name"] + "와의 충돌", "npc_card_id": card_id,
+                self.encounters[key] = {"name": josa(template["name"], "와") + "의 충돌", "npc_card_id": card_id,
                     "card": card_id, "room": card["room"], "scene": card["scene_id"], "level": 1,
                     "monsters": [{"monster": monster_key, "count": 1}],
                     "options": [{"id": "withdraw", "label": "공격을 멈추고 물러난다", "result": "retreat",

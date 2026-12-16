@@ -1232,7 +1232,8 @@ def _prepare_action_result_payload(payload, *, handoff=None, engine_result=None,
                 "story_progression", "confirmed_offer", "needs_information", "reference_required", "turn_intent",
                 "scene_context", "player_snapshot", "engine_snapshot", "model_state", "available_actions", "dialogue_affordances",
                 "progression_options", "participant_roles", "action_subject", "executed_action_ids",
-                "engine_delta", "item_handovers", "disclosure_obligations", "speaker_profile", "quest_context", "world_policy"):
+                "engine_delta", "item_handovers", "disclosure_obligations", "speaker_profile", "quest_context", "world_policy",
+                "place_events"):
         if key in caller:
             prepared[key] = _engine_data(caller[key])
     phase = deepcopy(prepared.get("dialogue_state") or {})

@@ -87,7 +87,7 @@ from pathlib import Path
 from game.combat import _mode
 from game.dice import spread
 from game.engine import PERIAPT_WOUND
-from game.events import ChoiceView, Event
+from game.events import ChoiceView, Event, josa
 from game.model import ABILITY_KO
 
 
@@ -1200,11 +1200,11 @@ class CampaignProgressionMixin:
             for item in ("cloak_elvenkind", "cloak_protection"):
                 if self.s.has_item(item) and loadout.get("cloak") != item:
                     state = "동조됨" if item in bound else "동조 필요"
-                    add("equip:" + item, self.c.items[item]["name"] + "를 입는다 (" + state + ", 망토 한 벌)")
+                    add("equip:" + item, josa(self.c.items[item]["name"], "를") + " 입는다 (" + state + ", 망토 한 벌)")
             if loadout.get("cloak"):
                 item = loadout["cloak"]
                 state = "효과 활성" if self._chapter_cloak_active(item) else "동조 필요"
-                add("unequip:cloak", self.c.items[item]["name"] + "를 벗는다 (현재 착용, " + state + ")")
+                add("unequip:cloak", josa(self.c.items[item]["name"], "를") + " 벗는다 (현재 착용, " + state + ")")
             room = self.c.rooms[self.s.room]
             safe = room.get("rest") in {"short", "long"} and (self.s.room != "infirmary" or self.s.vars.get("pit_safe"))
             if safe and hero.hp >= 1:

@@ -1975,7 +1975,7 @@ class PlaySession:
         if action.startswith("offer:"):
             text = "부탁의 내용을 듣는다"
         elif action.startswith("meet:"):
-            text = progress["next_npc"] + "을 찾아간다"
+            text = josa(progress["next_npc"], "을") + " 찾아간다"
         return [{"text": text, "action_id": action, "source": "progression"}, *alternatives]
 
     def _public_paths(self):
@@ -2171,7 +2171,7 @@ class PlaySession:
                  if person["presence"] and person["card_id"] not in exclude_card_ids]
         for person in context["aftermath"]:
             label = {"dead": "숨진 채 쓰러져 있다", "unconscious": "의식을 잃고 쓰러져 있다"}.get(person["status"], "전투 중이다")
-            parts.append(person["name"] + "는 " + label + ".")
+            parts.append(josa(person["name"], "는") + " " + label + ".")
         if context["exits"]:
             parts.append("이어진 길: " + " · ".join(item["destination"] for item in context["exits"]) + ".")
         return "\n\n".join(parts)
@@ -2696,6 +2696,8 @@ class PlaySession:
             blocks = [{"kind": "narration", "speaker_id": None, "speaker": "", "text": text}]
             self.messages.append({"role": "assistant", "kind": "narration", "speaker": "",
                                   "content": text, "response_origin": "confirmed_movement"})
+            # 이 장소에 도착한 화면 위치. '대화를 이어간다'가 이 장소에서 일어난 일만 보게 합니다.
+            self.engine.s.vars["arrival"] = {"room": self.engine.s.room, "index": len(self.messages) - 1}
             record_displayed_room_entry_observations(self.engine,
                 (self.last_result or {}).get("public_event_records", []), choice_id=choice_id,
                 displayed_says=displayed_entry_says, message_index=len(self.messages) - 1, displayed_text=text)
@@ -2809,7 +2811,8 @@ class PlaySession:
                    "dialogue_affordances": self.dialogue_affordances(),
                    "progression_options": self.progression_options(),
                     # 현재 화자의 실제 발화만 넘기며 카드 열람 기록을 대사 이력으로 바꾸지 않습니다.
-                    "recent_conversation": deepcopy(self.histories.get(npc, []))}
+                    "recent_conversation": deepcopy(self.histories.get(npc, [])),
+                    "place_events": self.lately() if isinstance(choice_id, str) and choice_id.startswith("talk:") else []}
         # 실제 판정·조사·전달이 끝난 턴은 인사를 들었는지와 별개로 결과 턴입니다.
         # 첫 대사 이력이 없다는 이유로 확정된 침묵을 새 인사로 덮지 않습니다.
         if definition and definition.get("interaction") != "talk":
@@ -2865,11 +2868,11 @@ class PlaySession:
             history = self.histories.setdefault(npc, [])
             if not history or history[-1].get("role") != "user" or history[-1].get("content") != player_input:
                 history.append({"role": "user", "content": player_input, "input_kind": "action",
-                                "speaker_id": self.engine.hero.id, "speaker": self.engine.hero.name})
+                                "speaker_id": self.engine.hero.id, "speaker": self.engine.hero.name, **self.here()})
             history.append({"role": "assistant", "content": "\n\n".join(row["text"] for row in blocks),
                             "conversation_milestone": result.get("conversation_milestone", False),
                             "blocks": deepcopy(blocks), "speaker_id": blocks[0]["speaker_id"] if len(blocks) == 1 else None,
-                            "speaker": blocks[0]["speaker"] if len(blocks) == 1 else ""})
+                            "speaker": blocks[0]["speaker"] if len(blocks) == 1 else "", **self.here()})
             self.last_generation_seconds = float(result.get("generation_seconds", 0))
             self.debug["행동 결과 생성"] = {"전달 자료": payload, "출력 결과": deepcopy(result),
                 "완료된 본문 모델 요청": len(result.get("stage_metrics", [])),
@@ -3003,6 +3006,22 @@ class PlaySession:
             views.append(ChoiceView("look:surroundings", "주변을 둘러본다", [], ""))
         return views
 
+    def here(self):
+        """대화 기록에 붙일 지금 장소·장면입니다. '대화를 이어간다'가 이 장소의 직전 이야기만 고르는 데 씁니다."""
+        return {"room": self.engine.s.room, "scene": self.engine.s.scene}
+
+    def lately(self, limit=4):
+        """이 장소에 도착한 뒤 화면에 나온 서술·대사 중 최근 몇 개입니다. 도착 기록이 다른 장소면 비웁니다."""
+        arrival = self.engine.s.vars.get("arrival") or {}
+        if arrival.get("room") != self.engine.s.room:
+            return []
+        rows = []
+        for row in self.messages[arrival.get("index", len(self.messages)):]:
+            text = row.get("content") if row.get("role") == "assistant" else None
+            if isinstance(text, str) and text.strip():
+                rows.append({"speaker": row.get("speaker") or "GM", "text": self._presentation_text(text)[:300]})
+        return rows[-limit:]
+
     def asked(self, choice_id):
         """이번 클릭이나 이번 입력이 이 행동을 고른 경우에만 그 문장을 상대에게 한 말로 씁니다.
         오류로 끝난 이전 입력이 마지막에 남아 있어도 대화에 끼워 넣지 않습니다."""
@@ -3065,7 +3084,7 @@ class PlaySession:
                     and approach not in ids):
                 exchanged = any(row.get("role") == "assistant" and row.get("conversation_milestone") is True
                                 for row in self.histories.get(name, []))
-                label = name + ("와 대화를 이어간다" if exchanged else "에게 말을 건다")
+                label = josa(name, "와") + " 대화를 이어간다" if exchanged else name + "에게 말을 건다"
                 views.append(ChoiceView("talk:" + card["id"], label, [self.engine.hero.id], self.engine.hero.id))
         _, paths = self._public_paths()
         # 다음으로 안내된 인물은 원본 장면 행동과 동일한 실제 이동·만남으로 연결합니다.
@@ -3075,7 +3094,7 @@ class PlaySession:
         if (target and target["room"] in paths and target["id"] in self._known_npcs()
                 and self._story_person_allowed(target) and self.engine.npc_can_talk(target["id"])
                 and not self._person_present(target) and next_meet not in ids):
-            views.append(ChoiceView(next_meet, npc_name(target) + "을 찾아간다", [], ""))
+            views.append(ChoiceView(next_meet, josa(npc_name(target), "을") + " 찾아간다", [], ""))
             ids.add(next_meet)
         for row in self.content.rooms[self.engine.s.room].get("suggestions", []):
             identifier = row.get("action_id", "")
@@ -3083,7 +3102,7 @@ class PlaySession:
             if (npc_name(card) and card["id"] in self._known_npcs()
                     and card["room"] in paths and self.engine.cond(row.get("requires"))
                     and self.engine.npc_can_talk(card["id"]) and identifier not in ids):
-                views.append(ChoiceView(identifier, row.get("label", npc_name(card) + "을 찾아간다"), [], ""))
+                views.append(ChoiceView(identifier, row.get("label", josa(npc_name(card), "을") + " 찾아간다"), [], ""))
                 ids.add(identifier)
         if not self.engine.developer:
             public = []
@@ -3347,10 +3366,10 @@ class PlaySession:
                 name = npc_name(card)
                 self.talk_to(name)
                 if pending.get("request"):
-                    self.histories.setdefault(name, []).append({"role": "user", "content": pending["request"]})
+                    self.histories.setdefault(name, []).append({"role": "user", "content": pending["request"], **self.here()})
                 exchanged = any(row.get("role") == "assistant" and row.get("conversation_milestone") is True
                                 for row in self.histories.get(name, []))
-                events = [Event("interaction", name + ("와 대화를 이어간다." if exchanged else "에게 이야기를 시작한다."))]
+                events = [Event("interaction", josa(name, "와") + " 대화를 이어간다." if exchanged else name + "에게 이야기를 시작한다.")]
             else:
                 events = self.engine.choose(pending["choice"], actor_id=pending.get("actor_id"),
                                             method_index=pending.get("method_index"))
@@ -3374,7 +3393,7 @@ class PlaySession:
             for event in events:
                 card = self.content.cards.get(event.data.get("id"), {}) if event.kind == "card" else {}
                 if npc_name(card) and pending.get("request"):
-                    self.histories.setdefault(npc_name(card), []).append({"role": "user", "content": pending["request"]})
+                    self.histories.setdefault(npc_name(card), []).append({"role": "user", "content": pending["request"], **self.here()})
         else:
             _, event = self.engine.roll_check(self.engine.hero, {"ability": pending["ability"], "dc": 15})
             events = [event, Event("status", "자유 판정 결과를 기록했습니다. 시나리오 보상·이동·단서는 해당 행동으로 확인합니다.")]
@@ -3840,7 +3859,7 @@ class PlaySession:
                 repeated = {self._approach(current), "talk:" + current["id"]}
                 choices = [choice for choice in choices if choice.id not in repeated]
             locations = self.map_locations()
-            meetings = [{"id": "meet:" + person["card_id"], "label": person["name"] + "을 찾아가 이야기한다",
+            meetings = [{"id": "meet:" + person["card_id"], "label": josa(person["name"], "을") + " 찾아가 이야기한다",
                          "destination": room["name"], "check": ""}
                         for room in locations for person in room["npcs"]
                         if person["can_meet"] and person["name"] != self.npc]
@@ -4270,7 +4289,7 @@ class PlaySession:
             user_record = history[-1]
         else:
             user_record = {"role": "user", "content": message, "input_kind": self.last_input_kind or "speech",
-                "speaker_id": self.engine.hero.id, "speaker": self.engine.hero.name, "dialogue_turn": True}
+                "speaker_id": self.engine.hero.id, "speaker": self.engine.hero.name, "dialogue_turn": True, **self.here()}
             history.append(user_record)
         user_record["generation_status"] = "pending"
         # 현재 질문은 payload.player_input으로 한 번 전달하고, 이력에는 그 이전 발언만 둡니다.
@@ -4385,7 +4404,7 @@ class PlaySession:
                             "conversation_milestone": result.get("conversation_milestone", False),
                             "blocks": deepcopy(blocks), "suggestions": result["suggestions"], "memory_turn": turn,
                             "speaker_id": blocks[0]["speaker_id"] if len(blocks) == 1 else None,
-                            "speaker": blocks[0]["speaker"] if len(blocks) == 1 else ""})
+                            "speaker": blocks[0]["speaker"] if len(blocks) == 1 else "", **self.here()})
         if state_display:
             # 확정 상태는 게임 시스템의 표시이며 NPC가 했던 발언으로 저장하지 않습니다.
             self.messages.append({"role": "assistant", "content": state_display, "speaker": ""})
