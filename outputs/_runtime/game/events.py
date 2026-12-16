@@ -9,6 +9,16 @@ engine.py·combat.py·social.py가 만들고 gameplay.py와 game_ui.py가 읽습
 from dataclasses import dataclass, field
 
 
+def josa(word, particle):
+    """이름 뒤 조사를 받침에 맞춰 붙입니다. josa("하린", "가") → "하린이", josa("브란", "를") → "브란을"."""
+    pairs = {"가": ("가", "이"), "이": ("가", "이"), "는": ("는", "은"), "은": ("는", "은"),
+             "를": ("를", "을"), "을": ("를", "을"), "와": ("와", "과"), "과": ("와", "과")}
+    last = str(word)[-1:] or " "
+    hangul = "가" <= last <= "힣"
+    final = hangul and (ord(last) - 0xAC00) % 28 != 0
+    plain, hard = pairs[particle]
+    return f"{word}{hard if final else plain}"
+
 @dataclass
 class Event:
     """처리된 사건 하나를 설명하는 자료입니다.

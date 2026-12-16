@@ -87,8 +87,8 @@
       "sha256": "bacad40ec16ff5acdc0e1a7f6ed6407c75b24f5584fb7abeaf5dbd7fb6dc2deb"
     },
     "game/combat.py": {
-      "bytes": 48367,
-      "sha256": "1a26fdfb5fc6e31fa5035fbc1df1b8a5d1dbc72c6bc6f6f8d37549062f034559"
+      "bytes": 48528,
+      "sha256": "4269f106296f5ceb5d27a264faab1c1ca5e36613454cb172c8bc1c03c509aba3"
     },
     "game/content.py": {
       "bytes": 8494,
@@ -132,19 +132,19 @@
     },
     "game/data/traps.json": {
       "bytes": 5705,
-      "sha256": "33003cf7a30e2532ff564037552d41e818415c3c3fc6f42cf0a57d2eba949b0c"
+      "sha256": "72409f2596aa2bab578551f7de00f83f3182ff4bab1ffd6f492d9f95e58c6b61"
     },
     "game/dice.py": {
       "bytes": 3991,
       "sha256": "7281d8b88d3c0993c3564bfb2afc78aa0f53ddd57c8434c2d289825ed759f481"
     },
     "game/engine.py": {
-      "bytes": 59791,
-      "sha256": "b29b6b2ed911df12c03842da1ca41f8f9d09f57ef9749353635c372c309304da"
+      "bytes": 60035,
+      "sha256": "68142170da14aa699963de61d29d2e15305519fac3a814a80492e2643b89af2a"
     },
     "game/events.py": {
-      "bytes": 1949,
-      "sha256": "d785e470d4577fbd85442e5a29dd857f48b2f71b9a46b57c252fd4d5a99cd312"
+      "bytes": 2540,
+      "sha256": "af2f5180065b20dc62f7a256956520f6cbe67d86129a071870e23218305f17ba"
     },
     "game/model.py": {
       "bytes": 7806,
@@ -163,8 +163,8 @@
       "sha256": "f52548baa57449a7cbe120e48ddb827f0cae35ba75092de60b91662f895420f5"
     },
     "gameplay.py": {
-      "bytes": 327296,
-      "sha256": "efc1d291309997981d62fbd860e24cc99c37b6a51f3d123db7103464b42cb7d5"
+      "bytes": 327927,
+      "sha256": "cd89c3844dbf0c95ee1a982e4cff49e7ff8d8018c616064b05f1ff092dea03f2"
     },
     "ollama_backend.py": {
       "bytes": 11204,

@@ -24,6 +24,7 @@ from campaign import CONVERSATION_MILESTONES, EARLY_AMBIENT_ACTIONS, INTRODUCTIO
 from game.content import Content, npc_name
 from game.dice import Dice, DICE_EXPR
 from game.engine import Engine, fmt_money
+from game.events import josa
 from campaign import CampaignProgressionMixin, extend_campaign, migrate_scene3_state, migrate_scene3_choice_id, chapter_arrived_npcs
 from evidence import (project_scenario_handoff, record_displayed_room_entry_observations,
                       public_room_entry_observations, record_displayed_choice_observations,
@@ -157,7 +158,7 @@ class GameEngine(CampaignProgressionMixin, Engine):
             char.hp += gain
             char.hd_left += 1
             self.init_resources(char)
-            events.append(Event("status", f"{char.name}가 {char.level}레벨이 되었다. 최대 HP +{gain} → {char.max_hp}"))
+            events.append(Event("status", f"{josa(char.name, '가')} {char.level}레벨이 되었다. 최대 HP +{gain} → {char.max_hp}"))
         return events
 
     def _long_rest(self, cost_per_person):
@@ -1679,6 +1680,8 @@ class PlaySession:
         spoken = bool(card) and any(row.get("role") == "assistant" and row.get("kind") != "narration"
             and (row.get("speaker_id") == card["id"] or row.get("speaker") == speaker)
             and isinstance(row.get("content"), str) and row["content"].strip() for row in self.messages)
+        # 합류 카드로 뒤따라온 인물은 이미 일행과 아는 사이라 첫 만남으로 다루지 않습니다.
+        spoken = spoken or (bool(card) and card["id"] in chapter_arrived_npcs(self.engine))
         phase = ("first_contact" if card and not spoken else
                  "action_result" if input_kind == "action" else "continue")
         return {"current_speaker": {"kind": "npc" if card else "gm", "speaker_id": card.get("id"), "name": speaker},
@@ -2681,8 +2684,13 @@ class PlaySession:
                         observations.append(text_part)
             if observations:
                 text += "\n\n" + "\n\n".join(observations)
+            # 직전 장소에서 함께 있던 사람(뒤따라오는 동행)은 도착할 때마다 다시 알리지 않습니다.
+            before = set(self.engine.s.vars.get("people_here", []))
+            self.engine.s.vars["people_here"] = [person["card_id"] for person in people]
             if people:
                 for person in people:
+                    if person["card_id"] in before:
+                        continue
                     if person["label"] not in "\n".join(observations):
                         text += "\n\n" + person["presence"]
             blocks = [{"kind": "narration", "speaker_id": None, "speaker": "", "text": text}]

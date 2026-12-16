@@ -16,7 +16,7 @@ import math
 import re
 
 from .dice import DICE_EXPR, spread
-from .events import ChoiceView, Event
+from .events import ChoiceView, Event, josa
 
 OUTCOME_KO = {"victory": "승리", "retreat": "물러남", "avoid": "전투 회피", "peace": "적대 해제", "defeat": "패배"}
 DTYPE_KO = {"slashing": "베기", "piercing": "관통", "bludgeoning": "타격", "fire": "화염", "cold": "냉기",
@@ -109,7 +109,7 @@ class CombatMixin:
             char.hp += gain
             char.hd_left += 1
             self.init_resources(char)        # 새 레벨의 사용 횟수로 채움 [보완]
-            events.append(Event("status", f"{char.name}가 {char.level}레벨이 되었다. 최대 HP +{gain} → {char.max_hp}"))
+            events.append(Event("status", f"{josa(char.name, '가')} {char.level}레벨이 되었다. 최대 HP +{gain} → {char.max_hp}"))
         return events
 
     # ================================================================== 전투 시작
@@ -227,7 +227,7 @@ class CombatMixin:
         if "dead" in hero.conditions:
             return events, False
         if not hero.down:
-            events.append(Event("status", f"{hero.name}가 다시 일어선다!"))
+            events.append(Event("status", f"{josa(hero.name, '가')} 다시 일어선다!"))
             return events, True
         if "stable" in hero.conditions:                      # 혼자 쓰러진 채 안정 → 1인 패배 [보완 05-6 D4]
             events += self._end_combat("defeat")
@@ -385,7 +385,7 @@ class CombatMixin:
         elif kind == "dodge":
             t["action"] -= 1
             cb["dodging"] = True
-            events.append(Event("combat", f"{hero.name}가 몸을 낮추고 공격을 피할 준비를 한다."))
+            events.append(Event("combat", f"{josa(hero.name, '가')} 몸을 낮추고 공격을 피할 준비를 한다."))
         elif kind == "use":
             t["bonus"] -= 1
             events += self._use_item(parts[1], hero)
@@ -399,7 +399,7 @@ class CombatMixin:
             hero.resources["action_surge"] -= 1
             t["action"] += 1
             t["surged"] = True
-            events.append(Event("combat", f"{hero.name}가 한계를 넘어 한 번 더 움직인다! (행동 연쇄)"))
+            events.append(Event("combat", f"{josa(hero.name, '가')} 한계를 넘어 한 번 더 움직인다! (행동 연쇄)"))
         if self.s.combat and not self.s.ended:
             events += self._check_end()
         if self.s.combat and not self.s.ended:
@@ -483,9 +483,9 @@ class CombatMixin:
             hero.weapon_penalty[wid] = hero.weapon_penalty.get(wid, 0) + 1
             if hero.weapon_penalty[wid] >= 5:
                 hero.weapons.remove(wid)
-                events.append(Event("status", f"{w['name']}이(가) 점액에 녹아 부서졌다!"))
+                events.append(Event("status", f"{josa(w['name'], '이')} 점액에 녹아 부서졌다!"))
             else:
-                events.append(Event("status", f"{w['name']}이(가) 부식되었다 (명중 −{hero.weapon_penalty[wid]})."))
+                events.append(Event("status", f"{josa(w['name'], '이')} 부식되었다 (명중 −{hero.weapon_penalty[wid]})."))
         return events
 
     def _cast(self, sid, m):
@@ -510,7 +510,7 @@ class CombatMixin:
                 events += self._hurt_monster(m, dmg, sp["type"], crit, sp["name"])
                 if sp.get("guide") and not m["out"]:
                     self.s.combat["guided"] = {"mid": m["id"], "round": self.s.combat["round"]}
-                    events.append(Event("status", f"{m['name']}이(가) 빛에 휩싸였다. 다음 공격은 이점을 받는다."))
+                    events.append(Event("status", f"{josa(m['name'], '이')} 빛에 휩싸였다. 다음 공격은 이점을 받는다."))
         elif sp["kind"] == "save":
             ok, ev = self._monster_save(m, sp["save"], self.spell_dc(hero))
             events.append(ev)
@@ -536,7 +536,7 @@ class CombatMixin:
             self._end_concentration(hero)
             hero.concentration = sid
             hero.conditions[sid] = sp["minutes"]
-            events.append(Event("status", f"{hero.name}가 보호의 결계를 두른다. 언데드 등은 {hero.name}를 공격할 때 불리 (집중)."))
+            events.append(Event("status", f"{josa(hero.name, '가')} 보호의 결계를 두른다. 언데드 등은 {josa(hero.name, '를')} 공격할 때 불리 (집중)."))
         return events
 
     def _monster_save(self, m, ability, dc):
@@ -554,7 +554,7 @@ class CombatMixin:
         hero = self.hero
         self.s.inventory["holy_water"] -= 1
         dc = 8 + hero.mod("dex") + hero.proficiency_bonus
-        events = [Event("item", f"{hero.name}가 성수를 {m['name']}에게 던진다. (남은 {self.s.inventory['holy_water']}병)")]
+        events = [Event("item", f"{josa(hero.name, '가')} 성수를 {m['name']}에게 던진다. (남은 {self.s.inventory['holy_water']}병)")]
         ok, ev = self._monster_save(m, "dex", dc)
         events.append(ev)
         if not ok and self.c.monsters[m["kind"]]["type"] in FIEND_UNDEAD:
@@ -568,7 +568,7 @@ class CombatMixin:
         """[SRD p.37] 30ft 안의 언데드: 지혜 구원 실패 → Frightened + Incapacitated 1분. 피해를 받으면 끝."""
         hero = self.hero
         hero.resources["channel_divinity"] -= 1
-        events = [Event("combat", f"{hero.name}가 성표를 높이 든다! (언데드 퇴치)")]
+        events = [Event("combat", f"{josa(hero.name, '가')} 성표를 높이 든다! (언데드 퇴치)")]
         for m in self.living_enemies():
             md = self.c.monsters[m["kind"]]
             if md["type"] != "undead":
@@ -594,7 +594,7 @@ class CombatMixin:
         events = [ev]
         if ok:
             self._release(mid)
-            events.append(Event("status", f"{hero.name}가 {self.s.combat['enemies'][mid]['name']}에게서 빠져나왔다."))
+            events.append(Event("status", f"{josa(hero.name, '가')} {self.s.combat['enemies'][mid]['name']}에게서 빠져나왔다."))
         return events
 
     def _release(self, mid):
@@ -634,7 +634,7 @@ class CombatMixin:
                 m["conditions"].pop(c, None)
         if knocked_out:
             self._release(m["id"])
-            events.append(Event("status", f"{m['name']}을(를) 제압했다. 1 HP로 기절하고 짧은 휴식을 시작한다.",
+            events.append(Event("status", f"{josa(m['name'], '을')} 제압했다. 1 HP로 기절하고 짧은 휴식을 시작한다.",
                                 {"target": m["id"], "knockout": True}))
         elif m["hp"] == 0:
             if "undead_fortitude" in md["traits"] and dtype != "radiant" and not crit and dmg > 0:
@@ -642,19 +642,19 @@ class CombatMixin:
                 events.append(ev)
                 if ok:
                     m["hp"] = 1
-                    events.append(Event("status", f"{m['name']}이(가) 쓰러졌다가 다시 몸을 일으킨다! (언데드의 강인함)"))
+                    events.append(Event("status", f"{josa(m['name'], '이')} 쓰러졌다가 다시 몸을 일으킨다! (언데드의 강인함)"))
                     return events
             m["out"] = "dead"
             self.s.combat["xp"] += md["xp"]
             self._release(m["id"])
-            events.append(Event("status", f"{m['name']}이(가) 쓰러졌다."))
+            events.append(Event("status", f"{josa(m['name'], '이')} 쓰러졌다."))
         elif (dmg > 0 and "ink_cloud" in md["traits"] and not m["used"].get("ink")
               and self.c.encounters[self.s.combat["enc"]].get("underwater")):
             # Ink Cloud (1/Day): 물속에서 피해를 받으면 먹물을 뿜고 헤엄쳐 감 [SRD p.349, 원본 scn-v8-octopus]
             m["used"]["ink"] = True
             m["out"] = "fled"
             self._release(m["id"])
-            events.append(Event("status", f"{m['name']}이(가) 먹물 구름을 뿜고 물속 깊이 숨어 버렸다."))
+            events.append(Event("status", f"{josa(m['name'], '이')} 먹물 구름을 뿜고 물속 깊이 숨어 버렸다."))
         self._sync_npc_combat()
         return events
 
@@ -673,7 +673,7 @@ class CombatMixin:
                 if m["conditions"][c] <= 0:
                     del m["conditions"][c]
         if "incapacitated" in m["conditions"]:
-            return [Event("combat", f"{m['name']}은(는) 겁에 질려 움직이지 못한다.")]
+            return [Event("combat", f"{josa(m['name'], '은')} 겁에 질려 움직이지 못한다.")]
         if not md["attacks"]:
             return []
         hero = self.hero
@@ -689,7 +689,7 @@ class CombatMixin:
             d, _ = self.dice.d20()
             if d + md.get("stealth", 0) >= 15:
                 m["conditions"]["hidden"] = None
-                events.append(Event("combat", f"{m['name']}이(가) 어둠 속으로 스며들어 보이지 않는다."))
+                events.append(Event("combat", f"{josa(m['name'], '이')} 어둠 속으로 스며들어 보이지 않는다."))
         return events
 
     def _monster_attack(self, m, atk):
@@ -745,7 +745,7 @@ class CombatMixin:
         if atk.get("grapple"):                                   # [SRD 블록: 중형 이하 대상, 탈출 DC]
             g = hero.conditions.setdefault("grappled", {})
             g[m["id"]] = {"dc": atk["grapple"]["dc"], "restrained": bool(atk["grapple"].get("restrained"))}
-            text = f"{hero.name}가 {m['name']}에게 붙잡혔다 (붙잡힘, 탈출 DC {atk['grapple']['dc']})"
+            text = f"{josa(hero.name, '가')} {m['name']}에게 붙잡혔다 (붙잡힘, 탈출 DC {atk['grapple']['dc']})"
             if atk["grapple"].get("restrained"):
                 hero.conditions.setdefault("restrained", "grapple")
                 text += " · 포박"
@@ -755,10 +755,10 @@ class CombatMixin:
             arm = self.c.rules["armor"][hero.armor]
             dex = hero.mod("dex") if arm["dex_max"] is None else min(hero.mod("dex"), arm["dex_max"])
             if arm["base"] + dex - hero.armor_penalty <= 10:
-                events.append(Event("status", f"{arm['name']}이(가) 녹아 부서졌다!"))
+                events.append(Event("status", f"{josa(arm['name'], '이')} 녹아 부서졌다!"))
                 hero.armor, hero.armor_penalty = "none", 0
             else:
-                events.append(Event("status", f"{arm['name']}이(가) 부식되었다 (AC −{hero.armor_penalty} → {self.armor_class(hero)})."))
+                events.append(Event("status", f"{josa(arm['name'], '이')} 부식되었다 (AC −{hero.armor_penalty} → {self.armor_class(hero)})."))
         return events
 
     # ================================================================== 집중 [SRD 용어집 Concentration]

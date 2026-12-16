@@ -19,7 +19,7 @@ import re
 from .combat import CombatMixin
 from .content import Content, npc_name
 from .dice import Dice, spread
-from .events import ChoiceView, Event
+from .events import ChoiceView, Event, josa
 from .model import ABILITY_KO, GameState
 from .social import SocialMixin
 
@@ -39,7 +39,7 @@ TRAIT_RESIST = {"dwarven_resilience": {"poison"}}
 TRAIT_SAVE_ADV = {"dwarven_resilience": {"poisoned"}}
 # 지속 효과(조건) → 그 상태를 피하는 구원에 이점. Antitoxin [SRD p.94]
 EFFECT_SAVE_ADV = {"antitoxin": {"poisoned"}}
-EXPIRE_TEXT = {"poisoned": "{name}의 중독이 풀렸다.", "antitoxin": "{name}가 마신 해독제의 효과가 끝났다."}
+EXPIRE_TEXT = {"poisoned": "{name}의 중독이 풀렸다.", "antitoxin": "{subject} 마신 해독제의 효과가 끝났다."}
 DAMAGE_KO = {"poison": "독", "bludgeoning": "타격"}
 SENTENCE_SPLIT = re.compile(r'(?<=[.!?。])\s+|(?<=[.!?]")\s+')
 PERIAPT_WOUND = "periapt_wound_closure"   # 장면 2 전사 아이템 [원본]. 동조 절차는 생략(얻으면 바로 착용) [보완 W7]
@@ -363,7 +363,7 @@ class Engine(CombatMixin, SocialMixin):
         if self._ready_deferred():
             out.append(ChoiceView(f"revisit:{self.s.room}", "다시 둘러보며 새 소식을 듣는다", [], key="r"))
         for stable in [m for m in self.s.party if m.down and "stable" in m.conditions]:
-            out.append(ChoiceView(f"wake:{stable.id}", f"안정된 {stable.name}가 깨어날 때까지 기다린다 (1~4시간)", [], key="w"))
+            out.append(ChoiceView(f"wake:{stable.id}", f"안정된 {josa(stable.name, '가')} 깨어날 때까지 기다린다 (1~4시간)", [], key="w"))
         hero = self.hero
         for i, item_id in enumerate(self.c.use_order, 1):  # 소모품 사용 (W5)
             if hero.can_act() and self.s.has_item(item_id) and self._usable(hero, self.c.items[item_id]["use"]):
@@ -393,7 +393,7 @@ class Engine(CombatMixin, SocialMixin):
         out = []
         helpers = [m for m in self.s.party if m.can_act()]
         if self.s.has_item("healers_kit") and self.s.vars.get("healers_kit_uses", 0) > 0 and helpers:
-            out.append(ChoiceView(f"kit:{target.id}", f"응급 처치 도구로 쓰러진 {target.name}를 안정시킨다",
+            out.append(ChoiceView(f"kit:{target.id}", f"응급 처치 도구로 쓰러진 {josa(target.name, '를')} 안정시킨다",
                                   [h.id for h in helpers], helpers[0].id, key="x1"))
         if helpers:
             best = max(helpers, key=lambda m: self.check_mod(m, {"ability": "wis", "skill": "medicine"})[0])
@@ -496,7 +496,7 @@ class Engine(CombatMixin, SocialMixin):
             return self._resolve_check(ch, actor, False)
         actor.heroic_inspiration = False
         ok, ev = self.roll_check(actor, ch["check"], p.get("method_index"))
-        return [Event("say", f"{actor.name}가 영웅적 영감을 써서 다시 굴린다."), ev] + self._resolve_check(ch, actor, ok)
+        return [Event("say", f"{josa(actor.name, '가')} 영웅적 영감을 써서 다시 굴린다."), ev] + self._resolve_check(ch, actor, ok)
 
     # ------------------------------------------------------------------ 효과 (05-2 5장)
     def _apply(self, effects, actor):
@@ -606,7 +606,7 @@ class Engine(CombatMixin, SocialMixin):
                 why += " · 저항"
             events += self._damage(victim, dmg, why)
         if fc and not ok and not victim.down and t.get("fail_condition_text") and fc["name"] in victim.conditions:
-            events.append(Event("status", t["fail_condition_text"].format(name=victim.name)))
+            events.append(Event("status", t["fail_condition_text"].format(name=victim.name, subject=josa(victim.name, "가"))))
         if t.get("after_text") and self.s.ended != "game_over":
             events.append(Event("say", t["after_text"]))
         if t.get("noise"):
@@ -636,7 +636,7 @@ class Engine(CombatMixin, SocialMixin):
         """전투 밖에서는 시간 비용 없이 바로 사용 (보너스 행동은 전투 구현 W6에서 행동 경제에 연결)."""
         it, use = self.c.items[item_id], self.c.items[item_id]["use"]
         self.s.inventory[item_id] -= 1
-        events = [Event("item", f"{user.name}가 {it['name']}을(를) 사용했다. (남은 {self.s.inventory[item_id]}개)", {"item": item_id})]
+        events = [Event("item", f"{josa(user.name, '가')} {josa(it['name'], '을')} 사용했다. (남은 {self.s.inventory[item_id]}개)", {"item": item_id})]
         if "heal" in use:
             amount, rolls = self.dice.roll(use["heal"])
             before = user.hp
@@ -645,7 +645,7 @@ class Engine(CombatMixin, SocialMixin):
                                           f"HP {before} → {user.hp}/{user.max_hp}", {"heal": user.hp - before}))
         if "condition" in use:
             user.conditions[use["condition"]] = use["minutes"]
-            events.append(Event("status", f"{user.name}는 {use['minutes'] // 60}시간 동안 중독을 피하거나 끝내는 구원 굴림에 이점을 얻는다."))
+            events.append(Event("status", f"{josa(user.name, '는')} {use['minutes'] // 60}시간 동안 중독을 피하거나 끝내는 구원 굴림에 이점을 얻는다."))
         return events
 
     # ------------------------------------------------------------------ 짧은 휴식·Hit Point Dice (W5)
@@ -687,7 +687,7 @@ class Engine(CombatMixin, SocialMixin):
             gain, twice = gain * 2, " ×2 (부적)"
         m.hd_left -= 1
         before, m.hp = m.hp, min(m.max_hp, m.hp + gain)
-        events = [Event("status", f"{m.name}가 체력 주사위를 썼다: {gain} 회복{twice}. "
+        events = [Event("status", f"{josa(m.name, '가')} 체력 주사위를 썼다: {gain} 회복{twice}. "
                                   f"HP {before} → {m.hp}/{m.max_hp} (남은 주사위 {m.hd_left}/{m.hd_max})")]
         if not self._hd_useful(m):  # 더 쓸 주사위가 없거나 HP가 가득 차면 휴식을 마친다
             events += self._finish_short_rest()
@@ -728,9 +728,9 @@ class Engine(CombatMixin, SocialMixin):
     def _gain_inspiration(self, char):
         """이미 있으면 새로 얻은 것은 다른 PC에게 줄 수 있다. 1인이라 줄 사람이 없으므로 사라진다 [SRD Rules Glossary]."""
         if char.heroic_inspiration:
-            return [Event("status", f"{char.name}는 이미 영웅적 영감을 가지고 있다. (새로 얻은 영감은 사라짐)")]
+            return [Event("status", f"{josa(char.name, '는')} 이미 영웅적 영감을 가지고 있다. (새로 얻은 영감은 사라짐)")]
         char.heroic_inspiration = True
-        return [Event("status", f"{char.name}가 영웅적 영감을 얻었다. 실패한 판정을 한 번 다시 굴릴 수 있다.")]
+        return [Event("status", f"{josa(char.name, '가')} 영웅적 영감을 얻었다. 실패한 판정을 한 번 다시 굴릴 수 있다.")]
 
     # ------------------------------------------------------------------ 피해·0 HP [SRD p.17-18] + [보완 05-6 ②]
     def _damage(self, char, amount, why, critical=False):
@@ -744,10 +744,10 @@ class Engine(CombatMixin, SocialMixin):
             return events
         if getattr(self, "developer", False) and char in self.s.party:
             # 개발자 모드는 테스트가 막히지 않도록 일행의 HP를 줄이지 않습니다. 맞은 기록은 남깁니다.
-            return [Event("damage", f"{char.name}가 {amount}의 피해를 받았지만 개발자 모드라 HP가 줄지 않았다 ({why}). "
+            return [Event("damage", f"{josa(char.name, '가')} {amount}의 피해를 받았지만 개발자 모드라 HP가 줄지 않았다 ({why}). "
                                     f"HP {char.hp}/{char.max_hp}", {"char": char.id, "amount": 0, "developer_ignored": amount})]
         if char.hp == 0:  # 이미 0 HP에서 피해 [SRD p.18]
-            events.append(Event("damage", f"{char.name}가 쓰러진 채로 {amount}의 피해를 입었다 ({why})."))
+            events.append(Event("damage", f"{josa(char.name, '가')} 쓰러진 채로 {amount}의 피해를 입었다 ({why})."))
             if amount >= char.max_hp:
                 return events + self._die(char, "쓰러진 상태에서 최대 HP 이상의 피해")
             char.conditions.pop("stable", None)
@@ -758,7 +758,7 @@ class Engine(CombatMixin, SocialMixin):
             return events + self._after_dropping(char)
         remainder = amount - char.hp
         char.hp = max(0, char.hp - amount)
-        events.append(Event("damage", f"{char.name}가 {amount}의 피해를 입었다 ({why}). HP {char.hp}/{char.max_hp}",
+        events.append(Event("damage", f"{josa(char.name, '가')} {amount}의 피해를 입었다 ({why}). HP {char.hp}/{char.max_hp}",
                             {"char": char.id, "amount": amount}))
         events += self._concentration_check(char, amount)  # 집중 유지 [SRD 용어집 Concentration]
         if char.hp > 0:
@@ -766,7 +766,7 @@ class Engine(CombatMixin, SocialMixin):
         if remainder >= char.max_hp:  # 즉사: 남은 피해 ≥ 최대 HP [SRD p.17]
             return events + self._die(char, f"초과 피해 {remainder} ≥ 최대 HP {char.max_hp}")
         char.conditions["dying"] = {"success": 0, "fail": 0}
-        events.append(Event("status", f"{char.name}가 쓰러져 의식을 잃었다!"))
+        events.append(Event("status", f"{josa(char.name, '가')} 쓰러져 의식을 잃었다!"))
         return events + self._after_dropping(char)
 
     def _after_dropping(self, char):
@@ -817,7 +817,7 @@ class Engine(CombatMixin, SocialMixin):
         char.conditions.pop("dying", None)
         char.conditions.pop("stable", None)
         char.conditions["dead"] = None
-        events = [Event("status", f"{char.name}가 숨을 거두었다. ({why})")]
+        events = [Event("status", f"{josa(char.name, '가')} 숨을 거두었다. ({why})")]
         if all("dead" in m.conditions for m in self.s.party):
             self.s.ended = "game_over"
             events.append(Event("end", f"게임 오버. 체크포인트({self.checkpoint_label})에서 다시 시작할 수 있다."))
@@ -826,7 +826,7 @@ class Engine(CombatMixin, SocialMixin):
     def _make_stable(self, char):
         char.conditions.pop("dying", None)
         char.conditions["stable"] = None
-        return [Event("status", f"{char.name}가 안정되었다. 의식은 없지만 더는 위험하지 않다.")]
+        return [Event("status", f"{josa(char.name, '가')} 안정되었다. 의식은 없지만 더는 위험하지 않다.")]
 
     def _stabilize(self, kind, target, helper):
         """동료가 쓰러진 캐릭터를 돕는다 (kit: 응급 처치 도구 / aid: 지혜(의학) DC 10). 먼저 그 턴의 죽음 구원을 굴린다."""
@@ -836,7 +836,7 @@ class Engine(CombatMixin, SocialMixin):
         if kind == "kit":
             # [원본 scn-g-chest-loot] Healer's Kit: 판정 없이 안정
             self.s.vars["healers_kit_uses"] -= 1
-            events.append(Event("say", f"{helper.name}가 응급 처치 도구로 상처를 묶는다. (남은 사용 {self.s.vars['healers_kit_uses']}회)"))
+            events.append(Event("say", f"{josa(helper.name, '가')} 응급 처치 도구로 상처를 묶는다. (남은 사용 {self.s.vars['healers_kit_uses']}회)"))
             return events + self._make_stable(target)
         ok, ev = self.roll_check(helper, {"ability": "wis", "skill": "medicine", "dc": 10})
         events.append(ev)
@@ -849,7 +849,7 @@ class Engine(CombatMixin, SocialMixin):
         events = self._pass_time(hours * 60)
         char.conditions.pop("stable", None)
         char.hp = 1
-        events.append(Event("status", f"{hours}시간이 지나 {char.name}가 깨어났다. HP 1/{char.max_hp}"))
+        events.append(Event("status", f"{hours}시간이 지나 {josa(char.name, '가')} 깨어났다. HP 1/{char.max_hp}"))
         return events
 
     # ------------------------------------------------------------------ 체크포인트 [보완 05-6 D5]
@@ -887,7 +887,7 @@ class Engine(CombatMixin, SocialMixin):
                     del m.conditions[name]
                     if m.concentration == name:  # 지속 시간이 끝난 집중 주문
                         m.concentration = ""
-                    events.append(Event("status", EXPIRE_TEXT.get(name, "{name}의 " + name + " 상태가 끝났다.").format(name=m.name)))
+                    events.append(Event("status", EXPIRE_TEXT.get(name, "{name}의 " + name + " 상태가 끝났다.").format(name=m.name, subject=josa(m.name, "가"))))
         events += self._npc_pass_time()
         return events
 
@@ -955,7 +955,7 @@ class Engine(CombatMixin, SocialMixin):
         """상점 구입 (buy: 선택지). 살 수 있는지(돈·재고)는 available_choices에서 이미 걸렀으므로 여기서는 바로 처리한다."""
         it = self.c.items[item_id]
         if self.s.gold_cp < it["price_cp"]:
-            return [Event("status", f"돈이 모자라 {it['name']}을(를) 살 수 없다. "
+            return [Event("status", f"돈이 모자라 {josa(it['name'], '을')} 살 수 없다. "
                                     f"(가격 {fmt_money(it['price_cp'])}, 가진 돈 {fmt_money(self.s.gold_cp)})")]
         self.s.gold_cp -= it["price_cp"]
         if self.s.stock.get(item_id) is not None:
@@ -963,7 +963,7 @@ class Engine(CombatMixin, SocialMixin):
         self.s.inventory[item_id] = self.s.inventory.get(item_id, 0) + 1
         if item_id == "healers_kit":
             self.s.vars["healers_kit_uses"] = self.s.vars.get("healers_kit_uses", 0) + it["uses"]
-        events = [Event("item", f"{it['name']}을(를) 샀다. (소지금 {fmt_money(self.s.gold_cp)})", {"item": item_id})]
+        events = [Event("item", f"{josa(it['name'], '을')} 샀다. (소지금 {fmt_money(self.s.gold_cp)})", {"item": item_id})]
         reaction = self.c.buy_reactions.get(item_id)  # 구매 반응 [보완]
         if reaction and f"buy:{reaction['id']}" not in self.s.once_done and self.cond(reaction.get("requires")):
             self.s.once_done.add(f"buy:{reaction['id']}")

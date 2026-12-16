@@ -40,7 +40,7 @@
       },
       "max_triggers": 1,
       "trigger_text": "바늘이 튀어나와 손가락을 찌른다! 독침 함정이다.",
-      "fail_condition_text": "{name}가 중독되었다 (1시간 동안 능력 판정에 불리)."
+      "fail_condition_text": "{subject} 중독되었다 (1시간 동안 능력 판정에 불리)."
     },
     "collapsing_roof": {
       "name": "무너지는 천장",
@@ -105,7 +105,7 @@
       ],
       "max_triggers": null,
       "trigger_text": "바닥이 꺼진다! 10피트 아래 구덩이로 떨어졌다.",
-      "fail_condition_text": "{name}가 구덩이에 빠졌다. 밧줄이나 등반 장비 없이는 올라오기 어렵다."
+      "fail_condition_text": "{subject} 구덩이에 빠졌다. 밧줄이나 등반 장비 없이는 올라오기 어렵다."
     },
     "falling_net": {
       "name": "떨어지는 그물",
@@ -141,7 +141,7 @@
       },
       "max_triggers": 1,
       "trigger_text": "머리 위에서 무거운 그물이 떨어진다!",
-      "fail_condition_text": "{name}가 그물에 갇혔다."
+      "fail_condition_text": "{subject} 그물에 갇혔다."
     },
     "poisoned_darts": {
       "name": "독침 다트",
