@@ -59,8 +59,8 @@
       "sha256": "c557f043afdf853927358e00a1bddc2d2bb44b12b98462f16afa52c3b5522ea5"
     },
     "campaign_data/scene4.json": {
-      "bytes": 25523,
-      "sha256": "be82293097c91c0be6c155be481f9e1225c4db508fb8ed05d5e12cb92df814fa"
+      "bytes": 26205,
+      "sha256": "961fe7cdb41d8259509f69d5b001efc438719580d1736aa5375061b26d45e8a4"
     },
     "campaign_data/scene5.json": {
       "bytes": 32481,
@@ -95,8 +95,8 @@
       "sha256": "4a5fde09a5ecc4bbc1fa723ecb016d171ffcf48b349d21a5049fb6a1f5c17b3d"
     },
     "game/data/cards.json": {
-      "bytes": 210750,
-      "sha256": "ce57a73bfa3a3c8cf8097bccca972031d017e17a3f5b44f00775366ab236935f"
+      "bytes": 214296,
+      "sha256": "b2b2923fef5e6c08f78e0cf4ef8ac76a15135ba70f364543dccd5562753af554"
     },
     "game/data/characters.json": {
       "bytes": 4787,
