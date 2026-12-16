@@ -739,6 +739,10 @@ class Engine(CombatMixin, SocialMixin):
         events = []
         if "dead" in char.conditions:
             return events
+        if getattr(self, "developer", False) and char in self.s.party:
+            # 개발자 모드는 테스트가 막히지 않도록 일행의 HP를 줄이지 않습니다. 맞은 기록은 남깁니다.
+            return [Event("damage", f"{char.name}가 {amount} 피해를 받았지만 개발자 모드라 HP가 줄지 않았다 ({why}). "
+                                    f"HP {char.hp}/{char.max_hp}", {"char": char.id, "amount": 0, "developer_ignored": amount})]
         if char.hp == 0:  # 이미 0 HP에서 피해 [SRD p.18]
             events.append(Event("damage", f"{char.name}가 쓰러진 채로 {amount} 피해를 입었다 ({why})."))
             if amount >= char.max_hp:

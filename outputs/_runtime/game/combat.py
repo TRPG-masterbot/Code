@@ -728,6 +728,8 @@ class CombatMixin:
         events += self._damage(hero, dmg, why, critical=crit)
         if "dead" in hero.conditions:
             return events
+        if getattr(self, "developer", False):
+            return events                                        # 개발자 모드: 흡수·붙잡기 같은 추가 효과도 걸지 않음
         if atk.get("max_hp_drain") and dmg > 0:                  # Life Drain [SRD p.324]
             hero.hp_max_loss += dmg
             hero.hp = min(hero.hp, hero.max_hp)
