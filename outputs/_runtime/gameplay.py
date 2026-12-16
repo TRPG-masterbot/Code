@@ -19,7 +19,7 @@ import time
 from diagnostic_export import current_request_id, current_stage
 from diagnostic_export import public_snapshot, enrich_turn
 from evidence import covered_handoff
-from actions import plain_text, nonexecution_reason, explicit_acceptance, shopping_intent, descent_request, plan_commit_style, public_roles, imperative_action_request
+from actions import plain_text, nonexecution_reason, explicit_acceptance, shopping_intent, descent_request, plan_commit_style, public_roles, imperative_action_request, descend
 from campaign import CONVERSATION_MILESTONES, EARLY_AMBIENT_ACTIONS, INTRODUCTION_SOURCES, NPC_STAGE, ROOM_STAGE, ROOM_INTRODUCTIONS, INTRODUCTION_CONTENT, INTRODUCTION_SPEECH, OBSERVATION_INTRODUCTIONS, pending_stage, reached
 from game.content import Content, npc_name
 from game.dice import Dice, DICE_EXPR
@@ -1041,11 +1041,13 @@ class PlaySession:
             self._committing_action_plan = False
         return self.action_plan_view()
 
-    def execute_named_plan(self, message, style):
+    def execute_named_plan(self, message, style, method=None):
         plan = self.action_plan_view()
         if not plan or plan.get("status") in {"stale", "committed"}:
             plan = self.plan_action(message)
-        if style == "selected":
+        if method:
+            method_id = method
+        elif style == "selected":
             method_id = plan.get("selected_method_id")
         else:
             candidates = [row for row in plan.get("methods", []) if row["satisfied"]
@@ -3601,6 +3603,11 @@ class PlaySession:
         if commit_style:
             return "COMMIT_PLAN", {**common, "route": "COMMIT_PLAN", "kind": "action", "intent": "action", "plan_style": commit_style}
         if descent_request(message) and reason not in {"decline", "quoted_command"}:
+            method = None if reason else descend(self, message)
+            if method:
+                # 장비를 말하고 내려가겠다고 하면, 그 장비로 준비된 방법을 바로 실행합니다.
+                return "COMMIT_PLAN", {**common, "route": "COMMIT_PLAN", "kind": "action", "intent": "action",
+                                       "plan_style": "named", "method_id": method}
             if reason:
                 self.turn_intent, self.turn_needs_information = "ask", True
                 return "PREPARATION_INFO", {**common, "route": "PREPARATION_INFO", "kind": "knowledge",
@@ -3951,7 +3958,7 @@ class PlaySession:
             return
         if route == "COMMIT_PLAN":
             try:
-                self.execute_named_plan(message, route_debug["plan_style"])
+                self.execute_named_plan(message, route_debug["plan_style"], route_debug.get("method_id"))
             except ValueError as plan_error:
                 self._controller_message(str(plan_error), origin="plan_not_committed", payload={"action_plan": self.action_plan_view()})
             return

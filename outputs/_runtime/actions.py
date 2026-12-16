@@ -194,6 +194,27 @@ def descent_request(message):
     return bool(re.search(r"밧줄|쐐기|피톤|고정|묶|방법|준비|계획|어떻게|안전", text))
 
 
+def descend(game, message):
+    """방법 질문이 아닌 하강 선언에서, 말한 장비로 바로 할 수 있는 안전한 방법이 하나면 그 ID를 돌려줍니다."""
+    text = plain_text(message)
+    if nonexecution_reason(message) or re.search(r"방법|계획|어떻게|준비|없이", text):
+        return None
+    flat = re.sub(r"\s+", "", text).casefold()
+    said = set()
+    for key, item in game.content.items.items():
+        name = item.get("name", "")
+        # '쐐기 (Iron Spikes)'는 한국어 이름과 괄호 속 영어 이름을 모두 봅니다.
+        labels = {name.split("(", 1)[0].strip(), *re.findall(r"\(([^)]+)\)", name)}
+        if any(label and re.sub(r"\s+", "", label).casefold() in flat for label in labels):
+            said.add(key)
+    if not said:
+        return None
+    plan = build_descent_plan(game, message)
+    ready = [row for row in plan.get("methods", []) if row["satisfied"] and row["risk"] == "none"
+             and any(said & set(option) for option in row["item_options"])]
+    return ready[0]["id"] if len(ready) == 1 else None
+
+
 def imperative_action_request(message):
     """공손한 명령형도 현재 인물에게 실제 행동을 부탁하는 입력일 수 있습니다."""
     if nonexecution_reason(message):
