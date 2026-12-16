@@ -3551,6 +3551,34 @@ class PlaySession:
 
         return contains_enter(self.content.choices.get(identifier, {}))
 
+    def named(self, message, identifier, locations):
+        """모델이 고른 이동·만남 ID가 입력에서 마지막으로 말한 목적지와 같은지 확인합니다."""
+        names = {}
+        for room in locations:
+            # 현재·막힌 장소도 이름은 세어, 마지막에 말한 곳이 그곳이면 이동하지 않습니다.
+            key = "travel:" + room["id"] if room["reachable"] and not room["current"] else "place:" + room["id"]
+            names[key] = [room["name"], *self._place_aliases(room["id"])]
+            for person in room["npcs"]:
+                if person["can_meet"]:
+                    names["meet:" + person["card_id"]] = [person["name"]]
+        if identifier not in names:
+            return False
+        text = re.sub(r"\s+", "", message)
+        spans = []
+        for key, labels in names.items():
+            for label in labels:
+                word = re.sub(r"\s+", "", label)
+                for found in re.finditer(re.escape(word), text):
+                    spans.append((found.start(), found.end(), key))
+        # '우물 광장' 안의 '우물'처럼 더 긴 이름 속 짧은 이름은 따로 세지 않습니다.
+        spans = [span for span in spans if not any(
+            other[0] <= span[0] and span[1] <= other[1] and other[1] - other[0] > span[1] - span[0]
+            for other in spans)]
+        if not spans:
+            return False
+        last = max(spans, key=lambda span: span[1])
+        return last[2] == identifier
+
     def route_message(self, message, input_kind=None):
         """자료·행동 목록 없이 말의 종류를 고르고, 행동일 때만 실제 ID를 연결합니다."""
         started = time.perf_counter()
@@ -3675,9 +3703,17 @@ class PlaySession:
         mapper_raw, mapper_seconds, mapper_calls = "", 0.0, 0
         navigation_resolution = None
         blocked_action = None
+        confirm = False
         if kind in {"listen", "accept"}:
             if kind == "accept" and not explicit_acceptance(message):
-                kind, selected, intent = "social", "TALK", "inform"
+                undisclosed = [row["id"] for row in self._request_candidates()
+                               if row["id"] not in self.engine.s.vars.get("request_disclosures", {})]
+                if undisclosed:
+                    # 부탁을 아직 안 들었으면 수락 대신 듣기로 보냅니다. 듣기는 상태를 바꾸지 않습니다.
+                    kind = "listen"
+                else:
+                    # 정해진 수락 문장이 아니면 행동 연결 모델로 현재 의뢰와 한 번 더 대조합니다.
+                    kind, selected, intent, confirm = "action", "CLARIFY", "action", True
         if kind in {"listen", "accept"}:
             offers = [row.id for row in self.choices() if self.content.choices.get(row.id, {}).get("intent") == "accept"
                       and self.content.choices[row.id].get("target_npc") == self.npc]
@@ -3761,12 +3797,14 @@ class PlaySession:
             allowed = ({choice.id for choice in choices} | {meeting["id"] for meeting in meetings}
                        | {travel["id"] for travel in travels} | {surrounding["id"]})
             selected = identifier if isinstance(identifier, str) and identifier in allowed else "CLARIFY"
-            if (isinstance(identifier, str) and (identifier.startswith("buy:")
+            confirmed = confirm and intent == "accept" and identifier in {row["id"] for row in offers}
+            if (isinstance(identifier, str) and not confirmed and (identifier.startswith("buy:")
                     or self.content.choices.get(identifier, {}).get("interaction") == "accept")):
                 selected = "TALK" if self.npc else "CLARIFY"
                 intent = "ask"
                 blocked_action = {"id": identifier, "blocked_reason": "구매·의뢰 수락은 상품/수량 또는 수락 의사를 명확히 말한 뒤 실행합니다. 지금은 실행하지 않았습니다."}
-            if mapper_calls and isinstance(identifier, str) and self._changes_location(identifier):
+            if (mapper_calls and isinstance(identifier, str) and self._changes_location(identifier)
+                    and not self.named(message, identifier, locations)):
                 # 합법 ID라는 사실만으로는 요청한 목적지라는 보장이 없습니다.
                 # 대상·방향 또는 현재 화면의 정확한 행동을 확인하지 못한 이동은
                 # 모델이 다른 장소/방법으로 대체 실행하지 못하게 다시 선택받습니다.
@@ -3796,6 +3834,8 @@ class PlaySession:
             elif intent not in {"action", "accept"}:
                 selected = ("CLARIFY" if explicit_action and selected == "CLARIFY"
                             else "TALK" if self.npc and input_kind != "action" else "CLARIFY")
+            if confirm and selected not in {row["id"] for row in offers}:
+                kind, selected, intent, blocked_action = "social", "TALK", "inform", None
             if intent == "joke":
                 info = state = False
             if selected == "look:surroundings":
@@ -3810,7 +3850,7 @@ class PlaySession:
                 info = state = True
         state = state or bool(state_topics)
         if (self.content.choices.get(selected, {}).get("interaction") == "accept"
-                and not explicit_acceptance(message)):
+                and not explicit_acceptance(message) and not confirm):
             blocked_action = {"id": selected, "blocked_reason": "수락 의사를 명확히 밝히지 않아 의뢰를 수락하지 않았습니다."}
             selected, intent = "CLARIFY", "ask"
         self.turn_intent, self.turn_needs_information, self.turn_needs_state = intent, info, state
