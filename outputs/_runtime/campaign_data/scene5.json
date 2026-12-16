@@ -1,0 +1,943 @@
+{
+  "_source": "장면 5 · 종실 (초안 v1). 원본 분석 04-5. 방에 들어가면 원본 장면 묘사 카드가 자동 표시된다. source.type: original = 원본 카드 근거, supplement = 원본에 규칙이 없어 정한 것, adaptation = 1인 진행용 연결. 'say' 문장 중 원본 카드 문장이 아닌 것은 [보완] 서술.",
+  "_decisions": {
+    "level": "장면 5 종료 시 3레벨 (원본 p.5). bc_ascend에서 level_up 3 후 end_scene [임시]. Heroic Inspiration은 구현하지 않음.",
+    "pull": "종소리의 끌림(지혜 구원 DC 12/라운드)과 귀마개 이점은 뺌. 라운드 단위 위험 요소는 장면 데이터로 걸 수 없음.",
+    "doll": "bc_doll은 flag(rina_shadow_calmed)만 남김. 전투 중 한 라운드 정지는 엔진에 없음.",
+    "octopus": "전투는 선택(bt_fight) 또는 은신 실패(bt_sneak). 병 획득 두 갈래를 은신 DC 14 / 문어 처치 후 운동 DC 12로 단순화.",
+    "gears": "수문은 갑옷 동료가 있으면 한 사람 판정, 없으면 1인용 보완으로 DC+3. 땜장이 도구를 챙겼으면 DC 15 → 12.",
+    "secrets": "scn-s5-secret-sluice는 공개하지 않음(규칙은 선택지 문장에 반영). scn-s5-secret-halvik-truth는 가렌의 공구가 있어야 sw_hole로 공개하는 보완. scn-s5-secret-shadows는 장면 6부터.",
+    "exit": "종루로 가는 출구(belfry_platform)는 shadows_resolved 필요 [보완]. 장면 6이 없어 bc_ascend가 장면 5를 끝냄 [임시]."
+  },
+  "scene": 5,
+  "title": "종실",
+  "rooms": {
+    "bell_chamber": {
+      "name": "종실",
+      "scene": 5,
+      "exits": [
+        "stairs_down",
+        "bell_underside",
+        "sluice_works",
+        "belfry_platform"
+      ],
+      "look_text": "원통형 방 전체가 가슴 높이까지 검은 물에 잠겨 있다. 천장 한가운데 청동 종이 아가리를 아래로 향한 채 매달려 있고, 그 아랫부분이 물속에 가라앉아 있다. 물살이 보이지 않는 혀를 밀 때마다 둔탁하고 일그러진 소리가 방을 흔든다. 마을에서 밤마다 듣던 바로 그 소리다. 벽을 따라 쇠사슬이 늘어지고, 한쪽 벽에는 녹슨 기어 장치와 수문이 박혀 있다. 천장 한가운데 구멍에서는 쇠사슬 나선 계단이 위로 이어진다. 물에 비친 횃불 빛 아래로 사람 모양의 검은 얼룩 셋이 일렁인다.",
+      "exit_requires": {
+        "belfry_platform": {
+          "flag": "shadows_resolved"
+        }
+      }
+    },
+    "bell_underside": {
+      "name": "종 아래",
+      "scene": 5,
+      "exits": [
+        "bell_chamber",
+        "bell_tongue"
+      ],
+      "look_text": "종의 아랫부분이 검은 물에 잠겨 있다. 아가리 안쪽에서 쇠로 된 혀가 물속에서 느리게 흔들리고, 혀의 사슬은 위로 올라가 천장 축에 묶여 있다. 물살이 혀를 밀 때마다 일그러진 울림이 머리 위의 청동을 타고 퍼진다. 이 아래에서는 소리가 몸 안으로 파고든다."
+    },
+    "bell_tongue": {
+      "name": "종의 혀 아래",
+      "scene": 5,
+      "exits": [
+        "bell_underside"
+      ],
+      "look_text": "가슴 높이의 물속에서 쇠로 된 혀가 사슬에 매달려 흔들린다. 사슬 둘레에 해초 같은 것이 감겨 있고, 아래 어둠에서 무언가가 천천히 몸을 접었다 편다. 혀 옆에는 오래된 매듭 밧줄이 늘어져 있다. 물속의 혀를 당겨 소리를 내 보려던 흔적이다."
+    },
+    "sluice_works": {
+      "name": "수문 구역",
+      "scene": 5,
+      "exits": [
+        "bell_chamber"
+      ],
+      "look_text": "벽 한쪽에 사람 키만 한 기어 두 개가 열두 걸음 간격으로 마주 보고 있다. 한 사람이 동시에 돌릴 수 없는 거리다. 두 기어 사이 바닥은 돌이 아니라 나무판이고, 밟으면 약간 가라앉을 듯 보인다. 기어 틀 뒤쪽 벽은 물기로 번들거리고, 물살은 그 벽 바깥에서 밀려오는 것 같다."
+    }
+  },
+  "choices": [
+    {
+      "id": "bc_hall_look",
+      "room": "bell_chamber",
+      "label": "일렁이는 그림자들이 어디서 비치는지 물 위를 살핀다",
+      "once": true,
+      "effects": [
+        {
+          "say": "그림자들은 우리 것이 아니다. 횃불이 비추는 방향과 무관하게 물 위에서 일렁이고, 하나는 유난히 작다. 빛을 거두면 사라질 것 같고, 빛이 있는 한 다가올 것 같다. 종이 한 번 제대로 울리면 모두 멈춘다는 느낌이 든다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s5-monster-shadows (물에 비친 일행의 그림자에서 일어남, 빛이 있어야 나타남)"
+      }
+    },
+    {
+      "id": "bc_doll",
+      "room": "bell_chamber",
+      "label": "인형을 들고 가장 작은 그림자 앞에서 이름을 부르며 내민다",
+      "once": true,
+      "requires": {
+        "all": [
+          {
+            "any": [
+              {
+                "item": "rina_doll"
+              },
+              {
+                "flag": "got_rina_doll"
+              }
+            ]
+          },
+          {
+            "not": {
+              "flag": "shadows_resolved"
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "show": "scn-q1-payoff-doll"
+        },
+        {
+          "flag": "rina_shadow_calmed"
+        },
+        {
+          "say": "인형을 들어 올리자 가장 작은 그림자가 고개를 돌린다. 이름을 부르며 내밀자 그림자의 윤곽이 흔들리더니, 잠시 그대로 선다. [보완] 이 그림자는 첫 한 라운드 동안 공격하지 않을 것 같다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q1-payoff-doll (got_rina_doll, 판정 없음). 전투 중 한 라운드 공격 정지는 엔진에 없어 flag만 남긴다 [요청]"
+      }
+    },
+    {
+      "id": "bc_wade",
+      "room": "bell_chamber",
+      "label": "종 쪽으로 물을 헤치고 다가간다",
+      "requires": {
+        "not": {
+          "flag": "shadows_resolved"
+        }
+      },
+      "effects": [
+        {
+          "say": "한 걸음 내딛자 그림자 셋이 물 위에서 몸을 일으킨다. 사람 모양의 어둠이 손을 뻗는다!"
+        },
+        {
+          "combat": "shadows",
+          "on_victory": [
+            {
+              "flag": "shadows_resolved"
+            },
+            {
+              "say": "마지막 그림자가 흩어진다. 물 위에는 이제 우리 그림자만 일렁인다. 그런데 사라지는 순간, 셋 다 어딘가 낯익은 얼굴이었던 것 같다."
+            }
+          ],
+          "on_avoid": [
+            {
+              "flag": "shadows_resolved"
+            },
+            {
+              "say": "불이 꺼지자 그림자들이 검은 물속으로 가라앉는다. 사라진 것이 아니라 숨은 것이다."
+            }
+          ]
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s5-monster-shadows (Shadow 3). 횃불을 끄면 숨는다 = encounters.json shadows.options torch_out"
+      }
+    },
+    {
+      "id": "bc_ascend",
+      "room": "bell_chamber",
+      "label": "천장 구멍으로 이어진 사슬 계단을 오른다",
+      "actor": "party",
+      "requires": {
+        "all": [
+          {
+            "flag": "shadows_resolved"
+          },
+          {
+            "not": {
+              "room_loaded": "belfry_platform"
+            }
+          }
+        ]
+      },
+      "effects": [
+        {
+          "level_up": 3
+        },
+        {
+          "say": "삭은 쇠사슬 난간을 붙들고 폭이 한 사람뿐인 나선 계단을 오른다. 아래에서 일그러진 종소리가 발밑을 흔든다. 지금까지 알아낸 것으로 종을 바로 울릴 방법을 찾아야 한다. (장면 6은 아직 준비 중입니다.)"
+        },
+        {
+          "end_scene": "사슬 계단을 올라 장면 5(종실)를 마쳤다."
+        }
+      ],
+      "source": {
+        "type": "adaptation",
+        "ref": "장면 6(종루)이 아직 없어 장면 5 완료로 끝냄 [임시]. 장면 5 종료 시 3레벨 [원본 p.5]. 종루 방이 로드되면 room_loaded 조건으로 이 선택지는 숨고 출구가 열림"
+      }
+    },
+    {
+      "id": "ub_bell",
+      "room": "bell_underside",
+      "label": "종의 상태를 올려다보며 살핀다",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s5-clue-bell"
+        },
+        {
+          "say": "종은 지름이 여섯 자, 아랫부분 세 자가 물에 잠겼다. 돋을새김한 교단의 문장이 물속으로 사라진다. 사슬을 당기면 흔들리겠지만, 물이 소리를 삼킬 것이다. 제대로 울리려면 아가리가 공기 중에 나와야 한다. 물이 빠져야 한다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s5-clue-bell (판정 없음)"
+      }
+    },
+    {
+      "id": "ub_chain",
+      "room": "bell_underside",
+      "label": "종의 매달린 축과 사슬을 면밀히 본다",
+      "actor": "cls:fighter",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-s5-clue-chain"
+        },
+        {
+          "say": "종의 무게는 사람 열 명분이다. 축은 멀쩡하지만 사슬 한 가닥이 삭아 있다. 전력으로 잡아당기면 끊어지고, 종이 물속으로 떨어질 것이다. 급하게 칠 일이 아니다. 힘보다 속도를 조절해야 한다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s5-clue-chain (전사 전용, 판정 없음)"
+      }
+    },
+    {
+      "id": "ub_search_wis",
+      "room": "bell_underside",
+      "label": "가라앉은 혀의 사슬 끝을 눈과 귀로 더듬어 쇠붙이를 찾는다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "not": {
+          "flag": "found_bell_relic"
+        }
+      },
+      "before": [
+        {
+          "show": "scn-g-relic-check"
+        }
+      ],
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 13
+      },
+      "success": [
+        {
+          "flag": "found_bell_relic"
+        },
+        {
+          "say": "사슬 끝에 무언가 걸려 번쩍인다. 쇠로 된 철퇴다. 오래 물에 잠겼는데도 쇠는 녹슬지 않았다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "물이 흐려 아무것도 보이지 않는다. 다른 방법으로 더듬어 볼 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-g-relic-check (지혜(감지) DC 13 또는 근력(운동) DC 12, found_bell_relic)"
+      }
+    },
+    {
+      "id": "ub_search_str",
+      "room": "bell_underside",
+      "label": "물속에 팔을 깊이 넣어 가라앉은 혀의 사슬 끝을 더듬는다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "not": {
+          "flag": "found_bell_relic"
+        }
+      },
+      "before": [
+        {
+          "show": "scn-g-relic-check"
+        }
+      ],
+      "check": {
+        "ability": "str",
+        "skill": "athletics",
+        "dc": 12
+      },
+      "success": [
+        {
+          "flag": "found_bell_relic"
+        },
+        {
+          "say": "얼음장 같은 물속에서 사슬 끝을 쥔 손끝에 차가운 쇠붙이가 걸린다. 힘껏 끌어당기자 철퇴 한 자루가 물 밖으로 올라온다. 쇠는 녹슬지 않았다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "사슬 끝까지 손이 닿지 않는다. 숨이 차올라 팔을 거둔다. 다시 시도해 볼 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-g-relic-check (지혜(감지) DC 13 또는 근력(운동) DC 12, found_bell_relic)"
+      }
+    },
+    {
+      "id": "ub_detect",
+      "room": "bell_underside",
+      "label": "탐지 주문(Detect Magic)을 의식으로 펼쳐 물속의 마법 기운을 찾는다",
+      "actor": "cls:wizard",
+      "once": true,
+      "effects": [
+        {
+          "show": "scn-h-wizard-detectmagic"
+        },
+        {
+          "flag": "found_bell_relic"
+        },
+        {
+          "say": "주문의 막이 퍼지자 물속 한 곳에서 철퇴의 마법 기운이 환하게 떠오른다. 종 자체에서는 훨씬 큰 기운이 번져 나온다. 평범한 청동이 아니다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-h-wizard-detectmagic (마법사 전용, 판정 없음) → 철퇴 위치를 앎(found_bell_relic)"
+      }
+    },
+    {
+      "id": "ub_seal",
+      "room": "bell_underside",
+      "label": "종에서 퍼지는 기운이 무엇인지 도식과 맞춰 읽어 본다",
+      "actor": "cls:wizard",
+      "once": true,
+      "path": true,
+      "check": {
+        "ability": "int",
+        "skill": "arcana",
+        "dc": 15
+      },
+      "success": [
+        {
+          "show": "scn-s5-secret-seal"
+        },
+        {
+          "say": "종은 경보가 아니다. 봉인 장치다. 소리 자체가 봉인이다. 장면 4에서 본 동심원의 간격은 봉인이 유지되는 시간, 여덟 시간마다 갱신해야 한다. 종이 잠긴 지 반년. 처음 41일은 수도사들이 잠긴 종을 억지로 쳐서 겨우 이어졌고, 그 뒤로는 한 번도 갱신되지 않았다. 지금 아래에 남은 것은 봉인이 아니라 그 잔재다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "기운의 결은 읽히지만, 그것이 무엇을 위한 것인지는 짚어 내지 못한다. 다시 살펴볼 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s5-secret-seal (마법사 전용, 지능(비전) DC 15)"
+      }
+    },
+    {
+      "id": "ub_mace",
+      "room": "bell_underside",
+      "label": "건져 올린 철퇴를 손에 쥐어 본다",
+      "actor": "cls:cleric",
+      "once": true,
+      "requires": {
+        "flag": "found_bell_relic"
+      },
+      "effects": [
+        {
+          "show": "scn-g-mace-loot"
+        },
+        {
+          "flag": "got_mace_plus1"
+        },
+        {
+          "say": "가죽 손잡이는 삭았지만 쇠는 새것 같다. 자루에 눈금 아홉 개가 새겨져 있다. 같은 사람들이 오랫동안 물려받은 철퇴다. 손에 쥐자 이상하게 알맞게 감긴다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-g-mace-loot (성직자 전용, found_bell_relic). Weapon +1 (Mace)는 items.json에 없어 flag로만 기록 [요청]"
+      }
+    },
+    {
+      "id": "ub_pull",
+      "room": "bell_underside",
+      "label": "사슬을 아주 천천히 당겨 종을 한 번 흔들어 본다",
+      "once": true,
+      "effects": [
+        {
+          "say": "손바닥에 사슬이 거칠게 감기는 것을 느끼며 조금씩 당긴다. 종이 한 번 크게 기울지만, 물이 소리를 통째로 삼켜 아무 울림도 나지 않는다. 사슬은 버텼다. 아가리가 공기 중에 나오기 전에는 제대로 울릴 수 없다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s5-clue-bell, scn-s5-clue-chain (천천히 당기면 사슬이 버틴다). 급히 당겨 끊는 선택지는 뺌 [I3]"
+      }
+    },
+    {
+      "id": "bt_fight",
+      "room": "bell_tongue",
+      "label": "물속의 움직임을 향해 사슬을 쳐 끌어낸다",
+      "requires": {
+        "not": {
+          "flag": "octopus_resolved"
+        }
+      },
+      "effects": [
+        {
+          "say": "사슬이 물을 때리자 아래 어둠이 솟구친다. 팔 여덟 개가 한꺼번에 뻗어 나온다!"
+        },
+        {
+          "combat": "octopus",
+          "on_victory": [
+            {
+              "flag": "octopus_resolved"
+            },
+            {
+              "say": "거대한 몸이 물속으로 천천히 가라앉는다. 먹물이 번져 한동안 아무것도 보이지 않는다."
+            }
+          ]
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-octopus (Giant Octopus 1, 선택 구역)"
+      }
+    },
+    {
+      "id": "bt_sneak",
+      "room": "bell_tongue",
+      "label": "문어가 잠든 틈에 둥지에서 번쩍이는 병을 몰래 집어 온다",
+      "once": true,
+      "requires": {
+        "all": [
+          {
+            "not": {
+              "flag": "found_last_pages"
+            }
+          },
+          {
+            "not": {
+              "flag": "octopus_resolved"
+            }
+          }
+        ]
+      },
+      "before": [
+        {
+          "show": "scn-v8-octopus"
+        },
+        {
+          "show": "scn-v8-lastpages-find"
+        }
+      ],
+      "check": {
+        "ability": "dex",
+        "skill": "stealth",
+        "dc": 14
+      },
+      "success": [
+        {
+          "flag": "found_last_pages"
+        },
+        {
+          "show": "scn-v8-diary-last"
+        },
+        {
+          "say": "숨을 죽이고 물속으로 팔을 뻗는다. 둥지에는 종채 조각과 놋쇠 단추, 그리고 밀랍으로 봉한 병이 있다. 병을 쥐고 물살 하나 일으키지 않은 채 물러난다. 문어는 깨지 않았다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "손끝이 병을 스치는 순간 둥지가 움직인다. 팔 하나가 발목을 휘감는다!"
+        },
+        {
+          "combat": "octopus",
+          "on_victory": [
+            {
+              "flag": "octopus_resolved"
+            }
+          ]
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-lastpages-find (민첩(은신) DC 14, 문어를 처치하지 않고 병을 가져옴). 실패하면 문어와 전투 [보완]"
+      }
+    },
+    {
+      "id": "bt_bottle",
+      "room": "bell_tongue",
+      "label": "문어가 사라진 둥지에서 밀랍 병을 찾아 끌어낸다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "all": [
+          {
+            "flag": "octopus_resolved"
+          },
+          {
+            "not": {
+              "flag": "found_last_pages"
+            }
+          }
+        ]
+      },
+      "before": [
+        {
+          "show": "scn-v8-lastpages-find"
+        }
+      ],
+      "check": {
+        "ability": "str",
+        "skill": "athletics",
+        "dc": 12
+      },
+      "success": [
+        {
+          "flag": "found_last_pages"
+        },
+        {
+          "show": "scn-v8-diary-last"
+        },
+        {
+          "say": "먹물이 걷힌 둥지에서 번쩍이는 것들 틈을 더듬자 밀랍으로 봉한 병이 손에 잡힌다. 진흙 속에 반쯤 묻힌 병을 힘껏 뽑아낸다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "병은 진흙 속에 단단히 박혀 있다. 다시 시도할 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-v8-lastpages-find (지혜(감지) DC 12 + 근력(운동) DC 12를 한 번의 근력(운동) DC 12 / 감지 DC 12로 단순화) [보완]"
+      }
+    },
+    {
+      "id": "sw_cloak",
+      "room": "sluice_works",
+      "label": "기어 틀 뒤 어둠을 구석구석 살핀다",
+      "actor": "cls:rogue",
+      "once": true,
+      "path": true,
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 14
+      },
+      "success": [
+        {
+          "show": "scn-i-rogue-cloak"
+        },
+        {
+          "flag": "got_cloak_elvenkind"
+        },
+        {
+          "say": "기어 틀 뒤 어둠에 회색 망토 한 장이 걸려 있다. 물에 젖지 않았다. 어깨에 두르자 몸의 윤곽이 벽 빛깔에 녹아드는 것 같다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "어둠 속에서 눈에 걸리는 것은 녹슨 틀뿐이다. 다시 둘러볼 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-i-rogue-cloak (도적 전용, 지혜(감지) DC 14). Cloak of Elvenkind는 items.json에 없어 flag로만 기록 [요청]"
+      }
+    },
+    {
+      "id": "sw_plate",
+      "room": "sluice_works",
+      "label": "기어 사이 바닥의 나무판과 벽의 작은 구멍을 살핀다",
+      "once": true,
+      "path": true,
+      "before": [
+        {
+          "show": "scn-g-darts-trap"
+        }
+      ],
+      "check": {
+        "ability": "wis",
+        "skill": "perception",
+        "dc": 15
+      },
+      "success": [
+        {
+          "disarm_trap": "poisoned_darts"
+        },
+        {
+          "var": "darts_safe",
+          "value": true
+        },
+        {
+          "say": "나무판 가장자리가 미세하게 어긋나 있고, 판 양쪽 벽에 바늘 끝만 한 구멍이 줄지어 있다. 압력판이다. 찢은 천 조각으로 구멍을 모두 막고 판 밑에 쐐기를 박아 두었다. 이제 밟아도 아무 일도 일어나지 않는다."
+        }
+      ],
+      "failure": [
+        {
+          "trap": "poisoned_darts"
+        },
+        {
+          "var": "darts_safe",
+          "value": true
+        },
+        {
+          "say": "나무판이 발밑에서 가라앉는다. 딸깍 소리와 함께 벽의 구멍에서 다트가 쏟아진다!"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-g-darts-trap (지혜(감지) DC 15로 압력판·구멍을 알아챔, 알아채면 막거나 쐐기로 무력화)"
+      }
+    },
+    {
+      "id": "sw_cross",
+      "room": "sluice_works",
+      "label": "아무것도 살피지 않고 기어 사이를 가로질러 간다",
+      "requires": {
+        "not": {
+          "var": "darts_safe"
+        }
+      },
+      "effects": [
+        {
+          "trap": "poisoned_darts"
+        },
+        {
+          "var": "darts_safe",
+          "value": true
+        },
+        {
+          "say": "[보완] 다트가 한 번 쏘아진 뒤 판은 아래로 눌려 고정되었다. 더 이상 작동하지 않는다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-g-darts-trap (모르고 밟으면 민첩 구원 DC 13, 독침 1d3개 × 1d6)"
+      }
+    },
+    {
+      "id": "sw_disarm",
+      "room": "sluice_works",
+      "label": "도둑 도구로 압력판의 장치를 해체한다",
+      "actor": "cls:rogue",
+      "once": true,
+      "requires": {
+        "not": {
+          "var": "darts_safe"
+        }
+      },
+      "before": [
+        {
+          "show": "scn-h-rogue-disarm"
+        }
+      ],
+      "check": {
+        "ability": "dex",
+        "tool": "thieves_tools",
+        "dc": 15
+      },
+      "success": [
+        {
+          "disarm_trap": "poisoned_darts"
+        },
+        {
+          "var": "darts_safe",
+          "value": true
+        },
+        {
+          "say": "판 밑을 더듬어 걸쇠를 풀고 도구로 용수철을 고정한다. 다트 구멍 안쪽의 격발 장치가 조용히 풀렸다."
+        }
+      ],
+      "failure": [
+        {
+          "trap": "poisoned_darts"
+        },
+        {
+          "var": "darts_safe",
+          "value": true
+        },
+        {
+          "say": "도구 끝이 미끄러지는 순간 판이 가라앉는다. 다트가 날아온다!"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-h-rogue-disarm (도적 전용, 도둑 도구 민첩 DC 15, 실패하면 함정 작동)"
+      }
+    },
+    {
+      "id": "sw_oil",
+      "room": "sluice_works",
+      "label": "가져온 땜장이 도구로 기어의 녹슨 이를 갈고 기름을 먹인다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "flag": "took_garen_tools"
+      },
+      "before": [
+        {
+          "show": "scn-q6-payoff-gears"
+        }
+      ],
+      "check": {
+        "ability": "dex",
+        "dc": 12
+      },
+      "success": [
+        {
+          "var": "gears_oiled",
+          "value": true
+        },
+        {
+          "say": "가렌의 도구를 꺼내 녹슨 이를 하나하나 갈고 기름을 먹인다. 기어가 한 번 돌아가자 이전의 뻑뻑함은 사라지고 쇠가 부드럽게 맞물린다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "녹이 생각보다 깊다. 다시 손봐야 한다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q6-payoff-gears (took_garen_tools, 땜장이 도구 민첩 DC 12 → 두 기어 돌리는 판정 DC 15 → 12)"
+      }
+    },
+    {
+      "id": "sw_hole",
+      "room": "sluice_works",
+      "label": "수문 바깥쪽 벽의 구멍과 곡괭이 자국을 가렌의 공구와 맞대어 본다",
+      "once": true,
+      "requires": {
+        "flag": "took_garen_tools"
+      },
+      "effects": [
+        {
+          "show": "scn-s5-secret-halvik-truth"
+        },
+        {
+          "flag": "halvik_hole_found"
+        },
+        {
+          "say": "벽의 구멍은 안에서 부서진 것이 아니라 바깥에서 뚫린 것이다. 곡괭이 자국 하나하나가 회랑에서 가져온 공구의 날 폭과 정확히 맞는다. 할빅이 수맥을 뚫은 자리다. 우물을 살리려고 판 구멍이, 반년 동안 울려야 할 종을 물에 잠가 버렸다."
+        }
+      ],
+      "source": {
+        "type": "supplement",
+        "ref": "scn-s5-secret-halvik-truth (공개 태그 없음. 가렌의 공구(took_garen_tools)를 가져온 경우에만 날 폭을 맞춰 볼 수 있다는 보완) [H5 확인 필요]"
+      }
+    },
+    {
+      "id": "sw_gears_armor_oiled",
+      "room": "sluice_works",
+      "label": "갑옷을 건너편 기어에 세우고 신호를 보내 함께 수문을 돌린다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "all": [
+          {
+            "var": "darts_safe"
+          },
+          {
+            "not": {
+              "flag": "sluice_closed"
+            }
+          },
+          {
+            "flag": "armor_calmed"
+          },
+          {
+            "var": "gears_oiled"
+          }
+        ]
+      },
+      "check": {
+        "ability": "str",
+        "skill": "athletics",
+        "dc": 12
+      },
+      "success": [
+        {
+          "flag": "sluice_closed"
+        },
+        {
+          "say": "갑옷이 건너편 기어 앞에 서고, 손짓 신호에 맞춰 둘이 동시에 돌린다. 쇠가 끼익거리며 한 바퀴, 두 바퀴. 수문이 서서히 닫히고 방 안의 물이 조금씩 빠지기 시작한다. 완전히 빠지려면 열 분은 걸릴 것이다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "손발이 어긋난다. 기어가 한 바퀴를 못 채우고 되돌아간다. 다시 신호를 맞춰 볼 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q7-payoff-armor (갑옷이 기어 하나를 혼자 돌림 [I7: 갑옷 쪽은 자동 성공]), 한 명은 근력(운동) DC 12"
+      }
+    },
+    {
+      "id": "sw_gears_armor",
+      "room": "sluice_works",
+      "label": "갑옷을 건너편 기어에 세우고 신호를 보내 함께 수문을 돌린다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "all": [
+          {
+            "var": "darts_safe"
+          },
+          {
+            "not": {
+              "flag": "sluice_closed"
+            }
+          },
+          {
+            "flag": "armor_calmed"
+          },
+          {
+            "not": {
+              "var": "gears_oiled"
+            }
+          }
+        ]
+      },
+      "check": {
+        "ability": "str",
+        "skill": "athletics",
+        "dc": 15
+      },
+      "success": [
+        {
+          "flag": "sluice_closed"
+        },
+        {
+          "say": "갑옷이 건너편 기어 앞에 서고, 손짓 신호에 맞춰 둘이 동시에 돌린다. 쇠가 끼익거리며 한 바퀴, 두 바퀴. 수문이 서서히 닫히고 방 안의 물이 조금씩 빠지기 시작한다. 완전히 빠지려면 열 분은 걸릴 것이다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "손발이 어긋난다. 기어가 한 바퀴를 못 채우고 되돌아간다. 다시 신호를 맞춰 볼 수 있다."
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-q7-payoff-armor (갑옷이 기어 하나를 혼자 돌림 [I7: 갑옷 쪽은 자동 성공]), 한 명은 근력(운동) DC 15"
+      }
+    },
+    {
+      "id": "sw_gears_solo_oiled",
+      "room": "sluice_works",
+      "label": "한쪽 기어를 밧줄과 쐐기로 고정해 두고 혼자 반대쪽까지 오가며 수문을 돌린다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "all": [
+          {
+            "var": "darts_safe"
+          },
+          {
+            "not": {
+              "flag": "sluice_closed"
+            }
+          },
+          {
+            "not": {
+              "flag": "armor_calmed"
+            }
+          },
+          {
+            "var": "gears_oiled"
+          }
+        ]
+      },
+      "check": {
+        "ability": "str",
+        "skill": "athletics",
+        "dc": 15
+      },
+      "success": [
+        {
+          "flag": "sluice_closed"
+        },
+        {
+          "say": "한쪽 기어를 밧줄과 쐐기로 묶어 두고, 반대쪽을 힘껏 돌린 뒤 서둘러 되돌아가 나머지 반바퀴를 민다. 거의 한계였지만 수문이 서서히 닫히고, 방 안의 물이 조금씩 빠지기 시작한다. 완전히 빠지려면 열 분이 걸린다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "기어가 쇠 비명을 지르며 되돌아간다. 쐐기가 풀리지 않도록 다시 묶고 시도해야 한다."
+        }
+      ],
+      "source": {
+        "type": "adaptation",
+        "ref": "scn-s5-secret-sluice (두 사람 동시, 근력(운동) DC 12). 1인 진행용 [보완]: 갑옷 동료가 없으면 DC +3"
+      }
+    },
+    {
+      "id": "sw_gears_solo",
+      "room": "sluice_works",
+      "label": "한쪽 기어를 밧줄과 쐐기로 고정해 두고 혼자 반대쪽까지 오가며 수문을 돌린다",
+      "once": true,
+      "path": true,
+      "requires": {
+        "all": [
+          {
+            "var": "darts_safe"
+          },
+          {
+            "not": {
+              "flag": "sluice_closed"
+            }
+          },
+          {
+            "not": {
+              "flag": "armor_calmed"
+            }
+          },
+          {
+            "not": {
+              "var": "gears_oiled"
+            }
+          }
+        ]
+      },
+      "check": {
+        "ability": "str",
+        "skill": "athletics",
+        "dc": 18
+      },
+      "success": [
+        {
+          "flag": "sluice_closed"
+        },
+        {
+          "say": "한쪽 기어를 밧줄과 쐐기로 묶어 두고, 반대쪽을 힘껏 돌린 뒤 서둘러 되돌아가 나머지 반바퀴를 민다. 거의 한계였지만 수문이 서서히 닫히고, 방 안의 물이 조금씩 빠지기 시작한다. 완전히 빠지려면 열 분이 걸린다."
+        }
+      ],
+      "failure": [
+        {
+          "say": "기어가 쇠 비명을 지르며 되돌아간다. 쐐기가 풀리지 않도록 다시 묶고 시도해야 한다."
+        }
+      ],
+      "source": {
+        "type": "adaptation",
+        "ref": "scn-s5-secret-sluice (두 사람 동시, 근력(운동) DC 15). 1인 진행용 [보완]: 갑옷 동료가 없으면 DC +3"
+      }
+    }
+  ]
+}

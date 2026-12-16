@@ -1,3 +1,4 @@
+# 출력 — 배준호 · 마지막 수정: 2026-12-14 17:54 (한국시간)
 """게임 상태·행동·AI 대화를 연결합니다.
 
 규칙 판정은 game.Engine, 대사 생성은 전달받은 출력 모듈이 담당합니다.
@@ -15,25 +16,23 @@ from secrets import token_urlsafe
 from threading import Event as CancellationEvent, RLock
 import time
 
-from diagnostics_live import current_request_id, current_stage
-from diagnostic_capture import public_snapshot, enrich_turn
-from question_coverage import covered_handoff
-from action_intents import (plain_text, nonexecution_reason, explicit_acceptance,
-                           shopping_intent, descent_request, plan_commit_style, public_roles,
-                           imperative_action_request)
-from campaign_flow import (CONVERSATION_MILESTONES, EARLY_AMBIENT_ACTIONS, INTRODUCTION_SOURCES,
-                           NPC_STAGE, ROOM_STAGE, ROOM_INTRODUCTIONS, INTRODUCTION_CONTENT, INTRODUCTION_SPEECH,
-                           OBSERVATION_INTRODUCTIONS, pending_stage, reached)
+from diagnostic_export import current_request_id, current_stage
+from diagnostic_export import public_snapshot, enrich_turn
+from evidence import covered_handoff
+from actions import plain_text, nonexecution_reason, explicit_acceptance, shopping_intent, descent_request, plan_commit_style, public_roles, imperative_action_request
+from campaign import CONVERSATION_MILESTONES, EARLY_AMBIENT_ACTIONS, INTRODUCTION_SOURCES, NPC_STAGE, ROOM_STAGE, ROOM_INTRODUCTIONS, INTRODUCTION_CONTENT, INTRODUCTION_SPEECH, OBSERVATION_INTRODUCTIONS, pending_stage, reached
 from game.content import Content, npc_name
 from game.dice import Dice, DICE_EXPR
 from game.engine import Engine, fmt_money
-from campaign_extension import CampaignProgressionMixin, extend_campaign
+from campaign import CampaignProgressionMixin, extend_campaign, migrate_scene3_state, migrate_scene3_choice_id, chapter_arrived_npcs
+from evidence import (project_scenario_handoff, record_displayed_room_entry_observations,
+                      public_room_entry_observations, record_displayed_choice_observations,
+                      inspiration_choice_source, ROOM_ENTRY_OBSERVATIONS_KEY)
 from game.events import Event, ChoiceView
 from game.model import Character, GameState, ABILITY_KO
 from game.startup import apply_starting_equipment
-from preparation_helpers import (apply_preparation_loadout, well_preparation_hint, build_descent_plan,
-                                 WORLD_PRESENTATION_POLICY, present_world_observation, world_action_label)
-from action_requirements import equipment_rows
+from actions import apply_preparation_loadout, well_preparation_hint, build_descent_plan, WORLD_PRESENTATION_POLICY, present_world_observation, world_action_label
+from actions import equipment_rows
 from state_projection import (new_ledger, before_action, record_action, restore_ledger,
     player_party, npc_party, player_snapshot, model_state,
     native_conversation_history)
@@ -90,7 +89,15 @@ def _navigation_request(message):
     text = message.strip().strip("*").strip().rstrip(".!。！").strip()
     labelled = bool(re.match(r"^(?:\[이동\]|이동\s*:)", text))
     text = re.sub(r"^(?:\[이동\]|이동\s*:)\s*", "", text)
-    text = re.sub(r"^(?:(?:나는|내가|저는|제가|우리는|우리가|일행은|일행이|그럼|그러면|이제|먼저|일단|다시|직접)\s+)+", "", text)
+    text = re.sub(r"^(?:(?:나는|내가|저는|제가|우리는|우리가|일행은|일행이|그럼|그러면|이제|먼저|일단|다시|직접)\s+|(?:지금|바로|나를|저를|우리를|일행을)\s*)+", "", text)
+    requested = re.fullmatch(r"(?P<target>.+?(?:쪽으로|으로|까지|로|에))\s*(?:보내|데려\s*가|이동\s*시켜)\s*(?:줘|주세요|주시오|주십시오)", text)
+    if requested:
+        # 목적지 조사가 있는 자기 이동 요청만 기존 이동 선언과 같은 경로로 보냅니다.
+        # 사람·물품을 보내는 요청이나 인용·가정은 이동 실행으로 바꾸지 않습니다.
+        target = requested["target"]
+        if nonexecution_reason(message) or re.search(r'''["“”‘’']|에게|한테|께|(?:을|를)(?:\s|[,，]|$)''', target):
+            return None
+        text = target + " 간다"
     go = _BASIC_GO
     verbs = (("meet", r"(?:찾아\s*" + go + r"|(?:만나러|이야기하러|대화하러)\s*" + go
               + r"|만난다|만납니다|이야기한다|대화한다|말을\s*건다)"),
@@ -152,6 +159,21 @@ class GameEngine(CampaignProgressionMixin, Engine):
             self.init_resources(char)
             events.append(Event("status", f"{char.name}가 {char.level}레벨이 되었다. 최대 HP +{gain} → {char.max_hp}"))
         return events
+
+    def _long_rest(self, cost_per_person):
+        """원본 회복·시간·저장 규칙을 실행한 뒤 실제 장소에 맞춰 표시합니다."""
+        cost = cost_per_person * sum("dead" not in member.conditions for member in self.s.party)
+        events = super()._long_rest(cost_per_person)
+        if not any(event.kind == "rest" for event in events):
+            return events
+        room = self.c.rooms[self.s.room]
+        for event in events:
+            if event.kind == "rest":
+                place = "여관에서 하룻밤을 보냈다." if self.s.room == "village_market" else (
+                    room["name"] + "에서 긴 휴식을 마쳤다.")
+                event.text = place + " (긴 휴식: HP와 체력 주사위를 모두 회복) 종소리는 밤새 이어졌다."
+        return [event for event in events if not (
+            cost == 0 and event.kind == "gold" and event.text.startswith("숙박비 "))]
 
     def _force(self, event):
         if not self.developer:
@@ -250,6 +272,7 @@ class PlaySession:
         self.content, self.api = content, api
         self.engine = GameEngine(content=content, char_id=character, seed=seed)
         self.messages, self.histories, self.audit = [], {}, []
+        self.engine._public_observation_messages = self.messages
         # 채팅 원문과 별도로 턴별 측정값을 보존합니다. 미측정 값은 None입니다.
         self.turn_records = []
         self._active_route_diagnostics = None
@@ -526,6 +549,7 @@ class PlaySession:
                 "blocks": deepcopy(blocks if blocks is not None else result.get("blocks", []))
                           if error is None or blocks is not None else [],
                 "guard": guard, "response_origin": result.get("response_origin"),
+                "model_generated": result.get("model_generated"),
                 "protected_fact_validation": deepcopy(result.get("protected_fact_validation")),
                 "protected_fact_fallback": bool((result.get("response_guard") or {}).get("protected_fact_fallback")),
                 "meaning_review": deepcopy(result.get("meaning_review", getattr(error, "meaning_review", None))),
@@ -1091,6 +1115,7 @@ class PlaySession:
                 return deepcopy(saved["rows"][:count - 1]) + [deepcopy(saved["tail"])] if count else []
             for key, value in row.get("log_windows", {}).items():
                 setattr(self, key, restore_window(value))
+            self.engine._public_observation_messages = self.messages
             if "history_windows" in row:
                 self.histories = {key: restore_window(value) for key, value in row["history_windows"].items()}
             self.engine.developer, self.engine.next_success = True, False
@@ -1380,6 +1405,18 @@ class PlaySession:
                   if identifier in (card.get("dialogue") or {}).get("action_ids", [])]
         return owners[0] if len(owners) == 1 else {}
 
+    def _public_card_event_text(self, event):
+        """이번 사건에서 실제로 공개한 카드 부분만 반환합니다."""
+        card = self.content.cards.get(event.data.get("id"), {})
+        if (event.kind != "card" or not card or card.get("kind") == "secret"
+                or not card.get("player_text")
+                or self.engine.hero.id not in self.engine.s.shown.get(card.get("id"), [])
+                or "known_by" in event.data and self.engine.hero.id not in event.data["known_by"]):
+            return ""
+        # _view_text의 조건부 문장을 다시 전체 player_text로 확장하지 않습니다.
+        # 지연 공개 part 사건은 known_by가 없으며 기존 shown 권한을 사용합니다.
+        return event.text.strip() if isinstance(event.text, str) else ""
+
     def _register_disclosure_obligations(self, events, choice_id):
         """실제로 공개된 카드만 미전달 지식으로 보관합니다. 검색 후보는 등록하지 않습니다."""
         respondents = (self.last_result or {}).get("reply_speakers", [])
@@ -1388,8 +1425,8 @@ class PlaySession:
             if event.kind != "card":
                 continue
             card = self.content.cards.get(event.data.get("id"), {})
-            if (not card or card.get("kind") in {"npc", "desc"} or not card.get("player_text")
-                    or self.engine.hero.id not in self.engine.s.shown.get(card.get("id"), [])):
+            public_text = self._public_card_event_text(event)
+            if not public_text or card.get("kind") in {"npc", "desc"}:
                 continue
             identifier = str((self.last_result or {}).get("event_id")) + ":disclosure:" + card["id"]
             if any(row["id"] == identifier for row in self.disclosure_obligations):
@@ -1397,7 +1434,7 @@ class PlaySession:
             text = card["player_text"]
             row = {"id": identifier, "source_card_id": card["id"], "source_action_id": choice_id,
                 "speaker_id": owner.get("id"), "kind": card.get("kind", "knowledge"), "status": "pending",
-                "public_text": present_world_observation(self.engine, text, source_kind="card", source_id=card["id"]), "original_public_text": text,
+                "public_text": present_world_observation(self.engine, public_text, source_kind="card", source_id=card["id"]), "original_public_text": text,
                 "semantic_verified": False, "display_message_index": None}
             self.disclosure_obligations.append(row)
             self.disclosure_state[identifier] = {"status": "pending", "source_card_id": card["id"]}
@@ -1455,6 +1492,64 @@ class PlaySession:
                 "public_text": "\n".join(texts), "facts": deepcopy(definition.get("report_facts", {}))})
         return reports
 
+    def _completed_room_item_changes(self):
+        """현재 방에서 완료한 물품 변경만 작은 읽기 자료로 복사합니다."""
+        room = self.engine.s.room
+        events = []
+        available = None
+        for turn in reversed(self.turn_records):
+            if (not isinstance(turn, dict) or turn.get("kind") != "action"
+                    or turn.get("status") != "completed"):
+                continue
+            event = turn.get("engine") or {}
+            delta = event.get("delta") if isinstance(event, dict) else None
+            if (not isinstance(delta, dict) or not isinstance(event.get("event_id"), str) or not event["event_id"]
+                    or delta.get("room_before") != room or delta.get("room_after") != room):
+                continue
+            identifiers = event.get("executed_action_ids") or delta.get("executed_action_ids") or []
+            if (not isinstance(identifiers, list) or not identifiers
+                    or any(not isinstance(value, str) or not value for value in identifiers)):
+                continue
+            changes = []
+            rows = delta.get("inventory_changes")
+            for row in rows if isinstance(rows, list) else []:
+                if not isinstance(row, dict):
+                    continue
+                identifier = row.get("item_id")
+                quantity = row.get("quantity_change")
+                current = self.engine.s.inventory.get(identifier, 0) if isinstance(identifier, str) else None
+                if (not identifier or type(quantity) is not int or quantity == 0
+                        or type(current) is not int or current < 0):
+                    continue
+                item = self.content.items.get(identifier)
+                changes.append({"item_id": identifier,
+                                "item_name": item.get("name") if isinstance(item, dict) and isinstance(item.get("name"), str) else None,
+                                "quantity_change": quantity, "current_quantity": current})
+            if not changes:
+                continue
+            if available is None:
+                available = {row.id: row.label for row in self.choices()}
+            actions = []
+            for identifier in identifiers:
+                definition = self.content.choices.get(identifier)
+                purchase = (identifier.startswith("buy:") and identifier[4:] in self.content.items
+                            and identifier[4:] in self.content.shop_order)
+                once = bool(definition.get("once")) if isinstance(definition, dict) else False if purchase else None
+                actions.append({"action_id": identifier,
+                    "label": definition.get("label") if isinstance(definition, dict) else available.get(identifier),
+                    "once": once,
+                    "completed_once": identifier in self.engine.s.done if once is True else False if once is False else None,
+                    "repeatable": not once if once is not None else None,
+                    "currently_available": identifier in available})
+            events.append({"event_id": event["event_id"],
+                "source_actions": actions,
+                "item_changes": changes})
+            if len(events) == 4:
+                break
+        return {"room_id": room, "authority": "completed_engine_inventory_delta",
+                "scope": "recent_up_to_four_item_change_actions_not_complete_history",
+                "events": list(reversed(events))}
+
     def _conversation_context_fields(self, speaker):
         """자유 대화에도 화자와 본인 의뢰는 유지하고, 미표시 지식은 현재 화자에게만 전달합니다."""
         card = self.npc_cards().get(speaker, {})
@@ -1485,17 +1580,23 @@ class PlaySession:
             request["grant_history_status"] = "verified" if grants else "unverified"
             requests.append(request)
             confirmed_grants.extend(grants)
-        return {"speaker_profile": {"speaker_id": card.get("id"), "name": speaker,
+        speaker_profile = {"speaker_id": card.get("id"), "name": speaker,
                     "public_text": self._presentation_text(card.get("player_text", "")),
                     "role": profile.get("appearance"), "voice": profile.get("style"),
                     "disposition": profile.get("disposition"), "knowledge": deepcopy(profile.get("knowledge", {})),
-                    "known_contacts": contacts},
+                    "known_contacts": contacts}
+        if card.get("id") in chapter_arrived_npcs(self.engine):
+            speaker_profile["limitations"] = [
+                "마을 의뢰와 모른다는 프로필 설명은 초기 상태다. 현재 장면에서 이 화자가 실제 참여한 확정 사건과 "
+                "본인에게 확인된 보고가 명시한 범위만 우선한다. 의뢰 수락·지급·가족의 생사는 추정하지 않고 실제 기록을 따른다."]
+        return {"speaker_profile": speaker_profile,
                 "quest_context": {"issued_requests": requests, "confirmed_grants": confirmed_grants,
                     "confirmed_reports": self._confirmed_reports_for(speaker),
                     "interaction": self.interaction_context(speaker), "completion_authority": "engine",
                     "confirmed_item_handovers": [deepcopy(row) for row in (self.last_result or {}).get("item_handovers", [])
                                                 if row.get("source_npc") == speaker]},
-                "disclosure_obligations": pending, "world_policy": deepcopy(WORLD_PRESENTATION_POLICY)}
+                "disclosure_obligations": pending, "world_policy": deepcopy(WORLD_PRESENTATION_POLICY),
+                "completed_room_item_changes": self._completed_room_item_changes()}
 
     def _acknowledge_displayed_disclosures(self, result, blocks, message_start):
         """등록된 의무의 실제 표시 본문을 확인한 뒤에만 원장의 표시 상태를 바꿉니다."""
@@ -1538,8 +1639,9 @@ class PlaySession:
 
     def allowed_speakers(self):
         """현재 현장에서 공개되고 대화 가능한 원본 인물 ID만 허용합니다."""
+        arrived = chapter_arrived_npcs(self.engine)
         return [{"speaker_id": card["id"], "name": name} for name, card in self.npc_cards().items()
-                if self._person_present(card) and card["id"] in self.engine.s.shown
+                if self._person_present(card) and (card["id"] in self.engine.s.shown or card["id"] in arrived)
                 and self._story_person_allowed(card)
                 and self.engine.eligible(card["id"]) and self.engine.npc_can_talk(card["id"])]
 
@@ -1649,7 +1751,8 @@ class PlaySession:
             self.messages.append({"role": "assistant", "content": block["text"],
                                   **{key: block[key] for key in ("kind", "speaker_id", "speaker")}})
         self._acknowledge_displayed_disclosures(result, checked, message_start)
-        counts = phase != "first_contact" and not str(result.get("response_origin", "")).startswith("prepared_opening")
+        counts = (phase != "first_contact" and not str(result.get("response_origin", "")).startswith("prepared_opening")
+                  and result.get("response_origin") != "neutral_conversation_recovery")
         result["conversation_milestone"] = counts
         completed = self._campaign_dialogues()
         for block in checked:
@@ -1731,7 +1834,8 @@ class PlaySession:
         record.update(rooms=sorted(rooms), npcs=sorted(people))
 
     def _known_npcs(self):
-        return {cid for cid in set(self._discovery().get("npcs", [])) | set(self.engine.s.shown)
+        return {cid for cid in (set(self._discovery().get("npcs", [])) | set(self.engine.s.shown)
+                               | set(chapter_arrived_npcs(self.engine)))
                 if npc_name(self.content.cards.get(cid, {}))
                 and self._story_person_allowed(self.content.cards[cid])}
 
@@ -2244,12 +2348,14 @@ class PlaySession:
         """엔진 사건과 공개 지식을 기록한 뒤 이야기 표현만 출력 모델에 맡깁니다.
 
         새 게임의 도입은 장면 정의를 표시합니다. 공개된 원본 카드·장면 문장은
-        감사 기록과 참고 자료에 남기며 채팅에 직접 붙이지 않습니다. 수치·주사위·
-        거래·함정의 계산 안내는 엔진의 확정 결과로 계속 표시합니다.
+        감사 기록과 참고 자료에 남깁니다. 출력 모델이 실패하면 실제 공개된 부분만
+        보존합니다. 수치·주사위·거래·함정의 계산 안내는 확정 결과로 표시합니다.
         """
         started, message_start = time.perf_counter(), len(self.messages)
         self.cancel_recommendations()
         events = list(events)
+        if getattr(self.content, "campaign_chapter_source", None) == "scenario_rag_preview":
+            self.engine._campaign_sync_people()
         self._update_discovery(choice_id)
         movement_scene = any(event.kind == "move" for event in events)
         quiet_transit = self._travel_transit and movement_scene and not any(
@@ -2300,13 +2406,15 @@ class PlaySession:
                              "source_id": choice_id or "", "knowledge_only": event.kind == "card"}
                 if card_id:
                     reference.update(source_card_id=card_id,
-                                     known_by=deepcopy(event.data.get("known_by", [])))
+                                     known_by=deepcopy(event.data.get("known_by", [])),
+                                     public_text=self._public_card_event_text(event))
                 else:
                     reference["text"] = event.text
                 narratives.append(reference)
             elif event.kind != "flag" and not quiet_transit and not getattr(self, "_collecting_purchase_receipts", False):
                 self.messages.append({"role": "assistant", "content": text,
-                                      "speaker": ""})
+                                      "speaker": "", **({"response_origin": "confirmed_authored_say"}
+                                                        if event.kind == "say" else {})})
                 if event.kind == "move" and opening_text and not opening_inserted:
                     self.messages.append({"role": "assistant", "content": opening_text, "speaker": ""})
                     opening_inserted = True
@@ -2371,9 +2479,13 @@ class PlaySession:
         if narratives or completion:
             action = player_input or self.content.choices.get(choice_id, {}).get("label") or "현재 장소를 확인한다"
             rendered = self._render_action_result(narratives, action, choice_id, movement_scene=movement_scene)
+            record_displayed_choice_observations(self.engine, public_records, choice_id=choice_id,
+                                                messages=self.messages, message_start=message_start)
             self._publish_preparation_thought(choice_id, movement_scene)
             return rendered
         if events and (choice_id or player_input):
+            record_displayed_choice_observations(self.engine, public_records, choice_id=choice_id,
+                                                messages=self.messages, message_start=message_start)
             shown = "\n\n".join(row["content"] for row in self.messages[message_start:])
             self._record_turn_diagnostics("action", player_input, {"npc_name": ""},
                 {"text": shown, "model_generated": False}, started)
@@ -2498,7 +2610,7 @@ class PlaySession:
                 "speaker": speaker, "sources": sources} if lines else None
 
     def _render_action_result(self, narratives, player_input, choice_id, movement_scene=False):
-        """현재 행동의 공개 자료를 한 번만 표현하며 실패 시 원문으로 대신하지 않습니다."""
+        """현재 행동을 표현하고 생성 실패 시 실제 공개된 확정 결과를 보존합니다."""
         if movement_scene:
             # 도착은 이미 엔진이 실행했습니다. 다시 이야기로 생성해 목적지를
             # 되돌리거나, 주변 NPC의 대사·플레이어의 다음 결정을 추가하지 않습니다.
@@ -2513,7 +2625,7 @@ class PlaySession:
             # 방의 관찰·on_enter 사건·첫 등장 안내를 버리면 버섯/물길/문 같은
             # 다음 행동의 근거가 사라집니다. 이번 엔진 사건과 현장 관찰만 보존하고,
             # 지식 카드 전문을 NPC가 방금 말한 대사로 바꾸지는 않습니다.
-            observations = []
+            observations, displayed_entry_says = [], {}
             observation = self.scene_context().get("observation", "")
             if observation:
                 observations.append(observation)
@@ -2524,6 +2636,19 @@ class PlaySession:
                         source_kind="action", source_id=choice_id)).strip()
                     if public and public not in observations:
                         observations.append(public)
+                    if row.get("kind") == "say" and public:
+                        displayed_entry_says[raw_observation] = public
+            if self.content.rooms[self.engine.s.room].get("scene") == 3:
+                for row in narratives:
+                    card = self.content.cards.get(row.get("source_card_id"), {})
+                    public = row.get("public_text")
+                    if (row.get("kind") != "card" or card.get("kind") in {"secret", "desc", "npc"}
+                            or not isinstance(public, str) or not public.strip()):
+                        continue
+                    text_part = self._presentation_text(present_world_observation(self.engine, public,
+                        source_kind="card", source_id=card["id"])).strip()
+                    if text_part and text_part not in observations:
+                        observations.append(text_part)
             if observations:
                 text += "\n\n" + "\n\n".join(observations)
             if people:
@@ -2533,6 +2658,9 @@ class PlaySession:
             blocks = [{"kind": "narration", "speaker_id": None, "speaker": "", "text": text}]
             self.messages.append({"role": "assistant", "kind": "narration", "speaker": "",
                                   "content": text, "response_origin": "confirmed_movement"})
+            record_displayed_room_entry_observations(self.engine,
+                (self.last_result or {}).get("public_event_records", []), choice_id=choice_id,
+                displayed_says=displayed_entry_says, message_index=len(self.messages) - 1, displayed_text=text)
             payload = {"player_input": player_input, "npc_name": "", "movement_scene": True,
                 "engine_result": deepcopy(self.last_result), "public_narratives": deepcopy(narratives),
                 "scene_context": self.scene_context(), "confirmed_observations": observations,
@@ -2679,6 +2807,7 @@ class PlaySession:
                     raise RuntimeError("행동 반응에도 팀 입력 JSON 연결이 필요합니다.")
                 payload["input_handoff"] = deepcopy(get_handoff(player_input, self.rag_state(),
                     npc_name=npc, history=payload["recent_conversation"]))
+                payload["input_handoff"] = project_scenario_handoff(payload["input_handoff"], self.engine)
                 generate = self.api.get("generate_action_result") if self.api else None
                 if not callable(generate):
                     raise RuntimeError("행동 결과 출력 모델이 준비되지 않았습니다.")
@@ -2724,18 +2853,51 @@ class PlaySession:
                 "완료된 본문 모델 요청": len(getattr(error, "stage_metrics", [])),
                 "누적 행동 출력 요청": self.action_generation_calls,
                 "전체 시간(초)": round(time.perf_counter() - started, 3)}
-            # 표현 실패로 이미 끝난 판정·구매를 반복하지 않습니다. 근거 문장 전문 대신
-            # 엔진이 확정한 실행과 현재 상태만 짧게 남겨 다음 선택의 맥락을 보존합니다.
+            # 표현 실패로 이미 끝난 판정·구매를 반복하지 않습니다. 이번 사건의
+            # say와 실제 공개된 카드 부분만 보존하며 GM 비밀·미공개 부분은 쓰지 않습니다.
             action_label = self.content.choices.get(choice_id, {}).get("label") or player_input.strip("*")
             facts = ["행동 반영: " + action_label, "현재 장소: " + self._room_label(self.engine.s.room)]
+            event_id = (self.last_result or {}).get("event_id")
+            already_displayed = next((row for row in self.messages if row.get("event_id") == event_id
+                and row.get("response_origin") == "confirmed_action_summary"), None)
+            if already_displayed:
+                return {"generated": False, "error": repr(error), "narrative_count": len(narratives)}
+            displayed_cards = {}
+            for row in narratives:
+                if row.get("kind") in {"say", "end"}:
+                    public = row.get("text")
+                elif row.get("kind") == "card":
+                    card = self.content.cards.get(row.get("source_card_id"), {})
+                    public = row.get("public_text") if (card.get("kind") != "secret"
+                        and card.get("player_text")
+                        and self.engine.hero.id in self.engine.s.shown.get(card.get("id"), [])) else None
+                else:
+                    public = None
+                if isinstance(public, str) and public.strip():
+                    text = self._presentation_text(present_world_observation(self.engine, public,
+                        source_kind="card" if row.get("kind") == "card" else "action",
+                        source_id=row.get("source_card_id") or choice_id)).strip()
+                    if text and text not in facts:
+                        facts.append(text)
+                    if text and row.get("kind") == "card":
+                        displayed_cards[row["source_card_id"]] = text
             delta = (self.last_result or {}).get("engine_delta") or {}
             if delta.get("gold_cp_change"):
                 facts.append("현재 소지금: " + fmt_money(self.engine.s.gold_cp))
             if delta.get("hp_change"):
                 facts.append(f"현재 HP: {self.engine.hero.hp}/{self.engine.hero.max_hp}")
             self.messages.append({"role": "assistant", "speaker": "", "kind": "narration",
-                "content": "\n\n".join(facts), "response_origin": "confirmed_action_summary"})
-            fallback_result = {**(result or {}), "text": "\n\n".join(facts),
+                "content": "\n\n".join(facts), "response_origin": "confirmed_action_summary", "event_id": event_id})
+            # 같은 카드의 전달 대기를 남겨 다음 대화에서 중복 표시하지 않습니다.
+            displayed = []
+            for obligation in self.disclosure_obligations:
+                card_text = displayed_cards.get(obligation.get("source_card_id"))
+                if (obligation.get("status") == "pending" and card_text
+                        and obligation["id"].startswith(str(event_id) + ":disclosure:")):
+                    displayed.append({"id": obligation["id"], "source_card_id": obligation["source_card_id"],
+                                      "text": card_text})
+            self._acknowledge_displayed_disclosures({"displayed_disclosures": displayed}, [], len(self.messages) - 1)
+            fallback_result = {**(result if isinstance(result, dict) else {}), "text": "\n\n".join(facts),
                                "response_origin": "confirmed_action_summary"}
             self._record_turn_diagnostics("action", player_input, payload, fallback_result, started, error=error,
                 blocks=[{"kind": "narration", "speaker_id": None, "text": "\n\n".join(facts)}],
@@ -2745,11 +2907,13 @@ class PlaySession:
 
     def rag_state(self):
         s, h = self.engine.s, self.engine.hero
+        variables = deepcopy(s.vars)
+        variables.pop(ROOM_ENTRY_OBSERVATIONS_KEY, None)
         return {"scene": s.scene, "cls": h.cls, "flags": sorted(s.flags), "visited": sorted(s.visited),
                 # 팀 시나리오 v5는 room으로 현재 방을 필터링합니다. 화면의 가상 대장간·
                 # 여관 ID가 아닌 원본 엔진 방 ID를 전달하고 기존 current_room도 유지합니다.
                 "room": s.room, "current_room": s.room, "inventory": dict(s.inventory), "gold_cp": s.gold_cp,
-                "money": fmt_money(s.gold_cp), "vars": deepcopy(s.vars),
+                "money": fmt_money(s.gold_cp), "vars": variables,
                 "hero": {"name": h.name, "hp": h.hp, "max_hp": h.max_hp, "ac": self.engine.armor_class(h),
                          "level": h.level, "conditions": list(h.conditions), "abilities": dict(h.abilities),
                          "proficiency_bonus": h.proficiency_bonus, "resources": deepcopy(h.resources),
@@ -2778,7 +2942,10 @@ class PlaySession:
                                "data": {"card_id": cards[name]["id"]}})
         self.npc = name
         self.scene_focus_explicit = False
-        self._record(self.engine._show(cards[name]["id"]), choice_id="talk:" + cards[name]["id"],
+        # 합류 카드로 이미 만난 인물은 초기 마을 프로필을 다시 공개하지 않습니다.
+        events = ([] if cards[name]["id"] in chapter_arrived_npcs(self.engine)
+                  else self.engine._show(cards[name]["id"]))
+        self._record(events, choice_id="talk:" + cards[name]["id"],
                      player_input=name + "에게 말을 건다")
         self.last_status = f"대화 상대: {name}. 기존 대화 이력을 유지합니다."
         self.refresh_suggestions()
@@ -2798,9 +2965,10 @@ class PlaySession:
                 if place != self.current_place()["id"] and self._place_allowed(place):
                     views.append(ChoiceView("travel:" + place, info["name"] + "으로 이동한다", [], ""))
         # 최초 만남의 일회성 선택지가 끝나도 같은 장소의 인물에게 다시 말을 걸 수 있습니다.
+        arrived = chapter_arrived_npcs(self.engine)
         for name, card in self.npc_cards().items():
             approach = self._approach(card)
-            if (self._person_present(card) and card["id"] in self.engine.s.shown
+            if (self._person_present(card) and (card["id"] in self.engine.s.shown or card["id"] in arrived)
                     and self.engine.eligible(card["id"]) and self.engine.npc_can_talk(card["id"])
                     and approach not in ids):
                 exchanged = any(row.get("role") == "assistant" and row.get("conversation_milestone") is True
@@ -3047,6 +3215,11 @@ class PlaySession:
             methods = self.pending_check_options()
             if methods and not any(row["selected"] for row in methods):
                 raise ValueError("판정 방법을 먼저 선택하세요.")
+        resolution = None
+        if pending.get("choice") in {"inspire:yes", "inspire:no"}:
+            resolution = inspiration_choice_source(self.engine)
+            if resolution is None:
+                raise ValueError("다시 굴릴 원래 판정의 실행 기록을 확인할 수 없습니다.")
         action_before = public_snapshot(self)
         self._capture_developer_checkpoint("실행 전 · " + pending.get("label", "현재 행동"))
         self.pending = None
@@ -3079,6 +3252,11 @@ class PlaySession:
             else:
                 events = self.engine.choose(pending["choice"], actor_id=pending.get("actor_id"),
                                             method_index=pending.get("method_index"))
+                if resolution is not None:
+                    completed = inspiration_choice_source(self.engine, len(self.engine.s.log) - 1)
+                    if completed is None or completed["choice_id"] != resolution["choice_id"]:
+                        raise ValueError("영감 판정의 실제 결과 기록을 확인할 수 없습니다.")
+                    resolution = completed
                 for name, card in self.npc_cards().items():
                     if self._approach(card) == pending["choice"]:
                         self.npc = name
@@ -3110,7 +3288,10 @@ class PlaySession:
                  "room_after": self.engine.s.room, "gold_cp_change": self.engine.s.gold_cp - before_values["gold_cp"],
                  "inventory_changes": changes, "hp_change": self.engine.hero.hp - before_values["hp"],
                  "engine_pending": bool(self.engine.s.pending)}
-        outcome = self._record(events, transaction_records, choice_id=pending.get("choice"),
+        if resolution is not None:
+            delta["resolved_action_id"] = resolution["choice_id"]
+        outcome = self._record(events, transaction_records,
+                               choice_id=resolution["choice_id"] if resolution else pending.get("choice"),
                                player_input=pending.get("request") or pending.get("label", "행동을 실행한다"),
                                engine_delta=delta)
         if not outcome.get("error") and not outcome.get("generated"):
@@ -3926,6 +4107,7 @@ class PlaySession:
         payload = deepcopy(covered_handoff(self.api["get_handoff"], message, self.rag_state(),
             npc_name=speaker, history=model_history,
             enabled=route == "TALK" and route_debug.get("fact_scope", "world") == "world"))
+        payload = project_scenario_handoff(payload, self.engine)
         if payload.get("query_coverage"):
             self.turn_needs_information = True
             route_debug["needs_information"] = True
@@ -3958,7 +4140,7 @@ class PlaySession:
         payload["input_uncertain"] = bool(route_debug.get("input_uncertain"))
         payload["state_topics"] = list(route_debug.get("state_topics", []))
         payload["reply_format"] = "natural_text"
-        # 팀 입력·RAG의 원문, 순위와 출처는 그대로 전달합니다.
+        # 검색 순위를 유지하고 본문은 엔진이 확인한 공개 보기로 전달합니다.
         memory_hits = 0
         context_seconds = time.perf_counter() - started
         scope = payload.get("fact_scope")
@@ -4081,7 +4263,8 @@ class PlaySession:
         seen_disclosures = set()
         for row in obligations:
             card = self.content.cards.get(row.get("source_card_id"), {}) if isinstance(row, dict) else {}
-            if (not card or not isinstance(row.get("id"), str) or row["id"] in seen_disclosures
+            if (not card or card.get("kind") in {"secret", "npc", "desc"} or not card.get("player_text")
+                    or not isinstance(row.get("id"), str) or row["id"] in seen_disclosures
                     or row.get("status") not in {"pending", "displayed"}
                     or row.get("original_public_text") != card.get("player_text")
                     or not isinstance(row.get("public_text"), str)):
@@ -4093,7 +4276,11 @@ class PlaySession:
         scene_focus = data.get("scene_focus_explicit", False)
         if type(scene_focus) is not bool:
             raise ValueError("대화 대상 저장 형식이 올바르지 않습니다.")
-        raw = deepcopy(data["state"])
+        if not isinstance(data.get("state"), dict):
+            raise ValueError("저장된 게임 상태가 올바르지 않습니다.")
+        # 이전 장면3 상태는 사본에서만 이관합니다. 원본 저장 자료와 현재 게임은
+        # 모든 검증이 끝나기 전까지 바꾸지 않습니다.
+        raw = migrate_scene3_state(data["state"])
         if raw.get("room") not in self.content.rooms or raw.get("gold_cp", -1) < 0:
             raise ValueError("장소·금액이 올바르지 않습니다.")
         if not isinstance(raw.get("vars", {}), dict):
@@ -4148,6 +4335,71 @@ class PlaySession:
         inventory = raw.get("inventory", {})
         if not isinstance(inventory, dict) or any(k not in self.content.items or type(v) is not int or not 0 <= v <= 9999 for k, v in inventory.items()):
             raise ValueError("소지품이 올바르지 않습니다.")
+        progress = raw.get("vars", {})
+        # 장착 정보는 소유량과 일치해야 합니다. 착용과 동조는 별개이며, 실제
+        # 효과는 엔진이 소유·장착·동조 조건을 모두 확인한 뒤 계산합니다.
+        preview = getattr(self.content, "campaign_chapter_source", None) == "scenario_rag_preview"
+        if type(char.get("shield")) is not bool:
+            raise ValueError("방패의 장착 상태가 올바르지 않습니다.")
+        weapons = char.get("weapons", [])
+        if (not isinstance(weapons, list) or any(not isinstance(wid, str)
+                or wid not in self.content.rules["weapons"] for wid in weapons)
+                or len(set(weapons)) != len(weapons)
+                or "mace_plus1" in weapons and (not preview or inventory.get("mace_plus1", 0) < 1)):
+            raise ValueError("실제 소유·정의와 무기의 준비 기록이 일치하지 않습니다.")
+        penalties = char.get("weapon_penalty", {})
+        if not isinstance(penalties, dict) or ("mace_plus1" in penalties
+                and (type(penalties["mace_plus1"]) is not int or penalties["mace_plus1"] != 0)):
+            raise ValueError("마법 철퇴의 부식 기록이 올바르지 않습니다.")
+        loadout = progress.get("magic_loadout", {})
+        if not isinstance(loadout, dict) or set(loadout) - {"shield", "cloak"}:
+            raise ValueError("마법 물품의 장착 슬롯이 올바르지 않습니다.")
+        for slot, allowed_items in (("shield", {"shield_plus1"}),
+                                    ("cloak", {"cloak_elvenkind", "cloak_protection"})):
+            item = loadout.get(slot)
+            if item is not None and (not isinstance(item, str) or item not in allowed_items
+                    or not preview or inventory.get(item, 0) < 1
+                    or slot == "shield" and char["shield"] is not True):
+                raise ValueError("마법 물품의 소유량과 장착 슬롯이 일치하지 않습니다.")
+        level = char.get("level")
+        table = self.content.rules["class_levels"].get(char["cls"], {})
+        if type(level) is not int or str(level) not in table:
+            raise ValueError("저장된 직업·레벨의 자원 표를 확인할 수 없습니다.")
+        resources = char.get("resources", {})
+        maximum_slots = table[str(level)].get("slots", [])
+        slots = resources.get("slots", []) if isinstance(resources, dict) else None
+        if (not isinstance(slots, list) or len(slots) != len(maximum_slots)
+                or any(type(n) is not int or not 0 <= n <= limit
+                       for n, limit in zip(slots, maximum_slots))):
+            raise ValueError("주문 슬롯은 해당 직업·레벨의 실제 최대치 안에 있어야 합니다.")
+        attuned = progress.get("attuned_items", [])
+        if (not isinstance(attuned, list) or len(attuned) > 3
+                or any(not isinstance(item, str) for item in attuned)
+                or len(set(attuned)) != len(attuned)
+                or any(not self.content.items.get(item, {}).get("attunement_required")
+                       or inventory.get(item, 0) < 1 for item in attuned)):
+            raise ValueError("마법 물품의 동조 기록이 올바르지 않습니다.")
+        if "pearl_power" in attuned and (not preview or not isinstance(char.get("spellcasting"), str)
+                or char["spellcasting"] not in ABILITY_KO
+                or not (char.get("cantrips") or char.get("spells"))):
+            raise ValueError("마력의 진주는 실제 주문 사용자만 동조할 수 있습니다.")
+        if not preview and any(item in attuned for item in ("cloak_elvenkind", "cloak_protection")):
+            raise ValueError("후속 장면의 동조 기록은 같은 장면 공급자에서 복원해야 합니다.")
+        if type(raw.get("minutes")) is not int or raw["minutes"] < 0:
+            raise ValueError("게임의 경과 시간이 올바르지 않습니다.")
+        for key in ("periapt_health_recharge_at", "pearl_power_recharge_at", "next_dawn_minute"):
+            if key in progress and (type(progress[key]) is not int or progress[key] < 0):
+                raise ValueError("마법 물품의 재충전 시간이 올바르지 않습니다.")
+        if "world_dawn_offset_minutes" in progress and type(progress["world_dawn_offset_minutes"]) is not int:
+            raise ValueError("세계 시계의 새벽 기준이 올바르지 않습니다.")
+        clock = progress.get("world_clock", {})
+        if not isinstance(clock, dict):
+            raise ValueError("세계 시계가 올바르지 않습니다.")
+        for hour in ([progress["world_hour"]] if "world_hour" in progress else []) + ([clock["hour"]] if "hour" in clock else []):
+            if type(hour) not in (int, float) or not math.isfinite(hour) or not 0 <= hour < 24:
+                raise ValueError("세계 시계의 시간이 올바르지 않습니다.")
+        if "minute" in clock and (type(clock["minute"]) is not int or not 0 <= clock["minute"] < 60):
+            raise ValueError("세계 시계의 분이 올바르지 않습니다.")
         allowed = {f.name for f in fields(GameState)}
         if set(raw)-allowed:
             raise ValueError("알 수 없는 저장 상태 필드가 있습니다.")
@@ -4156,15 +4408,54 @@ class PlaySession:
             raw[key] = set(raw.get(key, []))
         raw["failed"] = {tuple(x) for x in raw.get("failed", [])}
         state = GameState(**raw)
+        candidate = GameEngine(content=deepcopy(self.content), char_id=char["id"])
+        candidate.s = state
+        candidate._validate_chapter_doll_state()
+        candidate._public_observation_messages = data.get("messages", [])
+        observed_entries, observed_report = public_room_entry_observations(candidate, current_room_only=False,
+                                                                         include_choice_says=True)
+        if observed_report["invalid_records"]:
+            raise ValueError("저장된 장소 관찰 원장이 올바르지 않습니다.")
+        saved_messages = data.get("messages", [])
+        for observation in observed_entries:
+            index = observation["message_index"]
+            message = saved_messages[index] if isinstance(saved_messages, list) and index < len(saved_messages) else None
+            if (not isinstance(message, dict) or message.get("role") != "assistant"
+                    or not isinstance(message.get("content"), str)
+                    or hashlib.sha256(message["content"].encode("utf-8")).hexdigest() != observation["display_sha256"]
+                    or observation["public_text"] not in message["content"]):
+                raise ValueError("저장된 장소 관찰의 실제 표시 기록을 확인할 수 없습니다.")
+        if not isinstance(state.deferred, dict):
+            raise ValueError("지연 공개 기록이 올바르지 않습니다.")
+        for obligation in obligations:
+            card_id = obligation["source_card_id"]
+            if candidate.hero.id not in state.shown.get(card_id, []):
+                raise ValueError("알지 못하는 카드의 전달 기록이 있습니다.")
+            if obligation["status"] == "pending":
+                # 구버전 원장은 조건부 부분까지 player_text 전체를 보관했다.
+                # 아직 deferred에 남은 부분은 조건이 바뀌어도 실제 공개 전까지 뺀다.
+                public, _ = candidate._view_text(card_id)
+                for deferred in state.deferred.values():
+                    if (isinstance(deferred, dict) and deferred.get("card") == card_id
+                            and isinstance(deferred.get("part"), str)):
+                        public = public.replace(deferred["part"], "")
+                safe = present_world_observation(candidate, public.strip(), source_kind="card", source_id=card_id)
+                body = re.sub(r"^\[[^\]\n]+\](?:\s*\([^)]*\))?\s*", "", obligation["public_text"]).strip()
+                if not body or body not in safe:
+                    obligation["public_text"] = safe
+        migration_events = []
+        if state.vars.pop("scene3_level_upgrade_pending", False) is True:
+            migration_events = candidate._level_up(candidate.hero, 2)
         if state.pending and state.pending.get("type") == "inspire":
             check = self.content.choices.get(state.pending.get("choice"), {}).get("check")
             actor = next((member for member in state.party if member.id == state.pending.get("actor")), None)
             if not check or actor is None:
                 raise ValueError("저장된 재굴림 대상을 확인할 수 없습니다.")
-            self.engine.selected_check(actor, check, state.pending.get("method_index"))
+            candidate.selected_check(actor, check, state.pending.get("method_index"))
         # 저장 파일을 일부만 적용하지 않도록 먼저 구조와 RNG를 검사합니다.
         dice = Dice()
         dice.rng.setstate(_tuples(data["rng"]))
+        candidate.dice = dice
         histories = data.get("histories", {})
         if not isinstance(histories, dict) or any(not isinstance(v, list) for v in histories.values()):
             raise ValueError("대화 이력이 올바르지 않습니다.")
@@ -4195,11 +4486,15 @@ class PlaySession:
             raise ValueError("진단 기록은 유효한 JSON 값이어야 합니다.") from error
         # 굴리기 전의 선택과 방법도 후보 엔진에서 검사합니다. 현재 엔진은 건드리지 않습니다.
         pending = deepcopy(data.get("pending_choice"))
+        pending_migrated = False
         if pending is not None:
             if not isinstance(pending, dict) or pending.get("type") != "choice":
                 raise ValueError("저장된 행동 확인 형식이 올바르지 않습니다.")
-            candidate = GameEngine(content=deepcopy(self.content), char_id=char["id"])
-            candidate.s, candidate.dice = state, dice
+            if migrate_scene3_choice_id(pending.get("choice")) != pending.get("choice"):
+                # 아직 굴리지 않은 구버전 제안은 달라진 행동의 실행 동의가 아닙니다.
+                # 이미 굴린 영감 대기는 state.pending의 원래 판정을 그대로 보존합니다.
+                pending, pending_migrated = None, True
+        if pending is not None:
             choice = self.content.choices.get(pending.get("choice"), {})
             views = {row.id: row for row in candidate.available_choices()}
             view = views.get(pending.get("choice"))
@@ -4264,6 +4559,7 @@ class PlaySession:
                 # 현재 저장을 일부만 적용한 실패로 보이게 하지는 않습니다.
                 self.debug["이전 대화 메모리 정리"] = {"completed": False, "error_code": type(error).__name__}
         self.messages = deepcopy(data.get("messages", []))
+        self.engine._public_observation_messages = self.messages
         self.disclosure_obligations = obligations
         self.disclosure_state = {row["id"]: {"status": row["status"],
             "source_card_id": row["source_card_id"], "message_index": row.get("display_message_index"),
@@ -4277,7 +4573,11 @@ class PlaySession:
         self.scene_focus_explicit = scene_focus and not self.npc
         if self.npc not in self.npc_cards() or self.npc_cards()[self.npc]["room"] != state.room:
             self.npc = ""
-        self._record([Event("status", "저장한 게임을 불러왔습니다. 개발자 성공 보장은 해제했습니다.")])
+        restored_events = [Event("status", "저장한 게임을 불러왔습니다. 개발자 성공 보장은 해제했습니다.")]
+        restored_events.extend(migration_events)
+        if pending_migrated:
+            restored_events.append(Event("status", "이전 장면3의 행동 제안은 현재 선택지에서 다시 선택할 수 있습니다."))
+        self._record(restored_events)
         if self.pending:
             self.pending["revision"] = self.revision
         self.refresh_suggestions()
@@ -4293,16 +4593,19 @@ class PlaySessions:
     """
 
     def __init__(self, api=None, content=None):
-        self.api, self.content = api, content or Content()
+        self.api = api
+        # 화면과 각 게임이 같은 확장 정의를 읽고, 게임별 자료는 따로 복사합니다.
+        self.content = extend_campaign(content or Content())
         self.games = OrderedDict()
         self.lock = RLock()
         self._session_locks = {}
         self._pins = {}
 
     def start(self, character, previous=None, seed=None):
-        self.close(previous)
         # 인물 준비·메모리 세션 생성은 목록 잠금 밖에서 진행합니다.
         game = PlaySession(self.content, self.api, character, seed)
+        # 새 게임을 준비하지 못해도 진행 중인 이전 게임은 유지합니다.
+        self.close(previous)
         retired = None
         full = False
         with self.lock:

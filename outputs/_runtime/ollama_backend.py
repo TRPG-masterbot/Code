@@ -4,6 +4,8 @@
 게임 상태나 답변 검증은 이 모듈에서 변경하지 않습니다.
 """
 
+# 출력 — 배준호 · 마지막 수정: 2026-12-10 12:26 (한국시간)
+
 import http.client
 import json
 import socket
@@ -13,7 +15,7 @@ from queue import Empty, Queue
 from urllib.parse import urlsplit
 
 import requests
-from diagnostics_live import current_stage
+from diagnostic_export import current_stage
 
 
 class OllamaBackend:
@@ -72,8 +74,18 @@ class OllamaBackend:
             "keep_alive": self.keep_alive, "options": {"num_ctx": self.num_ctx}})
         if result.get("done") is not True:
             raise RuntimeError("모델 사전 준비가 완료되지 않았습니다.")
+        load_seconds = None
+        load_ns = result.get("load_duration")
+        if type(load_ns) in (int, float) and load_ns >= 0:
+            try:
+                measured_seconds = load_ns / 1e9
+            except OverflowError:
+                pass
+            else:
+                if 0 <= measured_seconds < float("inf"):
+                    load_seconds = round(measured_seconds, 3)
         return {"seconds": round(time.perf_counter() - started, 3),
-                "load_seconds": round(result.get("load_duration", 0) / 1e9, 3)}
+                "load_seconds": load_seconds}
 
     def generate(self, messages, *, max_new_tokens, sample, thinking=False,
                  temperature=.7, top_p=.8, top_k=20, on_text=None, check_cancel=None,

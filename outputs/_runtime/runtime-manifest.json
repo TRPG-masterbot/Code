@@ -1,18 +1,10 @@
 {
   "schema": "bae_runtime_files.v20",
-  "version": "output-device-portable-20261209",
+  "version": "output-grounded-dialogue-r18-20261214",
   "files": {
-    "action_intents.py": {
-      "bytes": 12753,
-      "sha256": "7071a7705dd2025e638eca786a7932fbaf6d8ad1221365841fea3e8cfd72518d"
-    },
-    "action_requirements.py": {
-      "bytes": 5711,
-      "sha256": "0caedba28b7d0c14ac209cbbf52ce20f7239aadc7812e436d46125f6eb1306c6"
-    },
-    "answer_facts.py": {
-      "bytes": 14128,
-      "sha256": "2787993d85d15a99a0130f72c2a2066b523d77395cc89294d64c18158791e278"
+    "actions.py": {
+      "bytes": 39629,
+      "sha256": "d2a52fe686e33ac5c3c2febb342aecda9d307a16966c5b462910d303387f6572"
     },
     "assets/backgrounds/echo_town_scenes.webp": {
       "bytes": 154216,
@@ -58,29 +50,33 @@
       "bytes": 1736,
       "sha256": "437e0af009a6f6d6b38e316b7d029039c9fb261e6297749edc557ba1628211ac"
     },
-    "campaign_extension.py": {
-      "bytes": 41586,
-      "sha256": "f208fcecf0f87d20e1c0730ea7e530829b1add6fb221d7b879b5507a93c07a23"
+    "campaign.py": {
+      "bytes": 118969,
+      "sha256": "47a966c6fcbb634e85a64726137b9fc9c85d4119e79528927edec8b585432b45"
     },
-    "campaign_flow.py": {
-      "bytes": 4402,
-      "sha256": "71d0734b4150f9aed87cfc40659365a19b29f14781b3ba041e5a4df43cf103f8"
+    "campaign_data/scene3.json": {
+      "bytes": 35769,
+      "sha256": "ee18f891aba7bd6d08d53b01d9767c1e82ffd26ee773c88c094eaa34d5b95e85"
     },
-    "combat_feedback.py": {
-      "bytes": 12307,
-      "sha256": "1d99545abc623174e287064c5450e167a3333b7429ae177c5f8ab8d2c160ea40"
+    "campaign_data/scene4.json": {
+      "bytes": 26209,
+      "sha256": "8d0076008bbb4592f4c4005c470322105cfe1e012c5bef59eebecc80f78c0ab5"
     },
-    "diagnostic_capture.py": {
-      "bytes": 5966,
-      "sha256": "a5b744581a2f91b75c8c7aa761b40ec33cd0d6cc933b8095ce4c5d9d3714543e"
+    "campaign_data/scene5.json": {
+      "bytes": 32496,
+      "sha256": "55db78917d1289d20ac4ad997a5283ad4e5f887a22756259df82d983fb269582"
+    },
+    "campaign_data/scene6.json": {
+      "bytes": 32709,
+      "sha256": "3ca8cb748f6ea61cbcae1223a621834fba40b70c5905a067d425f182f5a5dde5"
     },
     "diagnostic_export.py": {
-      "bytes": 29752,
-      "sha256": "0eca3b2e73fdf3e1410ebe141c34b0c4d90f28e60a65730890a11f7271f4d781"
+      "bytes": 47512,
+      "sha256": "c13123ce3eb2276cb215c3a4b37b4b2e0ab7cd2cbc952a15fed467b63958e32e"
     },
-    "diagnostics_live.py": {
-      "bytes": 11747,
-      "sha256": "839c6d8b4a386f017994ccdfed1ac4ce6554d619ecf854938ea3e3f16ec70341"
+    "evidence.py": {
+      "bytes": 102368,
+      "sha256": "631b40116d6a9fba2616e32f07e5874fce345b83e4f8e417fe02f8688722fcce"
     },
     "execution_environment.py": {
       "bytes": 1478,
@@ -163,80 +159,29 @@
       "sha256": "3aaf17d55a32cba24f09e2ecca2b63e443e8a5b6b318b6bcd147bbba73801634"
     },
     "game_ui.py": {
-      "bytes": 157641,
-      "sha256": "361b34435e84fe64ced50404fb3dab6947d68cc96b085fee3e2c20d96db32eb2"
+      "bytes": 158419,
+      "sha256": "8008107fecd126957c5171b5904d1ae08127d4b2fb69e940a2c8fce849a574cb"
     },
     "gameplay.py": {
-      "bytes": 296532,
-      "sha256": "828e1f09dbac453479dec818f8480c161d01bdf0c183a3e0b98cf4a8d64bf35f"
-    },
-    "interface_view.py": {
-      "bytes": 3173,
-      "sha256": "2bfc798f3233d1c278af8a24e39fc25ce23bbdee2dbe507d8378593e4dd895a9"
+      "bytes": 314267,
+      "sha256": "450393f9d69534ed4ce893ec13fb78d7d8b6d99469b6fc8f53b596d875763a15"
     },
     "ollama_backend.py": {
-      "bytes": 10769,
-      "sha256": "fa32c60bf176a723c9e34727b9675af141dc51c638186af69a6c5a5f88d2dd0e"
-    },
-    "output_helpers/context_helpers.py": {
-      "bytes": 48456,
-      "sha256": "ad0b5602304c82d62e6044e241dfc2aa5ad073b13d8461c77fb432bafb2c2214"
-    },
-    "output_helpers/disclosure_helpers.py": {
-      "bytes": 7594,
-      "sha256": "8483f0cbd0e4ac6d0db2338d9eed5ca3a3e94655ffeef5831f8d58b47f71d505"
-    },
-    "output_helpers/execution_control.py": {
-      "bytes": 2570,
-      "sha256": "39424d8dbc33282d5c7f4ea78ea81dd71a45fd4dd96f377a4f7c100cc2af5c9b"
-    },
-    "output_helpers/generation_helpers.py": {
-      "bytes": 45214,
-      "sha256": "12aaf72348057d373c6ef8a214b2f7d9a6b66ca5d39aa321abf757b8a866e8e2"
-    },
-    "output_helpers/gui_bridge.py": {
-      "bytes": 10713,
-      "sha256": "b0be1c8543b4afd53a9941bfe6b23a20d82a10279677b1484a8ccede02aa4a75"
-    },
-    "output_helpers/input_helpers.py": {
-      "bytes": 5208,
-      "sha256": "4ac14961aad0fb9b00f198bf262f7eb43e06a8f45da8192df26cf58fbfdf5560"
-    },
-    "output_helpers/response_validation.py": {
-      "bytes": 22214,
-      "sha256": "75875ec2f301984df69ec9c6d8d885aa586308865d43e16a14512972de96bbd7"
-    },
-    "play_view.py": {
-      "bytes": 19131,
-      "sha256": "1ca35b697a63599c5d1adb6bb99509d9fa60a2dc08e9acef97325455528c8af8"
-    },
-    "portrait_view.py": {
-      "bytes": 12220,
-      "sha256": "628206b645272b36487a29e0c724332dc7ffd2d5abf303d405c4d8e675832212"
-    },
-    "preparation_helpers.py": {
-      "bytes": 20896,
-      "sha256": "546fc81bbce7bdd2998c3669ded8c4089312e56b60e6c81690d732465763c974"
-    },
-    "public_facts.py": {
-      "bytes": 17735,
-      "sha256": "c94fcf710d14f61c6f5bb63c1a1f96926f3afe42fc77ee9665a2c2a69ff0c112"
-    },
-    "question_coverage.py": {
-      "bytes": 6713,
-      "sha256": "977b4ec8b73c950e9f091bc706963a3d14f76097b5d873709a222077b6d400fb"
-    },
-    "runtime_setup.py": {
-      "bytes": 8955,
-      "sha256": "1f8f807bd425e262c16d5117d669e3667c5793ae934d1c2d876622f5d2e2a0ef"
+      "bytes": 11204,
+      "sha256": "13ba10c54b436e05cdd1dbcfadef8362d364861149fca7d799b0388ad6640cb2"
     },
     "state_projection.py": {
-      "bytes": 19647,
-      "sha256": "18a483b5b45fcbf6821c4a17e9ccfd38583a3e94c4e3a3458f1c2332feaf4243"
+      "bytes": 21044,
+      "sha256": "0e5d09fb8eff84c215b7c52a7ceefa034378abe251445d6f06b9f200fa1bd848"
     },
     "transaction_bindings.json": {
       "bytes": 598,
       "sha256": "16083341ec336a7103d4dac771683ef3cab6cc22e931f4a3458531163c241785"
+    },
+    "views.py": {
+      "bytes": 47105,
+      "sha256": "23f6de05809856e9fe29a18de130e28f01c29bfb4b9c99767032653d06935aec"
     }
-  }
+  },
+  "modified_kst": "2026-12-10 09:41"
 }

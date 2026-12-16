@@ -1,10 +1,121 @@
-# 출력 — 배준호 · 마지막 수정: 2026-12-09 11:20 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-10 10:07 (한국시간)
 # 기준 출력의 함수 본문을 같은 실행 컨텍스트에서 사용합니다.
 # 직접 import하지 않고 outputs._context에서 한 번 구성합니다.
 
 # O2. 팀 I2 검색과 I3 JSON을 그대로 연결합니다.
 # 실제 발언과 검색용 문장을 구분하고, 원본 검색 결과를 출력 자료로 받습니다.
-_bae_load_output_support("input_helpers.py")
+
+# 출력 실행 보조 함수: 노트북과 같은 전역 공간에서 원본 본문을 실행합니다.
+from diagnostic_export import current_stage
+
+def diagnostics_metadata():
+    """복사·비교 기록에 필요한 실행 정보만 반환합니다. 주소·환경 변수는 포함하지 않습니다."""
+    backend = output_model
+    return {"backend": "Ollama", "output_version": OUTPUT_VERSION, "model": getattr(backend, "model", MODEL_NAME),
+        "model_digest": getattr(backend, "digest", None),
+        "model_details": deepcopy(getattr(backend, "details", {})),
+        "quantization": (getattr(backend, "details", {}) or {}).get("quantization_level"),
+        "num_ctx": getattr(backend, "num_ctx", OLLAMA_NUM_CTX),
+        "runtime_info": deepcopy(_OUTPUT_RUNTIME_INFO),
+        "source_sha256": _SOURCE_SHA256,
+        "system_prompt_sha256": hashlib.sha256(OUTPUT_SYSTEM.encode("utf-8")).hexdigest(),
+        "conversation_prompt_sha256": hashlib.sha256((NPC_CONVERSATION_SYSTEM + NPC_CONVERSATION_FIRST_PASS + NPC_CONVERSATION_REFERENCE_PASS).encode("utf-8")).hexdigest(),
+        "opening_lines_sha256": hashlib.sha256(_json_text(OPENING_LINES).encode("utf-8")).hexdigest(),
+        "output_policy_sha256": hashlib.sha256(_json_text(OUTPUT_POLICY).encode("utf-8")).hexdigest()}
+
+
+def _version_metadata():
+    return {"output_code_sha256": _SOURCE_SHA256, "output_version": OUTPUT_VERSION,
+            "system_prompt_sha256": hashlib.sha256(OUTPUT_SYSTEM.encode("utf-8")).hexdigest(),
+            "conversation_prompt_sha256": hashlib.sha256((NPC_CONVERSATION_SYSTEM + NPC_CONVERSATION_FIRST_PASS + NPC_CONVERSATION_REFERENCE_PASS).encode("utf-8")).hexdigest(),
+            "opening_lines_sha256": hashlib.sha256(_json_text(OPENING_LINES).encode("utf-8")).hexdigest(),
+            "output_policy_sha256": hashlib.sha256(_json_text(OUTPUT_POLICY).encode("utf-8")).hexdigest()}
+
+
+def canonical_npc_name(value):
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _output_state_authority(payload):
+    """실제 엔진 보기와 호출자가 제공한 검색용 상태를 구분합니다.
+
+    engine_snapshot 필드 이름이나 JSON의 권한 표시는 신뢰 증명이 아닙니다.
+    공개 카드 필터에 사용한 기본 장소도 현재 관측으로 승격하지 않습니다.
+    """
+    from evidence import _EngineScenarioState
+    snapshot = payload.get("scenario_disclosure_state")
+    trusted = isinstance(snapshot, _EngineScenarioState) and snapshot.get("schema") == "engine_scenario_disclosure_1"
+    scene = payload.get("scene_context")
+    scene = scene if isinstance(scene, dict) else {}
+    room = snapshot.get("room") if trusted else None
+    current_room = isinstance(room, str) and bool(room) and scene.get("room_id") == room
+    current_speakers = bool(current_room and isinstance(payload.get("allowed_speakers"), list))
+    return {"schema": "output_state_authority.v1",
+        "origin": "engine_runtime" if trusted else "caller_supplied_state", "engine_bound": trusted,
+        "provided_state_fields": {key: sorted(str(field) for field in value) for key in
+            ("game_state", "engine_snapshot", "model_state", "scene_context")
+            if isinstance((value := payload.get(key)), dict)},
+        "current_location_authoritative": bool(current_room),
+        "current_people_authoritative": current_speakers,
+        "current_people_scope": "declared_current_speakers_only" if current_speakers else "not_provided",
+        "current_people_complete": False,
+        "current_time_authoritative": False}
+
+
+def read_handoff(value):
+    """원본 I3 JSON과 기존 retrieval 형식을 받으며 필드 이름만 변환합니다."""
+    if isinstance(value, str):
+        value = json.loads(value)
+    if not isinstance(value, dict):
+        raise TypeError("전달 자료는 JSON 객체 또는 dict여야 합니다.")
+    payload = deepcopy(value)
+    if not isinstance(payload.get("player_input"), str) or not payload["player_input"].strip():
+        raise ValueError("player_input에는 플레이어 원문이 필요합니다.")
+    if not isinstance(payload.get("game_state"), dict):
+        raise ValueError("game_state에는 현재 상태 dict가 필요합니다.")
+    if "retrieval" not in payload:
+        context = payload.get("retrieved_context")
+        if not isinstance(context, dict):
+            raise ValueError("원본 retrieved_context 또는 retrieval이 필요합니다.")
+        retrieval = {"rule_results": [], "scenario_results": [], "memory_results": []}
+        for original, target in (("rules", "rule_results"), ("scenarios", "scenario_results")):
+            records = context.get(original, [])
+            if not isinstance(records, list):
+                raise ValueError("검색 결과는 list여야 합니다.")
+            for row in records:
+                if not isinstance(row, dict):
+                    raise ValueError("검색 결과 항목은 dict여야 합니다.")
+                meta = {key: deepcopy(item) for key, item in row.items()
+                        if key not in {"source", "text", "score"}}
+                retrieval[target].append({"source": row.get("source", "rule" if original == "rules" else "scenario"),
+                    "text": row.get("text"), "score": row.get("score"), "metadata": meta})
+        payload["retrieval"] = retrieval
+        payload["upstream_handoff"] = deepcopy(value)
+    if not isinstance(payload["retrieval"], dict):
+        raise ValueError("retrieval은 dict여야 합니다.")
+    for key in ("rule_results", "scenario_results"):
+        rows = payload["retrieval"].setdefault(key, [])
+        if not isinstance(rows, list) or any(not isinstance(row, dict) or not isinstance(row.get("text"), str) for row in rows):
+            raise ValueError("검색 결과에는 문자열 text가 필요합니다: " + key)
+        if any(not isinstance(row.get("metadata", {}), dict) for row in rows):
+            raise ValueError("검색 결과 metadata는 dict여야 합니다.")
+    payload["retrieval"].setdefault("memory_results", [])
+    payload.setdefault("schema_version", "1.0")
+    payload["output_state_authority"] = _output_state_authority(payload)
+    return payload
+
+
+def validate_engine_result(result):
+    if not isinstance(result, dict) or result.get("confirmed") is not True:
+        raise ValueError("엔진이 확정한 행동 결과만 전달하세요.")
+    return deepcopy(result)
+
+
+def normalize_history(history):
+    """실제 사용자·AI 발언만 복사합니다. 역할이 없는 임의 자료는 대화로 취급하지 않습니다."""
+    return [deepcopy(row) for row in history or [] if isinstance(row, dict)
+            and row.get("role") in {"user", "assistant"} and isinstance(row.get("content"), str)]
+
 
 def bind_team_backend(search_rag, handoff_builder, scenario_cards=None, can_search=None,
                       *, settings=None, gen_model=None, ollama_url=None, num_ctx=None):
@@ -83,8 +194,9 @@ def get_handoff(player_input, state, npc_name="", history=None):
     payload["input_trace"] = {"original_player_input": player_input,
         "retrieval_query": retrieval_query, "intent": raw.get("intent"),
         "translated_queries": deepcopy(raw.get("translated_queries", []))}
-    # 엔진의 추가 상태는 원본 handoff와 별도 필드로 둡니다.
+    # 이름은 기존 연결과 호환시키되, 호출자 상태만으로 엔진 권한을 부여하지 않습니다.
     payload["engine_snapshot"] = deepcopy(state)
+    payload["output_state_authority"] = _output_state_authority(payload)
     payload["input_metrics"] = {"search_seconds": searched - started,
         "handoff_seconds": built - searched, "total_seconds": built - started}
     current_stage("handoff", detail="팀 전달 자료 준비 완료", status="completed",
