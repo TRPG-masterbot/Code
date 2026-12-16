@@ -394,6 +394,9 @@ class BaeWeb:
             "scene": s.scene, "scene_title": c.scene_titles[s.scene], "scene_status": c.scene_status.get(s.scene),
             "room": room, "room_name": c.room_name(room), "minutes": s.minutes, "gold": fmt_money(s.gold_cp),
             "ended": s.ended, "checkpoint": "처음 시작",
+            # 결말 연출에 필요한 값만 끝난 뒤에 보낸다 (진행 중 비밀 플래그는 보내지 않음)
+            "flags": sorted(s.flags & {"ending_toll", "ending_drain", "ending_flee", "answered_the_call"}) if s.ended else [],
+            "keeper": (s.vars.get("bell_keeper"), "found_rota" in s.flags) if s.ended else None,
             "hero": {"id": h.id, "name": h.name, "cls": h.cls, "cls_ko": h.cls_ko, "species": h.species, "level": h.level,
                      "hp": h.hp, "max_hp": h.max_hp, "ac": e.armor_class(h),
                      "abilities": [{"id": a, "ko": ABILITY_KO[a], "score": h.score(a), "mod": h.mod(a)} for a in ABILITIES],

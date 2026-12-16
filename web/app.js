@@ -571,10 +571,12 @@ function afterTurn(prev, r) {
       ["같은 전투 다시", () => startGame({ char: G.arenaChar, combat: G.pickEnc, potions: Number($("#arena-potions").value || 0) }), "primary"],
       ["전투 시험장으로", () => show("arena")], ["메인 메뉴", () => show("menu")]]);
   }
-  if (G.mode === "story" && s.ended && s.ended.endsWith("_complete")) {
+  // 장면 완료는 "sceneN_complete", 캠페인 결말은 "campaign_toll|drain|flee"로 온다
+  const finale = !!(s.ended && s.ended.startsWith("campaign_"));
+  if (G.mode === "story" && s.ended && (s.ended.endsWith("_complete") || finale)) {
     Sound.sfx("bell");
     const end = r.events.find(e => e.kind === "end");
-    if (s.scene >= 6) {   // 마지막 장면: 결말 연출 (end_scene 문구가 결말 이름)
+    if (s.scene >= 6 || finale) {   // 마지막 장면: 결말 연출 (end_scene 문구가 결말 이름)
       const seq = endingSequence(s, end ? end.text : "");
       if (seq) return showEnding(seq);
       return modal("결말", (end ? end.text : "") + "\n\n「잠긴 종」의 이야기는 여기서 끝납니다. 다른 선택을 하면 다른 결말을 볼 수 있습니다.", [
@@ -625,7 +627,10 @@ function josa(name, a, b) {   // 받침이 있으면 a(은·이), 없으면 b(�
 function endingSequence(s, endText) {
   const flags = s.flags || [], has = f => flags.includes(f), n = s.hero.name;
   if (has("ending_toll")) {   // 결말 1 · 종을 울린다 — 누가 남는지는 고른 선택지(end 문구의 괄호)로 구분
-    const who = endText.includes("교대표") ? "rota" : endText.includes("세라의 서약") ? "sera"
+    // 서버가 준 당번(keeper: [누가, 교대표 발견 여부])이 있으면 그것으로, 없으면 예전처럼 결말 문구로 구분
+    const k = s.keeper;
+    const who = k ? (k[0] === "player" ? "self" : k[0] === "sera" ? "sera" : k[1] ? "rota" : "halvik")
+      : endText.includes("교대표") ? "rota" : endText.includes("세라의 서약") ? "sera"
       : endText.includes("할빅이 남는다") ? "halvik" : "self";
     const stay = {
       rota: ["ending1_rota", "할빅이 첫 당번으로 단에 오른다. 마을 사람 아홉이 여덟 시간씩 돌아가며 종을 맡겠다는 약속이 선다. 일행은 내려가도 된다. 구원이 아니라 약속이다. 마을은 대대로 이 의무를 질 것이다."],
