@@ -3736,6 +3736,65 @@ class PlaySession:
         self.refresh_suggestions()
         self.last_status = "엔딩 조건을 갖췄습니다: " + name
 
+    def _chapter_crossings(self):
+        """장면 N-1에서 N으로 넘어가는 길: {N: (도착 방, 넘을 때의 조건 목록)}. 출구 조건과 이동 선택지 조건을 데이터에서 읽는다."""
+        rooms, out = self.content.rooms, {}
+
+        def entered(effects, found):
+            for row in effects or []:
+                if not isinstance(row, dict):
+                    continue
+                if "enter" in row:
+                    found.append(row["enter"])
+                if "use" in row:
+                    entered(self.content.effect_sets.get(row["use"]), found)
+                for inner in ("then", "else"):
+                    entered(row.get(inner), found)
+            return found
+
+        for rid, room in rooms.items():
+            gates = room.get("exit_requires") or {}
+            for to in room.get("exits", []):
+                if to in rooms and rooms[to]["scene"] == room["scene"] + 1:
+                    out.setdefault(rooms[to]["scene"], (to, gates.get(to)))
+        for row in self.content.choices.values():
+            scene = rooms.get(row["room"], {}).get("scene")
+            for to in entered(row.get("effects"), []) + entered(row.get("success"), []):
+                if scene and to in rooms and rooms[to]["scene"] == scene + 1:
+                    out.setdefault(rooms[to]["scene"], (to, row.get("requires")))
+        return {scene: (room, self._condition_leaves(condition, [])) for scene, (room, condition) in out.items()}
+
+    def developer_chapters(self):
+        """개발자 패널: 장면마다 시작 방과, 그 장면까지 가는 길에 채울 조건."""
+        self.engine.require_developer()
+        crossings, rows, needed = self._chapter_crossings(), [], []
+        for scene in self.content.scenes:
+            number = scene["scene"]
+            room = scene.get("start_room") or crossings.get(number, (None, []))[0]
+            needed = needed + [f"{kind}:{name}" for kind, name in crossings.get(number, (None, []))[1]]
+            if room in self.content.rooms:
+                rows.append({"scene": number, "title": scene.get("title", ""), "room": room,
+                             "room_name": self.content.room_name(room), "needs": list(dict.fromkeys(needed)),
+                             "current": number == self.engine.s.scene})
+        return rows
+
+    def developer_chapter(self, number):
+        """장면 하나로 바로 간다: 1장부터 그 장면까지 넘는 길의 조건(flag·var·item)을 채우고 시작 방으로 이동."""
+        self.engine.require_developer()
+        row = next((item for item in self.developer_chapters() if item["scene"] == number), None)
+        if row is None:
+            raise ValueError("갈 수 없는 장면입니다.")
+        if self.engine.s.combat:
+            raise ValueError("전투를 끝낸 뒤 이동하세요. 즉시 승리 버튼을 사용할 수 있습니다.")
+        effects = []
+        for key in row["needs"]:
+            kind, name = key.split(":", 1)
+            effects.append({"flag": name} if kind == "flag" else {"give": name} if kind == "item" else {"var": name, "value": True})
+        if effects:
+            self.engine.s.vars["developer_used"] = True
+            self._record([Event("developer", f"개발자 장면 이동 준비: {', '.join(row['needs'])}")] + self.engine._apply(effects, self.engine.hero))
+        self.developer_jump(row["room"])
+
     def _resolve_navigation_request(self, message, locations):
         """이동 대상·방향을 먼저 좁혀 엉뚱한 합법 행동으로 대체되는 일을 막습니다.
 

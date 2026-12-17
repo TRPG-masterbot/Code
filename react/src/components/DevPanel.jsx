@@ -1,4 +1,4 @@
-// 개발자 도구 (톱니바퀴): 개발자 모드, 대화·진단 복사, 주사위 그림 미리보기, 시험 전투, 엔딩·단서, NPC와 바로 대화, 체크포인트 저장·되돌리기
+// 개발자 도구 (톱니바퀴): 개발자 모드, 대화·진단 복사, 주사위 그림 미리보기, 챕터 이동, 시험 전투, 엔딩·단서, NPC와 바로 대화, 체크포인트 저장·되돌리기
 // 게임 상태를 바꾸는 조작(대화·저장·되돌리기)은 서버가 개발자 모드일 때만 받는다. 주사위 미리보기는 그림만 띄운다
 import { useImperativeHandle, useRef, useState } from "react";
 import { api } from "../lib.js";
@@ -43,7 +43,7 @@ function CopyButton({ id, title, label, url, fileName, unit, sid }) {
 
 // 패널 본체. 부모가 ref.current.open(누른 버튼)으로 연다
 // 모달(showModal)이 아닌 보통 창(show) + 뒤 가림막: 주사위 연출(z-index 30)이 패널(25) 위에서 굴러가게 하려고
-// v: { sid, dev, story, combat }, on: { toggleDev, dice(데이터), battle(몬스터, 마릿수), engine(win|heal), grant(조건), go(방), talk(이름), save(이름), restore(id) } — on 함수는 서버 응답을 그린 뒤 끝난다
+// v: { sid, dev, story, combat }, on: { toggleDev, dice(데이터), battle(몬스터, 마릿수), engine(win|heal), grant(조건), go(방), chapter(번호), talk(이름), save(이름), restore(id) } — on 함수는 서버 응답을 그린 뒤 끝난다
 export default function DevPanel({ ref, v, on }) {
   const dialog = useRef(null), opener = useRef(null);
   const [info, setInfo] = useState(null);       // { checkpoints, npcs } 또는 { error }
@@ -123,6 +123,18 @@ export default function DevPanel({ ref, v, on }) {
         <div className="dev-row">
           {DICE.map(([name, text, data, quick]) => <button key={name} className="btn ghost small" title={quick ? "전투 굴림 (바로 짧게)" : "판정 굴림 (주사위를 눌러 굴림)"} onClick={() => on.dice({ kind: "check", text: text + ": 미리보기", data }, !!quick)}>{name}{quick ? <small> · 전투</small> : null}</button>)}
         </div>
+      </section>
+
+      <section>
+        <h3>챕터 이동 <small>1장부터 그 장까지 넘는 길의 조건(출구·이동 조건)을 데이터에서 읽어 채운 뒤 시작 방으로</small></h3>
+        {ready ? <ol className="dev-list">
+          {info.chapters.map(c => (
+            <li key={c.scene} className={c.current ? "manual" : ""}>
+              <span>{c.current ? "▶ " : ""}{c.scene}장 · {c.title} <small>· {c.room_name}{c.needs.length ? " · 채움: " + c.needs.join(", ") : ""}</small></span>
+              <button className="btn ghost small" disabled={v.combat} onClick={() => after(() => on.chapter(c.scene))}>이동</button>
+            </li>
+          ))}
+        </ol> : <p className="dev-note">{info ? info.error : "불러오는 중…"}</p>}
       </section>
 
       <section>

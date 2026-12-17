@@ -432,6 +432,7 @@ export default function App() {
     battle: (monster, count) => devCall("/api/dev/battle", { monster, count }, `[개발자] 시험 전투 시작`),
     grant: key => devCall("/api/dev/grant", { key }, null),
     go: room => devCall("/api/dev/go", { room }, "[개발자] 엔딩 장소로 이동"),
+    chapter: scene => devCall("/api/dev/chapter", { scene }, `[개발자] ${scene}장으로 이동`),
     engine: action => devCall("/api/dev/engine", { action }, action === "win" ? "[개발자] 전투 즉시 승리" : "[개발자] 완전 회복"),
     save: label => devCall("/api/dev/save", { label }, null),
     restore: id => devCall("/api/dev/restore", { id }, null),
