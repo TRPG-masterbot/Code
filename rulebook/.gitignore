@@ -3,3 +3,6 @@ CLAUDE.md
 
 # 개인 실험 노트북 (팀 저장소에서 뺌)
 lab.ipynb
+
+# 개인 실험: 팀 게임을 Gemini로 돌려 보기 (임시)
+gemini_play.ipynb
