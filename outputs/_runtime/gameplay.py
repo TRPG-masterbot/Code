@@ -3008,9 +3008,11 @@ class PlaySession:
             talkers = {identifier for card in self.content.cards.values()
                        for identifier in (card.get("dialogue") or {}).get("action_ids", [])}
             opened = set(self.engine.s.vars.get("revealed_actions", []))
-            views = [view for view in views if view.id not in self.content.choices
-                     or self.content.choices[view.id].get("interaction") or view.id in talkers or view.id in opened
-                     or self.carried(self.content.choices[view.id].get("requires"))]
+            # 우물가 하강 방법(descend:)은 원래 행동 ws_descend가 보일 때만 보인다
+            key = lambda view: "ws_descend" if view.id.startswith("descend:") else view.id
+            views = [view for view in views if key(view) not in self.content.choices
+                     or self.content.choices[key(view)].get("interaction") or key(view) in talkers or key(view) in opened
+                     or self.carried(self.content.choices[key(view)].get("requires"))]
         if not (self.pending or self.engine.s.pending or self.engine.s.combat or self.engine.s.ended):
             views.append(ChoiceView("look:surroundings", "주변을 둘러본다", [], ""))
         return views
@@ -3137,7 +3139,55 @@ class PlaySession:
         result = [deepcopy(view) for view in views if self._story_choice_allowed(view.id)]
         for view in result:
             view.label = world_action_label(view.id, view.label)
-        return result
+        return self._descent_choices(result)
+
+    def _descend(self, method_id):
+        """선택지로 고른 하강 방법을 실행합니다: 우물 안으로 들어간 뒤 그 방법의 원본 행동(밧줄 고정·맨손 하강)을 이어서.
+
+        판정이 있는 방법은 확인 글 없이 굴림 대기로 두고, 웹 서버가 누른 즉시 굴립니다 (일반 판정 선택지와 같음)."""
+        method = next((row for row in build_descent_plan(self).get("methods", []) if row["id"] == method_id), None)
+        if not method or not method["satisfied"]:
+            raise ValueError("선택한 방법의 현재 조건을 충족하지 않습니다. 준비물과 방법을 다시 확인하세요.")
+        self.action_plan = None
+        self._committing_action_plan = True
+        try:
+            for action in method["action_ids"]:
+                if action not in {row.id for row in self.choices()} or self.engine.s.pending or self.engine.s.combat:
+                    raise ValueError("상황이 바뀌어 실행을 멈췄습니다. 현재 장소와 조건을 확인하세요.")
+                self.propose(action, direct=True)
+                if self.pending or self.engine.s.pending:
+                    break
+        finally:
+            self._committing_action_plan = False
+
+    def _descent_choices(self, views):
+        """우물가의 '내려갈 방법을 정한다' 하나를, 지금 바로 할 수 있는 하강 방법 선택지로 바꿉니다.
+
+        밧줄+쐐기(또는 등반 장비)가 있으면 안전한 밧줄 하강이 먼저, 맨손 하강은 판정·추락 위험을 함께 보여 줍니다.
+        방법·조건·판정은 build_descent_plan(원본 장면 2 행동)을 그대로 씁니다."""
+        if self.engine.s.room != "well_side" or not any(view.id == "ws_descend" for view in views):
+            return views
+        if getattr(self, "_committing_action_plan", False):      # 고른 방법을 실행하는 중에는 원래 행동(ws_descend)이 필요
+            return views
+        ready = [row for row in build_descent_plan(self).get("methods", []) if row["satisfied"]]
+        if not ready:
+            return views
+        ready.sort(key=lambda row: row["risk"] != "none")          # 안전한 방법 먼저
+        hero = self.engine.hero
+        rows = []
+        for view in views:
+            if view.id != "ws_descend":
+                rows.append(view)
+                continue
+            for method in ready:
+                check = method.get("check")
+                text, label = "", method["label"]
+                if check:
+                    mod, name = self.engine.check_mod(hero, self.engine.best_option(hero, check))
+                    text = f"{name} DC {check['dc']}, {hero.name} {mod:+d}"
+                    label += " (실패하면 추락)"
+                rows.append(ChoiceView("descend:" + method["id"], label, [], "", text))
+        return rows
 
     def _needs_roll(self, choice_id):
         ch = self.content.choices.get(choice_id, {})
@@ -3163,6 +3213,9 @@ class PlaySession:
             if choice_id in {row["id"] for row in entries} or choice_id in {"move:" + room for room in destinations}:
                 self.plan_action("우물 아래로 내려갈 방법을 확인한다")
                 return
+        if choice_id.startswith("descend:"):                      # 우물가에서 고른 하강 방법을 바로 실행
+            self._descend(choice_id[len("descend:"):])
+            return
         if choice_id.startswith("offer:"):
             self.present_request(choice_id[6:])
             return
