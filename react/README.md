@@ -13,6 +13,21 @@
 
 `out/`(빌드 결과)은 git에 올라가 있어서 **Colab에서는 node·npm이 필요 없습니다.**
 
+## 모델 없이 내 PC에서 돌려 보기
+
+게임 엔진은 옆의 `Code` 폴더 것을 쓰고, 글 쓰는 모델만 가짜(늘 같은 한 줄)로 바꿉니다. GPU 필요 없음.
+
+```powershell
+cd react
+python fake_server.py          # → http://127.0.0.1:8000 (out/ 빌드 화면)
+```
+
+- `Code` 폴더가 다른 곳에 있으면 `python fake_server.py --repo 경로`
+- 게임 규칙은 `Code` 폴더가 지금 체크아웃한 브랜치 것을 씁니다.
+- 고치면서 바로 보기: 위 서버를 켜 둔 채 다른 창에서 `npm run dev` → http://localhost:5173
+  (저장하면 화면이 바로 바뀜, `/api`는 8000번 서버로 넘어감)
+- 끄기: 각 창에서 Ctrl+C
+
 ## 화면을 고쳤을 때 (PC에서)
 
 ```bash
