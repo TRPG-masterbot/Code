@@ -256,7 +256,8 @@ export default function App() {
       if (heroHurt || fell) setTimeout(() => heroHit(fell), delay);
     };
 
-    if (checks.length) {                            // 주사위가 멈추면 (건너뛰면 그만큼 빨리) 결과
+    // 개발자 모드면 주사위 연출 없이 바로 결과 (굴린 값은 기록창 🎲 줄에 그대로 남는다). 패널의 주사위 미리보기는 따로 굴린다
+    if (checks.length && !g.dev) {                  // 주사위가 멈추면 (건너뛰면 그만큼 빨리) 결과
       const fight = !!((prev && prev.combat) || (r.state && r.state.combat));   // 전투 중엔 작고 짧게 (턴마다 굴리니까)
       // 장면이 바뀌거나 끝나는 판정이면 결과를 본 뒤(사라지거나 한 번 더 누른 뒤)에 챕터·결말·게임 오버 화면을 띄운다
       const big = !!(prev && r.state && (r.state.scene > prev.scene || r.state.ended));
