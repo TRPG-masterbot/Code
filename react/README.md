@@ -1,0 +1,64 @@
+# react/ — 게임 화면 (React 버전)
+
+기존 `web/`(index.html + app.js + map.js) 화면을 **모양·동작 그대로** React로 옮긴 폴더입니다.
+서버(`web/server.py`)와 API(`/api/...`)는 그대로이고, 화면 코드만 바뀌었습니다.
+
+## 실행 (Colab·로컬 공통, 바뀐 것 없음)
+
+`main.ipynb`의 `server.launch(...)` 칸을 그대로 실행하면 됩니다.
+
+- `react/out/index.html`이 있으면 → React 화면을 보여 줍니다.
+- 없으면 → 기존 `web/` 화면을 보여 줍니다.
+- 직접 고르려면 `server.launch(..., web_dir="web")`처럼 폴더를 넘깁니다.
+
+`out/`(빌드 결과)은 git에 올라가 있어서 **Colab에서는 node·npm이 필요 없습니다.**
+
+## 화면을 고쳤을 때 (PC에서)
+
+```bash
+cd react
+npm install        # 처음 한 번
+npm run build      # src/ → out/ 다시 만들기. 끝나면 out/까지 같이 커밋
+```
+
+- `out/`을 다시 만들지 않고 커밋하면 Colab에는 **예전 화면**이 나옵니다. 꼭 같이 커밋하세요.
+- 고치면서 바로 보려면: 로컬에서 게임 서버(8000번)를 켠 뒤 `npm run dev`
+  (`/api` 요청은 8000번으로 넘어갑니다).
+
+## 파일
+
+| 파일 | 하는 일 | 기존 web/에서 |
+|---|---|---|
+| `index.html` | 머리말(글꼴·아이콘·style.css)과 React가 그릴 자리 `#root` | index.html의 head |
+| `public/style.css` | 화면 모양 전부 | **style.css 그대로 복사** |
+| `public/assets/` | 그림·영상·아이콘 | assets/ 그대로 복사 |
+| `src/main.jsx` | 시작점: 소리(audio.js)를 켜고 App을 그린다 | — |
+| `src/App.jsx` | 흐름 전체: 서버 호출, 기록창, 선택지, 결과 창, 단축키 | app.js의 흐름 부분 |
+| `src/components/Screens.jsx` | 메인 메뉴(영상 배경), 캐릭터 선택, 전투 시험장 | index.html 화면 3개 |
+| `src/components/Game.jsx` | 게임 화면: 위 막대, 장소 그림, 전투, 기록창, 선택지, 상태창 | index.html #screen-game + app.js 그리기 |
+| `src/components/MiniMap.jsx` | 지도 탭 | map.js |
+| `src/components/Effects.jsx` | 주사위 창, 챕터 화면, 엔딩 연출 | app.js showDice·showChapter·showEnding |
+| `src/components/Overlays.jsx` | 결과 창(모달), 게임 도움말 | index.html modal·help |
+| `src/lib.js` | 그림 경로, 서버 호출, 선택지 설명 같은 작은 도우미 | app.js 도우미 함수 |
+| `src/ending.js` | 결말별 엔딩 문장·그림 순서 | app.js endingSequence |
+| `src/audio.js` | 소리 | **audio.js 그대로 복사** |
+| `vite.config.js` | 빌드 설정 (결과는 `out/`, JS는 `out/js/`) | — |
+
+## 눈여겨볼 점
+
+- **id·클래스 이름은 기존과 같습니다.** 그래서 `style.css`를 한 글자도 안 고치고 그대로 씁니다.
+  화면 모양을 바꾸려면 `public/style.css`를 고치면 됩니다.
+- 주사위·챕터·엔딩·맞았을 때 흔들림 같은 **연출 타이밍은 기존 코드를 그대로** 옮겼습니다.
+- 빌드 폴더가 `dist/`가 아니라 `out/`인 이유: 저장소 `.gitignore`(파이썬 기본 틀)가 `dist/`·`build/`를 무시해서 git에 안 올라갑니다.
+- `web/`의 예전 화면 파일(index.html, app.js, map.js, style.css, audio.js, assets/)은 비교용으로 아직 남겨 두었습니다.
+  지금부터 화면 수정은 `react/`에서 하고, 정리 시점은 팀에서 정합니다.
+
+## 확인한 것
+
+가짜 모델로 로컬 서버를 두 개 띄워 기존 화면과 React 화면을 같은 조작으로 나란히 비교했습니다.
+
+- 메뉴 → 캐릭터 선택 → 게임 14단계: 화면 요소(태그·id·클래스·글)가 단계마다 같음
+- 장면 이동(챕터 화면), 전투(몬스터 HP 막대·순서), 주사위 창, 엔딩 연출·닫기: 같음
+- 요소 위치·크기(px): 데스크톱(1280×800)·휴대폰(390×844) 모두 같음 (움직이는 장식 층 제외)
+- 남는 차이: 숨겨진(`display:none`) 결과 창·전투 패널 안의 지난 글이 기존엔 남아 있고 React는 비움 → 화면에 보이지 않음
+- 실제 모델(Colab)로는 아직 안 돌려 봤습니다.

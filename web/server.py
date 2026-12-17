@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 import sys
 
 WEB = Path(__file__).resolve().parent          # 화면 파일이 든 폴더 (이 파일과 같은 web/)
+REACT = WEB.parent / "react" / "out"            # React로 옮긴 화면의 빌드 결과 (있으면 이쪽을 보여 준다)
 _RUNTIME = Path(__file__).resolve().parents[1] / "outputs" / "_runtime"
 if _RUNTIME.is_dir() and str(_RUNTIME) not in sys.path:     # 팀 game·gameplay 모듈을 최상위 이름으로 찾게 한다
     sys.path.insert(0, str(_RUNTIME))
@@ -556,8 +557,14 @@ def _open_tunnel(port):
     return None
 
 
-def launch(context=None, port=8000, tunnel=True):
-    """팀 출력 준비 → 게임 진행 객체 → 웹 서버 켜기. 주소를 돌려준다."""
+def _screen():
+    """보여 줄 화면 폴더: React 빌드(react/out/index.html)가 있으면 그것, 없으면 기존 web/."""
+    return REACT if (REACT / "index.html").is_file() else WEB
+
+
+def launch(context=None, port=8000, tunnel=True, web_dir=None):
+    """팀 출력 준비 → 게임 진행 객체 → 웹 서버 켜기. 주소를 돌려준다.
+    web_dir: 보여 줄 화면 폴더. 비우면 react/out(빌드돼 있을 때), 없으면 기존 web/."""
     global _server
     from outputs import app
     sessions = (app.create_sessions(context=context, load_model=False) if context is not None
@@ -567,7 +574,7 @@ def launch(context=None, port=8000, tunnel=True):
         _server.shutdown()
         _server.server_close()
     ThreadingHTTPServer.allow_reuse_address = True
-    _server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(web))
+    _server = ThreadingHTTPServer(("127.0.0.1", port), make_handler(web, web_dir or _screen()))
     threading.Thread(target=_server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{port}"
     if tunnel and "google.colab" in sys.modules:
