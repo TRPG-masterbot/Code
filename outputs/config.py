@@ -21,8 +21,9 @@ DEFAULTS = {
     "TEMPERATURE": .7,
     "TOP_P": .8,
     "TOP_K": 20,
-    # 12-17 본문 생성 모델: "gemini"(상용, GPU 필요 없음, 키는 준비 때 한 번 입력) 또는 "ollama"(GEN_MODEL, 키 없이 무료)
-    "LLM": "gemini",
+    # 12-17 본문 생성 모델: "ollama"(GEN_MODEL, 키 없이 무료, 팀 기본) 또는 "gemini"(상용, 키는 준비 때 한 번 입력)
+    # Gemini는 노트북에서만 켬: app.prepare(config_overrides={"LLM": "gemini"})
+    "LLM": "ollama",
     "GEMINI_MODEL": "gemini-3.1-flash-lite",   # 룰북 실험40~41에서 고른 모델 (버전 박힌 이름)
     "THINK": "low",                            # 생각 정도: minimal은 긴 규칙(없는 인물 지어내지 않기 등)을 흘려서 low로 (12-17)
 }

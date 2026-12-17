@@ -24,7 +24,7 @@ BATCH = 32                                # 임베딩 한 번에 보낼 글 수
 # ── 생성 모델 (번역·선택·검증·재시도) ──
 # 12-15 실험41: Gemini 3.1 Flash-Lite가 로컬 qwen3.5:9b보다 테스트 세트 정답 근거 +14 (74 → 88), 개발셋 한 번 약 70원
 # 임베딩은 그대로 로컬 Ollama (embeddinggemma). 다른 파트(시나리오·출력)는 common/config.py의 GEN_MODEL 그대로
-LLM = "gemini"                            # "gemini" 또는 "ollama" (로컬 common/config.py의 GEN_MODEL, 키 없이 무료)
+LLM = "ollama"                            # "ollama"(common/config.py의 GEN_MODEL, 키 없이 무료, 팀 기본) 또는 "gemini" (노트북에서 rb.LLM = "gemini")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"   # OpenAI 호환 주소
 GEMINI_MODEL = "gemini-3.1-flash-lite"    # AI Studio 모델 이름 (버전 박힌 이름: -latest 별칭은 가리키는 모델이 바뀜)
 THINK = "minimal"                         # 생각 정도: 3 이후 모델은 끌 수 없어 최소로 (2.5 모델이면 "none")
