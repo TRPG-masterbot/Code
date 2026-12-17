@@ -112,7 +112,7 @@ export default function App() {
   async function choose(c) {
     if (g.busy || g.chapter) return;       // 챕터 화면이 떠 있는 동안은 선택 불가
     setBusy(true); Sound.sfx("click");
-    try { render(await withThinking(() => api("/api/choose", { sid: g.sid, id: c.id })), c.label); }
+    try { await render(await withThinking(() => api("/api/choose", { sid: g.sid, id: c.id })), c.label); }   // 주사위가 멈출 때까지 다음 입력을 막는다
     catch (err) { flash(err.message); }
     finally { setBusy(false); }
   }
@@ -127,7 +127,7 @@ export default function App() {
       setFreeText("");
       const f = r.free;
       if (f.engine === "bae") {                   // 통합 노트북: 입력 해석·실행·서술을 서버가 모두 끝내고 돌려준다
-        render(r, text);
+        await render(r, text);
       } else if (!f.matched) {
         // 엔진이 처리하지 못한 입력: GM의 서술이 오면 그것이 답이다. 서술이 없을 때만 "처리할 수 없음"을 보여 준다.
         const id = addEntry([item("you", text)]); scrollLog();
@@ -138,7 +138,7 @@ export default function App() {
         };
         showScenarioCards(f, g.sid, id, fallback);
       } else {
-        render(r, `${text}  →  ${f.matched}`);
+        await render(r, `${text}  →  ${f.matched}`);
         showScenarioCards(f, g.sid);
       }
     } catch (err) { flash(err.message); }
@@ -151,7 +151,7 @@ export default function App() {
     setBusy(true);
     try {
       const result = await withThinking(() => api("/api/retry", { sid, turn_id: turn }));
-      if (g.sid === sid) render(result);
+      if (g.sid === sid) await render(result);
     } catch (error) {
       flash(error.message);
       // 장소 이동 등으로 오래된 재시도 버튼은 서버의 현재 상태에 맞춘다
@@ -164,7 +164,7 @@ export default function App() {
 
   async function suggest(x) {
     if (g.busy) return; setBusy(true); Sound.sfx("click");
-    try { render(await withThinking(() => api("/api/suggest", { sid: g.sid, index: x.index })), x.label); }
+    try { await render(await withThinking(() => api("/api/suggest", { sid: g.sid, index: x.index })), x.label); }
     catch (err) { flash(err.message); } finally { setBusy(false); }
   }
 
@@ -203,16 +203,16 @@ export default function App() {
   }
 
   /* ---------------------------------------------------------------- 결과 그리기 */
-  // 서버 응답 하나를 화면에 반영: 이벤트를 기록창 한 묶음으로 추가 → 주사위 창·효과음·대화 창
-  // → 상태창·선택지 다시 그리기 → 결과 창 판단. label = 기록창 맨 위에 보일 플레이어 행동
+  // 서버 응답 하나를 화면에 반영: 플레이어 행동 → (주사위가 있으면 굴림) → 결과 글·대화 창·상태창·선택지 → 결과 창 판단
+  // 주사위가 있으면 결과(기록창 글, HP, 선택지)는 주사위가 멈춘 뒤에 보인다 — 미리 들키지 않게.
+  // label = 기록창 맨 위에 보일 플레이어 행동. 결과가 다 보인 순간 끝나는 Promise를 돌려준다
   function render(r, label) {
     const prev = g.data;
     g.data = r.state; g.mode = r.mode;
-    const items = [];
-    if (label) items.push(item("you", label));
+    const items = [], talks = [];
     const checks = [];
     let sfx = [], heroHurt = 0, fell = false;       // heroHurt: 이번 응답에서 플레이어가 받은 피해 횟수, fell: 추락 여부
-    const struck = [];                              // 맞은 몬스터 (주사위가 멈춘 뒤에 흔든다)
+    const struck = [];                              // 맞은 몬스터
     for (const ev of r.events) {
       const node = eventItem(ev);
       if (node) items.push(node);
@@ -223,27 +223,42 @@ export default function App() {
         else heroHurt++;                             // 몬스터가 대상이 아니면 플레이어가 맞은 것
       }
       if (ev.kind === "status" && /회복/.test(ev.text)) sfx.push("heal");
-      if (ev.kind === "card" && ev.speaker) showDialogue(ev.speaker, ev.speaker_name, ev.text.replace(/^\[[^\]]+\]\s*/, ""));
-      if (ev.kind === "say" && ev.speaker) showDialogue(ev.speaker, ev.speaker_name, ev.text.replace(/\*\*/g, ""));
-      if (ev.kind === "move") hideDialogue();
+      if (ev.kind === "card" && ev.speaker) talks.push(() => showDialogue(ev.speaker, ev.speaker_name, ev.text.replace(/^\[[^\]]+\]\s*/, "")));
+      if (ev.kind === "say" && ev.speaker) talks.push(() => showDialogue(ev.speaker, ev.speaker_name, ev.text.replace(/\*\*/g, "")));
+      if (ev.kind === "move") talks.push(hideDialogue);
     }
     if (r.narration) items.push(item("ev narr", r.narration));
-    if (items.length) { addEntry(items); scrollLog(); }
-    if (r.notice) flash(r.notice);                // 모델 연결 실패 등
-    // 맞는 연출(몬스터 흔들림·화면 흔들림)은 주사위가 멈춰 결과가 보인 다음에 (건너뛰면 그만큼 빨리)
-    const hits = () => {
-      struck.forEach(hitEnemy);
-      if (heroHurt || fell) setTimeout(() => heroHit(fell), 500);
+
+    // 플레이어 행동은 바로 기록창에 (결과는 아래 reveal에서 같은 묶음 뒤에 붙인다)
+    const id = label ? addEntry([item("you", label)]) : null;
+    if (label) scrollLog();
+
+    // 결과 보여 주기: 기록창 글, 대화 창, 상태창·선택지, 결과 창
+    const reveal = () => {
+      talks.forEach(f => f());
+      if (items.length) {
+        if (id != null) appendTo(id, ...items);
+        else addEntry(items);
+        scrollLog();
+      }
+      if (r.notice) flash(r.notice);                // 모델 연결 실패 등
+      renderState(r.state);
+      afterTurn(prev, r);
+      pollSuggestions(r);
     };
-    if (checks.length) diceRef.current.show(checks[checks.length - 1]).then(hits);
-    else {
-      sfx.forEach((s, i) => setTimeout(() => Sound.sfx(s), i * 120));
+    // 맞는 연출(몬스터 흔들림·화면 흔들림)
+    const hits = delay => {
       struck.forEach(hitEnemy);
-      if (heroHurt || fell) setTimeout(() => heroHit(fell), 120);
+      if (heroHurt || fell) setTimeout(() => heroHit(fell), delay);
+    };
+
+    if (checks.length) {                            // 주사위가 멈추면 (건너뛰면 그만큼 빨리) 결과
+      return diceRef.current.show(checks[checks.length - 1]).then(() => { reveal(); hits(500); });
     }
-    renderState(r.state);
-    afterTurn(prev, r);
-    pollSuggestions(r);
+    reveal();
+    sfx.forEach((s, i) => setTimeout(() => Sound.sfx(s), i * 120));
+    hits(120);
+    return Promise.resolve();
   }
 
   // 이벤트 종류(kind)별 기록창 모양. 종류 목록은 game/events.py Event.kind 주석 참고
