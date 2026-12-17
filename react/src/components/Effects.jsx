@@ -6,6 +6,7 @@ import "./dice.css";
 
 const Sound = window.Sound;
 const SHOW_MS = 2400;   // 멈춘 뒤 결과를 보여 주는 시간
+const GAP_MS = 300;     // 멈춘 뒤 이만큼 지나야 다음 클릭으로 지운다 (더블클릭 한 번에 결과까지 지워지지 않게)
 
 // a~b 사이 무작위 수
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -64,7 +65,7 @@ export function Dice({ ref }) {
 
       // 이전 연출이 남아 있으면 정리
       const prev = run.current;
-      if (prev) { prev.anims.forEach(a => a.cancel()); clearTimeout(prev.tick); clearTimeout(prev.hide); clearTimeout(prev.gone); if (!prev.done) { prev.done = true; prev.finish(); } }
+      if (prev) { prev.anims.forEach(a => a.cancel()); clearTimeout(prev.tick); clearTimeout(prev.hide); clearTimeout(prev.gone); document.removeEventListener("pointerdown", prev.away, true); if (!prev.done) { prev.done = true; prev.finish(); } }
 
       // 굴릴 주사위: 이점·불리점이면 2개 (쓰인 값 하나만 밝게), 아니면 1개
       const faces = d.rolls && d.rolls.length > 1 ? d.rolls : [roll];
@@ -102,7 +103,7 @@ export function Dice({ ref }) {
 
       let finish;
       const done = new Promise(resolve => { finish = resolve; });
-      const r = { anims, done: false, finish, tick: null, hide: null, gone: null };
+      const r = { anims, done: false, finish, tick: null, hide: null, gone: null, away: null };
       run.current = r;
 
       // 굴러가는 동안 숫자가 바뀐다. 멈출 때가 가까울수록 천천히
@@ -129,9 +130,18 @@ export function Dice({ ref }) {
         root.classList.remove("rolling"); root.classList.add("settled");
         text.innerHTML = resultHtml; text.classList.add("show");
         Sound.sfx(d.crit ? "crit" : ok ? (d.hit !== undefined ? "hit" : "success") : (d.hit !== undefined ? "miss" : "fail"));
+        // 천천히 사라지기. 그 전에 화면을 한 번 더 누르면(멈춘 뒤 0.3초부터) 바로 사라진다
+        const clear = () => {
+          clearTimeout(r.hide); clearTimeout(r.gone);
+          document.removeEventListener("pointerdown", r.away, true);
+          root.classList.add("hidden");
+        };
+        const at = performance.now();
+        r.away = () => { if (performance.now() - at >= GAP_MS) clear(); };   // 누른 클릭은 막지 않아 선택지도 그대로 눌린다
+        document.addEventListener("pointerdown", r.away, true);
         r.hide = setTimeout(() => {
           root.classList.add("out");
-          r.gone = setTimeout(() => root.classList.add("hidden"), 400);
+          r.gone = setTimeout(clear, 400);
         }, SHOW_MS);
         finish();
       };

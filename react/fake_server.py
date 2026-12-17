@@ -18,6 +18,7 @@ def fake():
         "MODEL_NAME": "fake",
         "generate_answer": lambda messages, **k: "{}",
         "create_memory_session": lambda: "m",
+        "close_memory_session": lambda session: None,      # 다시 시작할 때 이전 게임을 닫는다
         "generate_action_result": lambda prompt: {"text": TEXT, "blocks": blocks, "stage_metrics": []},
         "get_handoff": lambda *a, **k: {},
     }
