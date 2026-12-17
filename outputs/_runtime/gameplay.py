@@ -3729,7 +3729,16 @@ class PlaySession:
             raise ValueError("엔딩 조건 목록에 없는 항목입니다.")
         kind, name = row["kind"], row["name"]
         effects = [{"flag": name}] if kind == "flag" else [{"give": name}] if kind == "item" else [{"var": name, "value": True}]
-        effects += [{"show": cid} for cid in row["cards"]]
+        # 이 플래그로 열리는 카드(req_flag)도 공개한다. 화면의 '결말 단서' 표시와 같은 기준이라 단서 탭에 금색으로 보인다
+        unlocked = [cid for cid, card in self.content.cards.items()
+                    if kind == "flag" and card.get("req_flag") == name and card.get("kind") in ("clue", "rumor", "npc")]
+        cards = list(dict.fromkeys(row["cards"] + unlocked))
+        # 카드는 그 방을 가 봤어야 열린다 (eligible). 실제 플레이에서도 그 방에서 얻는 단서라, 개발자 획득은 방문으로 적어 둔다
+        for cid in cards:
+            room = self.content.cards.get(cid, {}).get("room")
+            if room and room not in self.engine.s.visited:
+                self.engine.s.visited.add(room)
+        effects += [{"show": cid} for cid in cards]
         self.cancel_recommendations()
         self.engine.s.vars["developer_used"] = True
         self._record([Event("developer", f"개발자 단서 획득: {name}")] + self.engine._apply(effects, self.engine.hero))
