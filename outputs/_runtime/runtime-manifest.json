@@ -23,8 +23,8 @@
       "sha256": "d61b2783ed96f2c67dfde01c7738bb563b0317d8fe4f79327bcc0e49814c85a3"
     },
     "assets/game-interface.js": {
-      "bytes": 8712,
-      "sha256": "539c30a6f9e2e46dbb9eabbfb93f73bfe81f15b0a895466d30c82cf9cbf520eb"
+      "bytes": 8862,
+      "sha256": "155b774878e7e54c6a8b47b65b87091525a4a0b95a14e32d5f78c80c06b13541"
     },
     "assets/monsters/encounter-monsters.webp": {
       "bytes": 35632,
@@ -151,12 +151,12 @@
       "sha256": "ed4c06eb01f3ada48374d024972cc2740fc309861989b6b63d60c67349cb6817"
     },
     "game/social.py": {
-      "bytes": 6789,
-      "sha256": "d1943a4de9aba1b0702129d7c90cb74f7c2ae89098b7aa5e1cc0b52781439137"
+      "bytes": 6907,
+      "sha256": "dc54592ed5dc0e6d86e5446d665a1ca504e6e522f3a4eae6fa206ddcb6d9bc94"
     },
     "game/startup.py": {
-      "bytes": 4475,
-      "sha256": "3aaf17d55a32cba24f09e2ecca2b63e443e8a5b6b318b6bcd147bbba73801634"
+      "bytes": 4560,
+      "sha256": "ee3d8fc190207fc89b55ddefc5201bfcce17df7f0011433ea082fd7e606db317"
     },
     "game_ui.py": {
       "bytes": 159529,
@@ -179,8 +179,8 @@
       "sha256": "0e5d09fb8eff84c215b7c52a7ceefa034378abe251445d6f06b9f200fa1bd848"
     },
     "transaction_bindings.json": {
-      "bytes": 598,
-      "sha256": "16083341ec336a7103d4dac771683ef3cab6cc22e931f4a3458531163c241785"
+      "bytes": 619,
+      "sha256": "319ca912fd3238dc7818af76aef6607cb2ec27600654650da0b4f0d78ef01885"
     },
     "views.py": {
       "bytes": 47747,

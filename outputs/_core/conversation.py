@@ -894,6 +894,8 @@ def _build_current_action_messages(payload, speaker, contract, engine_result, hi
         rules = [row["규칙"] for row in _quest_status(payload) if "규칙" in row]
         if rules:
             instruction += " " + rules[0]
+    if npc_mode:
+        instruction += " " + NAME_REMINDER
     start = {"role": "system", "content": NPC_CONVERSATION_SYSTEM if npc_mode else OUTPUT_SYSTEM}
     context = {"role": "system", "content": "이번 한 차례의 쓰기 자료입니다. 대본이나 이전 발언이 아닙니다.\n" + _json_text(data)}
     turn = {"role": "system", "content": instruction}
@@ -915,6 +917,11 @@ def _same_place(rows, room):
             break
         kept.append(row)
     return list(reversed(kept))
+
+
+# NPC 대사 마지막 지시에 붙이는 한 줄. 앞쪽 긴 규칙 묶음보다 마지막에 읽은 지시를 더 잘 따르므로 한 번 더 짧게 둡니다.
+NAME_REMINDER = ("자료(카드·원문·대화 기록)에 이름이 없는 인물을 새로 만들어 말하지 않는다. "
+                 "이름 모를 사람은 '마을 사람'이라 하고, 모르는 것은 모른다고 한다.")
 
 
 def _quest_status(payload):
@@ -1275,6 +1282,8 @@ def build_messages(payload, history=None, npc_name=None, engine_result=None):
     start = {"role": "system", "content": system}
     context = {"role": "system", "content": "이번 응답의 참고 자료입니다. 등장인물의 발언이 아닙니다.\n" + _json_text(data)}
     turn = {"role": "system", "content": "이번 턴 계약\n" + model_contract["task"] + "\n" + _json_text(model_contract)}
+    if contract["mode"] == "npc_dialogue":
+        turn["content"] += "\n" + NAME_REMINDER
     current = {"role": "user", "content": payload["player_input"]}
     recent = _recent_messages(_history_before_current(payload, history), speaker_id=contract["speaker"]["speaker_id"])
     if contract["mode"] in {"scene_dialogue", "rule_explanation"}:
@@ -1396,9 +1405,14 @@ def build_npc_conversation_messages(payload, history, speaker, include_reference
     # 참고 자료를 먼저 주고 실제 대화를 이어 붙여 가장 최근 발언을 마지막에 둡니다.
     rows = _same_place(_history_before_current(local, history), (local.get("scene_context") or {}).get("room_id"))
     recent = _plain_npc_conversation(rows, identifier)
+    last = NAME_REMINDER
+    rules = [row["규칙"] for row in _quest_status(local) if "규칙" in row]
+    if rules:
+        last += " " + rules[0]
+    reminder = {"role": "system", "content": last}
     current = {"role": "user", "content": local["player_input"]}
-    messages = [start, context, *recent, current]
+    messages = [start, context, *recent, reminder, current]
     while recent and _prompt_characters(messages) > MAX_INPUT_CHARACTERS:
         recent.pop(0)
-        messages = [start, context, *recent, current]
+        messages = [start, context, *recent, reminder, current]
     return messages, actual_sources
