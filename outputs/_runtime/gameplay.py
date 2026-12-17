@@ -3620,6 +3620,31 @@ class PlaySession:
         self.refresh_suggestions()
         self.last_status = "시험 전투입니다. 정상 플레이의 조우 조건을 건너뛰었습니다."
 
+    def developer_monsters(self):
+        """개발자 패널 시험 전투에서 고를 수 있는 몬스터 (NPC 충돌용 몬스터는 뺌)."""
+        return [{"id": key, "name": row["name"], "hp": row["hp"], "ac": row["ac"], "cr": row.get("cr")}
+                for key, row in self.content.monsters.items() if not key.startswith("npc_")]
+
+    def developer_battle(self, monster, count):
+        """몬스터 종류·마릿수로 시험 조우를 만들어 지금 장소에서 바로 전투를 시작합니다.
+
+        조우 정의는 데이터 파일이 아니라 이 게임의 Content 복사본(메모리)에만 등록합니다.
+        다른 접속자의 게임에는 보이지 않습니다.
+        """
+        self.engine.require_developer()
+        if monster not in self.content.monsters or monster.startswith("npc_"):
+            raise ValueError("알 수 없는 몬스터입니다.")
+        if type(count) is not int or not 1 <= count <= 8:
+            raise ValueError("마릿수는 1~8 사이로 고르세요.")
+        room = self.engine.s.room
+        key = f"dev:{monster}:{count}:{room}"
+        if key not in self.content.encounters:
+            name = self.content.monsters[monster]["name"]
+            self.content.encounters[key] = {"name": f"시험 전투 · {name} {count}마리", "room": room,
+                "scene": self.content.rooms.get(room, {}).get("scene", 1), "level": 1,
+                "monsters": [{"monster": monster, "count": count}], "options": []}
+        self.developer_encounter(key)
+
     def _resolve_navigation_request(self, message, locations):
         """이동 대상·방향을 먼저 좁혀 엉뚱한 합법 행동으로 대체되는 일을 막습니다.
 

@@ -429,6 +429,8 @@ export default function App() {
     toggleDev,
     dice: (ev, quick) => diceRef.current.show(ev, quick, true),   // 그림만 (기록창·상태 그대로), 애니메이션 줄이기 설정 무시
     talk: name => devCall("/api/dev/talk", { name }, `[개발자] ${name}에게 바로 이동`),
+    battle: (monster, count) => devCall("/api/dev/battle", { monster, count }, `[개발자] 시험 전투 시작`),
+    engine: action => devCall("/api/dev/engine", { action }, action === "win" ? "[개발자] 전투 즉시 승리" : "[개발자] 완전 회복"),
     save: label => devCall("/api/dev/save", { label }, null),
     restore: id => devCall("/api/dev/restore", { id }, null),
   };
@@ -521,7 +523,7 @@ export default function App() {
       <Dice ref={diceRef} />
       <Modal box={modalBox} onClose={() => { g.modalOpen = false; setModalBox(null); }} />
       <Help ref={helpRef} />
-      <DevPanel ref={devRef} v={{ sid: g.sid, dev, story: g.mode === "story" }} on={devtools} />
+      <DevPanel ref={devRef} v={{ sid: g.sid, dev, story: g.mode === "story", combat: !!(data && data.combat) }} on={devtools} />
       <div id="hit-fx" aria-hidden="true" ref={fxRef}></div>
     </>
   );

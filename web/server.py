@@ -280,7 +280,8 @@ class BaeWeb:
                 room = card.get("room")
                 if room in game.content.rooms:
                     people.append({"name": name, "room": room, "room_name": game.content.room_name(room)})
-            return {"checkpoints": game.developer_checkpoints()[::-1], "npcs": people}   # 최근 것이 위로
+            return {"checkpoints": game.developer_checkpoints()[::-1], "npcs": people,   # 최근 것이 위로
+                    "monsters": game.developer_monsters()}
 
     def dev_save(self, body):
         """/api/dev/save: 이름을 붙여 지금 상태를 저장 (자동 저장과 따로 10개)."""
@@ -296,6 +297,26 @@ class BaeWeb:
             out = self.reply(body["sid"], game, (0, len(game.audit)))   # 글만 처음부터 (주사위·소리는 다시 안 냄)
             out["reset"] = True
             return out
+
+    def dev_battle(self, body):
+        """/api/dev/battle: 고른 몬스터·마릿수로 지금 장소에서 바로 시험 전투."""
+        self._developer_game(body["sid"])
+        return self._run(body["sid"], lambda game: game.developer_battle(body.get("monster") or "", body.get("count")))
+
+    def dev_engine(self, body):
+        """/api/dev/engine: 엔진 개발자 조작 하나 실행 (win: 전투 즉시 승리, heal: HP·자원 완전 회복)."""
+        method = {"win": "force_victory", "heal": "full_heal"}.get(body.get("action"))
+        if not method:
+            raise ValueError("알 수 없는 개발자 조작입니다.")
+        self._developer_game(body["sid"])
+
+        def op(game):
+            events = getattr(game.engine, method)()
+            game.pending = None
+            game._record(events)
+            game.refresh_suggestions()
+            game.last_status = "개발자 조작을 적용했습니다."
+        return self._run(body["sid"], op)
 
     def dev_talk(self, body):
         """/api/dev/talk: 고른 NPC가 있는 곳으로 바로 가서 말을 건다."""
@@ -426,7 +447,7 @@ class BaeWeb:
 
     def snapshot(self, game):
         """화면이 그리는 상태 전체. web/app.js renderState()가 읽는다 (우리 서버와 같은 모양 + 추가 칸)."""
-        e, c = game.engine, self.content
+        e, c = game.engine, game.content            # 게임별 자료 복사본 (개발자 시험 전투처럼 그 게임에만 있는 조우도 읽힘)
         s, h = e.s, e.hero
         clues = []
         for cid in e.player_known_cards(h.id):
@@ -593,7 +614,8 @@ def make_handler(web, web_dir=None):
                          "/api/free": web.free, "/api/suggest": web.suggest, "/api/talk": web.talk,
                          "/api/developer": web.developer, "/api/retry": web.retry,
                          "/api/dev/info": web.dev_info, "/api/dev/save": web.dev_save,
-                         "/api/dev/restore": web.dev_restore, "/api/dev/talk": web.dev_talk}.get(url.path)
+                         "/api/dev/restore": web.dev_restore, "/api/dev/talk": web.dev_talk,
+                         "/api/dev/battle": web.dev_battle, "/api/dev/engine": web.dev_engine}.get(url.path)
                 if not route:
                     return self._send(404, {"error": "not found"})
                 return self._send(200, route(body))

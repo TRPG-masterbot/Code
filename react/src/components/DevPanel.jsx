@@ -1,4 +1,4 @@
-// 개발자 도구 (톱니바퀴): 개발자 모드, 대화·진단 복사, 주사위 그림 미리보기, NPC와 바로 대화, 체크포인트 저장·되돌리기
+// 개발자 도구 (톱니바퀴): 개발자 모드, 대화·진단 복사, 주사위 그림 미리보기, 시험 전투, NPC와 바로 대화, 체크포인트 저장·되돌리기
 // 게임 상태를 바꾸는 조작(대화·저장·되돌리기)은 서버가 개발자 모드일 때만 받는다. 주사위 미리보기는 그림만 띄운다
 import { useImperativeHandle, useRef, useState } from "react";
 import { api } from "../lib.js";
@@ -10,7 +10,11 @@ const DICE = [
   ["실패", "브란의 지혜(통찰) 판정", { roll: 6, mod: 0, total: 6, dc: 15, success: false }],
   ["이점 성공", "브란의 민첩(은신) 판정", { roll: 17, rolls: [17, 4], mod: 2, total: 19, dc: 15, success: true }],
   ["불리점 실패", "브란의 매력(설득) 판정", { roll: 5, rolls: [14, 5], mod: 1, total: 6, dc: 15, success: false }],
+  // 대성공·대실패: 능력 판정에는 규칙상 없다 (20도 DC 미만이면 실패) → 판정은 20·1이 나온 모양만 본다
+  ["대성공 (판정 20)", "브란의 근력(운동) 판정", { roll: 20, mod: 3, total: 23, dc: 15, success: true }],
+  ["대실패 (판정 1)", "브란의 근력(운동) 판정", { roll: 1, mod: 3, total: 4, dc: 15, success: false }],
   ["치명타", "브란의 롱소드 공격", { roll: 20, mod: 5, total: 25, ac: 13, hit: true, crit: true }, true],
+  ["대실패 (공격 1)", "브란의 롱소드 공격", { roll: 1, mod: 5, total: 6, ac: 13, hit: false }, true],   // 공격의 1은 무조건 빗나감
   ["명중", "브란의 롱소드 공격", { roll: 12, mod: 5, total: 17, ac: 13, hit: true }, true],
   ["빗나감", "브란의 롱소드 공격", { roll: 3, mod: 5, total: 8, ac: 13, hit: false }, true],
 ];
@@ -39,12 +43,14 @@ function CopyButton({ id, title, label, url, fileName, unit, sid }) {
 
 // 패널 본체. 부모가 ref.current.open(누른 버튼)으로 연다
 // 모달(showModal)이 아닌 보통 창(show) + 뒤 가림막: 주사위 연출(z-index 30)이 패널(25) 위에서 굴러가게 하려고
-// v: { sid, dev, story }, on: { toggleDev, dice(데이터), talk(이름), save(이름), restore(id) } — on 함수는 서버 응답을 그린 뒤 끝난다
+// v: { sid, dev, story, combat }, on: { toggleDev, dice(데이터), battle(몬스터, 마릿수), engine(win|heal), talk(이름), save(이름), restore(id) } — on 함수는 서버 응답을 그린 뒤 끝난다
 export default function DevPanel({ ref, v, on }) {
   const dialog = useRef(null), opener = useRef(null);
   const [info, setInfo] = useState(null);       // { checkpoints, npcs } 또는 { error }
   const [label, setLabel] = useState("");
   const [shown, setShown] = useState(false);    // 열림 (뒤 가림막 표시용)
+  const [monster, setMonster] = useState("");   // 시험 전투: 고른 몬스터 id (비어 있으면 목록 첫 번째)
+  const [count, setCount] = useState(1);
 
   // 체크포인트·NPC 목록 다시 받기 (개발자 모드가 꺼져 있으면 서버가 거절 → 안내만)
   async function reload() {
@@ -104,6 +110,27 @@ export default function DevPanel({ ref, v, on }) {
         <div className="dev-row">
           {DICE.map(([name, text, data, quick]) => <button key={name} className="btn ghost small" title={quick ? "전투 굴림 (바로 짧게)" : "판정 굴림 (주사위를 눌러 굴림)"} onClick={() => on.dice({ kind: "check", text: text + ": 미리보기", data }, !!quick)}>{name}{quick ? <small> · 전투</small> : null}</button>)}
         </div>
+      </section>
+
+      <section>
+        <h3>시험 전투 <small>몬스터 → 마릿수를 골라 지금 장소에서 바로 전투 (조우 조건 건너뜀)</small></h3>
+        {ready ? <>
+          <div className="dev-row">
+            <select className="dev-input" value={monster || (info.monsters[0] || {}).id || ""} onChange={e => setMonster(e.target.value)}>
+              {info.monsters.map(m => <option key={m.id} value={m.id}>{m.name} · HP {m.hp} · AC {m.ac} · CR {m.cr}</option>)}
+            </select>
+            <select className="dev-count" value={count} onChange={e => setCount(Number(e.target.value))}>
+              {[1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n}마리</option>)}
+            </select>
+            <button className="btn small primary" disabled={v.combat}
+              onClick={() => after(() => on.battle(monster || info.monsters[0].id, count))}>전투 시작</button>
+          </div>
+          <div className="dev-row dev-gap">
+            <button className="btn ghost small" disabled={!v.combat} onClick={() => after(() => on.engine("win"))}>전투 즉시 승리</button>
+            <button className="btn ghost small" onClick={() => after(() => on.engine("heal"))}>HP·자원 완전 회복</button>
+            <span className="dev-note">{v.combat ? "전투 중: 이동·대화 전에 즉시 승리로 끝내세요" : "쓰러졌거나 자원이 바닥나면 먼저 완전 회복"}</span>
+          </div>
+        </> : <p className="dev-note">{info ? info.error : "불러오는 중…"}</p>}
       </section>
 
       <section>
