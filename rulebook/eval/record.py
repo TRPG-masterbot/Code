@@ -137,6 +137,31 @@ def gpumemory():                    # 지금 GPU 메모리 사용량 (MB, GPU가
     return int(out.splitlines()[0])
 
 
+def settings():                     # 이번 평가의 룰북 설정 전체 (config의 대문자 값, 키 이름만 있는 KEY_NAME 포함) → JSON 글
+    values = {}
+    for key in dir(config):
+        if key.isupper():
+            values[key] = getattr(config, key)
+    values["EMBED_MODEL"] = base.EMBED_MODEL        # 임베딩 모델은 common/config.py에 있음
+    return json.dumps(values, ensure_ascii=False, default=str)
+
+
+def commit():                       # 지금 코드의 커밋 번호 (+ 커밋 안 한 수정이 있으면 "+수정"), git이 없으면 None
+    here = os.path.dirname(os.path.abspath(__file__))
+    try:
+        out = subprocess.run(["git", "-C", here, "rev-parse", "--short", "HEAD"],
+                             capture_output=True, text=True).stdout.strip()
+        dirty = subprocess.run(["git", "-C", here, "status", "--porcelain", "--", ".."],
+                               capture_output=True, text=True).stdout.strip()
+    except FileNotFoundError:
+        return None
+    if not out:
+        return None
+    if dirty:
+        return out + "+수정"
+    return out
+
+
 def gpuname():                      # GPU 종류 (T4·L4 시간이 섞이지 않게, GPU가 없으면 None)
     try:
         out = subprocess.run(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
@@ -231,7 +256,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "메모": note,
         "질문 세트": config.DEV_NAME,                 # 개발셋·테스트 세트 기록이 섞이지 않게
         "청크": config.CHUNK_NAME,
-        "모델": base.GEN_MODEL,
+        "모델": config.GEMINI_MODEL if config.LLM == "gemini" else base.GEN_MODEL,
         "GPU": gpuname(),
         "1등": top1, "3등 안": top3, "5등 안": top5, "MRR": round(mrr, 3),
         "정답 근거": normal["정답 근거"], "다른 근거": normal["다른 근거"], "거절": normal["거절"],
@@ -252,6 +277,8 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "질문당 입력 토큰": round(sum(v for k, v in llm.TOKENS.items() if k.endswith(" 입력")) / len(devset)),
         "질문당 출력 토큰": round(sum(v for k, v in llm.TOKENS.items() if k.endswith(" 출력")) / len(devset)),
         "GPU MB": gpumemory(),
+        "커밋": commit(),                                  # 이 점수를 낸 코드
+        "설정": settings(),                                # 이 점수를 낸 설정 전체 (JSON)
     }
 
     # 출력 (예전 실험1과 같은 모양)

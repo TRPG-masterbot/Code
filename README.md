@@ -36,7 +36,8 @@ rulebook/            룰북 RAG
   verify.py          근거 검증
   retry.py           재시도 검색 (가상 근거 글)
   graph.py           LangGraph 최종 함수 evidence(question)
-  record.py          개발셋 평가·기록
+  eval/              평가 전용 (게임 실행엔 안 씀): record.py 개발셋 평가·기록 · exam.py 테스트 세트
+  DECISIONS.md       설정별 채택·기각 이유
   lab.ipynb          룰북 실험 노트북
 scenario/            시나리오 RAG
   cards.py           카드 가져오기
