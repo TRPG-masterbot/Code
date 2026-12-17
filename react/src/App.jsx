@@ -427,7 +427,7 @@ export default function App() {
   }
   const devtools = {
     toggleDev,
-    dice: (ev, quick) => diceRef.current.show(ev, quick),   // 그림만 (기록창·상태 그대로)
+    dice: (ev, quick) => diceRef.current.show(ev, quick, true),   // 그림만 (기록창·상태 그대로), 애니메이션 줄이기 설정 무시
     talk: name => devCall("/api/dev/talk", { name }, `[개발자] ${name}에게 바로 이동`),
     save: label => devCall("/api/dev/save", { label }, null),
     restore: id => devCall("/api/dev/restore", { id }, null),
@@ -444,7 +444,7 @@ export default function App() {
   useEffect(() => {
     // 키보드: 목록 왼쪽 키(1~9, 그다음 a~z)를 누르면 그 선택지를 고른다
     const onKey = e => {
-      if ((helpRef.current && helpRef.current.isOpen) || g.screen !== "game" || e.target.tagName === "INPUT" || g.modalOpen) return;
+      if ((helpRef.current && helpRef.current.isOpen) || (devRef.current && devRef.current.isOpen) || g.screen !== "game" || e.target.tagName === "INPUT" || g.modalOpen) return;
       const at = e.key.length === 1 ? CHOICE_KEYS.indexOf(e.key.toLowerCase()) : -1;
       if (at < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
       const hit = (g.numbered || [])[at];

@@ -211,7 +211,8 @@ export function Dice({ ref }) {
 
   useImperativeHandle(ref, () => ({
     // 굴림 연출 시작. 멈춰서 결과가 보이는 순간 끝나는 Promise를 돌려준다
-    show(ev, quick = false) {
+    // full: 개발자 미리보기용. 컴퓨터의 '애니메이션 줄이기' 설정이 켜져 있어도 굴리는 연출을 그대로 보여 준다
+    show(ev, quick = false, full = false) {
       const d = ev.data, root = rootRef.current, stage = stageRef.current, text = textRef.current;
       const roll = d.roll ?? (d.rolls ? d.rolls[0] : "?");
       const ok = d.success ?? d.hit;
@@ -237,7 +238,7 @@ export function Dice({ ref }) {
       const used = faces.indexOf(roll);
       const w = window.innerWidth, h = window.innerHeight;
       // 컴퓨터의 "애니메이션 줄이기" 설정이 켜져 있으면 날아오지 않고 제자리에서 잠깐 멈춘다
-      const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const still = !full && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const tray = !quick && !still;   // 판정 틀 + 눌러서 굴리기
       const ms = still ? 600 : quick ? QUICK_MS : DICE_ROLL_MS;
       const a = quick ? Math.min(60, w * 0.14) : Math.min(92, w * 0.22);   // 주사위 한 변의 길이

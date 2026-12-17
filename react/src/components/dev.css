@@ -16,3 +16,6 @@
 .dev-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #4d6f6540; }
 .dev-list li.manual span { color: #f1cf93; }
 #btn-devtools.dev { border-color: rgba(214,64,52,.9); box-shadow: 0 0 12px rgba(214,64,52,.45); }   /* 개발자 모드가 켜져 있으면 톱니바퀴도 붉게 */
+/* 보통 창으로 열기 때문에 위치·겹침 순서를 직접 정한다: 가림막 24 < 패널 25 < 주사위 30 */
+.dev-panel[open] { position: fixed; inset: 0; margin: auto; height: fit-content; z-index: 25; }
+.dev-backdrop { position: fixed; inset: 0; z-index: 24; background: #020708d9; backdrop-filter: blur(3px); }

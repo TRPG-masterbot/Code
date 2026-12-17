@@ -38,11 +38,13 @@ function CopyButton({ id, title, label, url, fileName, unit, sid }) {
 }
 
 // 패널 본체. 부모가 ref.current.open(누른 버튼)으로 연다
+// 모달(showModal)이 아닌 보통 창(show) + 뒤 가림막: 주사위 연출(z-index 30)이 패널(25) 위에서 굴러가게 하려고
 // v: { sid, dev, story }, on: { toggleDev, dice(데이터), talk(이름), save(이름), restore(id) } — on 함수는 서버 응답을 그린 뒤 끝난다
 export default function DevPanel({ ref, v, on }) {
   const dialog = useRef(null), opener = useRef(null);
   const [info, setInfo] = useState(null);       // { checkpoints, npcs } 또는 { error }
   const [label, setLabel] = useState("");
+  const [shown, setShown] = useState(false);    // 열림 (뒤 가림막 표시용)
 
   // 체크포인트·NPC 목록 다시 받기 (개발자 모드가 꺼져 있으면 서버가 거절 → 안내만)
   async function reload() {
@@ -52,12 +54,19 @@ export default function DevPanel({ ref, v, on }) {
   }
 
   useImperativeHandle(ref, () => ({
-    open(button) { opener.current = button; reload(); if (!dialog.current.open) dialog.current.showModal(); },
+    open(button) {
+      opener.current = button; reload();
+      if (!dialog.current.open) { dialog.current.show(); setShown(true); }
+      dialog.current.querySelector("button").focus();
+    },
+    get isOpen() { return !!(dialog.current && dialog.current.open); },
   }));
 
   // 닫은 뒤 실행 (주사위·대화 연출이 패널에 가리지 않게)
   function close() { if (dialog.current.open) dialog.current.close(); }
-  function closed() { if (opener.current && opener.current.isConnected) opener.current.focus(); }
+  function closed() { setShown(false); if (opener.current && opener.current.isConnected) opener.current.focus(); }
+  // Esc로 닫기 (보통 창은 브라우저가 Esc를 처리하지 않는다). 다른 키는 게임 단축키로 번지지 않게 막는다
+  function keys(e) { e.stopPropagation(); if (e.key === "Escape") close(); }
   async function after(fn) { close(); await fn(); }
 
   // 개발자 모드 켜기/끄기 후 목록 갱신
@@ -68,7 +77,9 @@ export default function DevPanel({ ref, v, on }) {
 
   const ready = info && !info.error;
   return (
-    <dialog id="dev-dialog" className="help-dialog dev-panel" aria-labelledby="dev-title" ref={dialog} onClose={closed} onKeyDown={e => e.stopPropagation()}>
+    <>
+    {shown ? <div className="dev-backdrop" onClick={close}></div> : null}
+    <dialog id="dev-dialog" className="help-dialog dev-panel" aria-labelledby="dev-title" ref={dialog} onClose={closed} onKeyDown={keys}>
       <div className="help-head"><h2 id="dev-title">개발자 도구</h2><button className="btn ghost small" type="button" onClick={close}>닫기</button></div>
 
       <section>
@@ -89,9 +100,9 @@ export default function DevPanel({ ref, v, on }) {
       </section>
 
       <section>
-        <h3>주사위 미리보기 <small>그림만, 게임 상태는 안 바뀜</small></h3>
+        <h3>주사위 미리보기 <small>패널 위에서 굴림 · 그림만, 게임 상태는 안 바뀜 · 컴퓨터의 '애니메이션 줄이기'와 상관없이 끝까지 굴림</small></h3>
         <div className="dev-row">
-          {DICE.map(([name, text, data, quick]) => <button key={name} className="btn ghost small" title={quick ? "전투 굴림 (바로 짧게)" : "판정 굴림 (주사위를 눌러 굴림)"} onClick={() => after(() => on.dice({ kind: "check", text: text + ": 미리보기", data }, !!quick))}>{name}{quick ? <small> · 전투</small> : null}</button>)}
+          {DICE.map(([name, text, data, quick]) => <button key={name} className="btn ghost small" title={quick ? "전투 굴림 (바로 짧게)" : "판정 굴림 (주사위를 눌러 굴림)"} onClick={() => on.dice({ kind: "check", text: text + ": 미리보기", data }, !!quick)}>{name}{quick ? <small> · 전투</small> : null}</button>)}
         </div>
       </section>
 
@@ -121,5 +132,6 @@ export default function DevPanel({ ref, v, on }) {
         </> : <p className="dev-note">{info ? info.error : "불러오는 중…"}</p>}
       </section>
     </dialog>
+    </>
   );
 }
