@@ -11,7 +11,7 @@ from diagnostic_export import current_stage
 def diagnostics_metadata():
     """복사·비교 기록에 필요한 실행 정보만 반환합니다. 주소·환경 변수는 포함하지 않습니다."""
     backend = output_model
-    return {"backend": "Ollama", "output_version": OUTPUT_VERSION, "model": getattr(backend, "model", MODEL_NAME),
+    return {"backend": "Gemini" if LLM == "gemini" else "Ollama", "output_version": OUTPUT_VERSION, "model": getattr(backend, "model", MODEL_NAME),
         "model_digest": getattr(backend, "digest", None),
         "model_details": deepcopy(getattr(backend, "details", {})),
         "quantization": (getattr(backend, "details", {}) or {}).get("quantization_level"),

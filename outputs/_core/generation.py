@@ -1610,15 +1610,21 @@ def generation_for_display(result):
 
 
 def load_output_model(pull=False):
-    """설치된 Ollama 모델을 확인합니다. pull=True일 때만 내려받습니다."""
-    global output_model
+    """본문 모델을 준비합니다. LLM="gemini"면 Gemini(키 확인), 아니면 설치된 Ollama 모델 (pull=True일 때만 내려받음)."""
+    global output_model, MODEL_NAME
     from ollama_backend import OllamaBackend
+    from gemini_backend import GeminiBackend
+    if LLM == "gemini":
+        MODEL_NAME = GEMINI_MODEL
     started = time.perf_counter()
     current_stage("lock_wait", detail="모델 연결 잠금 대기", model=MODEL_NAME)
     with generation_lock:
         if output_model is None:
-            backend = OllamaBackend(MODEL_NAME, OLLAMA_BASE_URL,
-                keep_alive=OLLAMA_KEEP_ALIVE, num_ctx=OLLAMA_NUM_CTX)
+            if LLM == "gemini":
+                backend = GeminiBackend(GEMINI_MODEL, think=THINK, num_ctx=OLLAMA_NUM_CTX)
+            else:
+                backend = OllamaBackend(MODEL_NAME, OLLAMA_BASE_URL,
+                    keep_alive=OLLAMA_KEEP_ALIVE, num_ctx=OLLAMA_NUM_CTX)
             current_stage("model_loading", detail="설치된 모델 정보 확인", model=MODEL_NAME, pull=pull)
             try:
                 backend.prepare(pull=pull)

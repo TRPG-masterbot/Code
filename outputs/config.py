@@ -7,7 +7,7 @@ import importlib
 OUTPUT_VERSION = "output-installed-gear-combat-help-r19-20261216"
 BASELINE_VERSION = "output-structural-fixes-20261207"
 LAST_MODIFIED_KST = "2026-12-16 17:07"
-RUNTIME_MANIFEST_SHA256 = "e77015f8e9fbd2ded26bac5414c3d9b06b851073c65cec5f2629623562689090"
+RUNTIME_MANIFEST_SHA256 = "14a03e979c6c18b7e1417490c26fddf00994e2299611f8d6a169f6d66e5f0c22"
 
 # 팀 공통 코드에 없는 출력 설정입니다. 새 모델을 설치하거나 GPU를 변경하지 않습니다.
 DEFAULTS = {
@@ -21,6 +21,10 @@ DEFAULTS = {
     "TEMPERATURE": .7,
     "TOP_P": .8,
     "TOP_K": 20,
+    # 12-17 본문 생성 모델: "gemini"(상용, GPU 필요 없음, 키는 준비 때 한 번 입력) 또는 "ollama"(GEN_MODEL, 키 없이 무료)
+    "LLM": "gemini",
+    "GEMINI_MODEL": "gemini-3.1-flash-lite",   # 룰북 실험40~41에서 고른 모델 (버전 박힌 이름)
+    "THINK": "minimal",                        # 생각 정도: Gemini 3 이후는 끌 수 없어 최소로
 }
 _NAMESPACE_NAMES = {"GEN_MODEL": "MODEL_NAME", "OLLAMA_URL": "OLLAMA_BASE_URL", "NUM_CTX": "OLLAMA_NUM_CTX"}
 
@@ -63,6 +67,8 @@ def resolve(overrides=None):
         raise ValueError("DO_SAMPLE은 True 또는 False여야 합니다.")
     if not 1 <= values["SUGGESTION_COUNT"] <= 3:
         raise ValueError("SUGGESTION_COUNT는 1~3이어야 합니다.")
+    if values["LLM"] not in ("gemini", "ollama"):
+        raise ValueError('LLM은 "gemini" 또는 "ollama"여야 합니다.')
     if not isinstance(values["OLLAMA_KEEP_ALIVE"], str) or not values["OLLAMA_KEEP_ALIVE"].strip():
         raise ValueError("OLLAMA_KEEP_ALIVE에 유지 시간을 지정하세요.")
     for key in ("TEMPERATURE", "TOP_P"):

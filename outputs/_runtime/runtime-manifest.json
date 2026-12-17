@@ -166,6 +166,10 @@
       "bytes": 338485,
       "sha256": "8f812c18b1b217d3d0f8764438a698e1845fc144c56fcc475c0fea546887da7a"
     },
+    "gemini_backend.py": {
+      "bytes": 6865,
+      "sha256": "2f7079977d3abb25a18199360cbbb3ffa07ec23fae5e12029586dd1e19ad2e51"
+    },
     "ollama_backend.py": {
       "bytes": 11204,
       "sha256": "13ba10c54b436e05cdd1dbcfadef8362d364861149fca7d799b0388ad6640cb2"
