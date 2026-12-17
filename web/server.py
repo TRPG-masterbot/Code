@@ -81,6 +81,30 @@ def _title(text, fallback):
     return head[:24] if head else fallback
 
 
+def _flags(cond, out):
+    """조건 묶음(all·any 중첩)에서 꼭 있어야 하는 flag 이름을 모은다. not 안쪽은 '없어야 하는' 조건이라 뺀다."""
+    if isinstance(cond, list):
+        for row in cond:
+            _flags(row, out)
+    elif isinstance(cond, dict):
+        if "flag" in cond:
+            out.add(cond["flag"])
+        for key, value in cond.items():
+            if key != "not":
+                _flags(value, out)
+    return out
+
+
+def _ending_flags(content):
+    """결말 행동(출처에 결말 카드가 있는 행동)의 조건에 들어 있는 flag들. 이 flag로 열리는 단서를 '결말 단서'로 표시한다."""
+    flags = set()
+    for row in content.choices.values():
+        cards = (row.get("source") or {}).get("cards") or []
+        if any(content.cards.get(cid, {}).get("kind") == "ending" for cid in cards):
+            _flags(row.get("requires"), flags)
+    return flags
+
+
 def _resources_ko(r):
     names = {"second_wind": "숨 고르기 (체력 회복)", "action_surge": "행동 연쇄", "channel_divinity": "신성 전달",
              "arcane_recovery": "비전 회복"}
@@ -122,6 +146,7 @@ class BaeWeb:
     def __init__(self, sessions):
         self.sessions = sessions
         self.content = sessions.content
+        self.ending_flags = _ending_flags(self.content)   # 결말 단서 표시용 (한 번만 계산)
 
     # ------------------------------------------------------------ 메타
     def meta(self):
@@ -367,7 +392,8 @@ class BaeWeb:
             if card["kind"] in ("clue", "rumor", "npc"):
                 text = e._view_text(cid)[0]
                 clues.append({"id": cid, "kind": card["kind"], "label": _title(text, card["label"]), "text": text,
-                              "room": c.room_name(card["room"]) if card["room"] else ""})
+                              "room": c.room_name(card["room"]) if card["room"] else "",
+                              "ending": card.get("req_flag") in self.ending_flags})
         progress = [FLAG_KO[f] for f in sorted(s.flags) if f in FLAG_KO] + [VAR_KO[k] for k in VAR_KO if s.vars.get(k)]
         combat = None
         if s.combat:

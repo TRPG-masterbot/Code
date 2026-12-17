@@ -254,7 +254,11 @@ export default function App() {
 
     if (checks.length) {                            // 주사위가 멈추면 (건너뛰면 그만큼 빨리) 결과
       const fight = !!((prev && prev.combat) || (r.state && r.state.combat));   // 전투 중엔 작고 짧게 (턴마다 굴리니까)
-      return diceRef.current.show(checks[checks.length - 1], fight).then(() => { reveal(); hits(fight ? 200 : 500); });
+      // 장면이 바뀌거나 끝나는 판정이면 결과를 본 뒤(사라지거나 한 번 더 누른 뒤)에 챕터·결말·게임 오버 화면을 띄운다
+      const big = !!(prev && r.state && (r.state.scene > prev.scene || r.state.ended));
+      return diceRef.current.show(checks[checks.length - 1], fight)
+        .then(() => big ? diceRef.current.gone() : null)
+        .then(() => { reveal(); hits(fight ? 200 : 500); });
     }
     reveal();
     sfx.forEach((s, i) => setTimeout(() => Sound.sfx(s), i * 120));

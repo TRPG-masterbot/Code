@@ -68,7 +68,7 @@ export function Dice({ ref }) {
 
       // 이전 연출이 남아 있으면 정리
       const prev = run.current;
-      if (prev) { prev.anims.forEach(a => a.cancel()); clearTimeout(prev.tick); clearTimeout(prev.hide); clearTimeout(prev.gone); document.removeEventListener("pointerdown", prev.away, true); if (!prev.done) { prev.done = true; prev.finish(); } }
+      if (prev) { prev.anims.forEach(a => a.cancel()); clearTimeout(prev.tick); clearTimeout(prev.hide); clearTimeout(prev.gone); document.removeEventListener("pointerdown", prev.away, true); if (!prev.done) { prev.done = true; prev.finish(); } prev.left(); }
 
       // 굴릴 주사위: 이점·불리점이면 2개 (쓰인 값 하나만 밝게), 아니면 1개
       const faces = d.rolls && d.rolls.length > 1 ? d.rolls : [roll];
@@ -92,7 +92,7 @@ export function Dice({ ref }) {
       text.innerHTML = `<div class="res rolling-txt">굴리는 중… <small>(화면을 누르면 건너뜀)</small></div>`;
       text.classList.remove("show");
       root.classList.remove("hidden", "out", "settled");
-      root.classList.toggle("quick", quick);
+      root.classList.toggle("fight", quick);   // 클래스 이름 quick은 style.css(.quick div)와 겹쳐서 안 씀
       root.classList.add("rolling");
       Sound.sfx("dice");
 
@@ -110,7 +110,8 @@ export function Dice({ ref }) {
 
       let finish;
       const done = new Promise(resolve => { finish = resolve; });
-      const r = { anims, done: false, finish, tick: null, hide: null, gone: null, away: null };
+      const r = { anims, done: false, finish, tick: null, hide: null, gone: null, away: null, left: null };
+      r.leftP = new Promise(resolve => { r.left = resolve; });   // 결과까지 사라진 순간
       run.current = r;
 
       // 굴러가는 동안 숫자가 바뀐다. 멈출 때가 가까울수록 천천히
@@ -142,6 +143,7 @@ export function Dice({ ref }) {
           clearTimeout(r.hide); clearTimeout(r.gone);
           document.removeEventListener("pointerdown", r.away, true);
           root.classList.add("hidden");
+          r.left();
         };
         const at = performance.now();
         r.away = () => { if (performance.now() - at >= GAP_MS) clear(); };   // 누른 클릭은 막지 않아 선택지도 그대로 눌린다
@@ -154,6 +156,10 @@ export function Dice({ ref }) {
       };
       Promise.all(anims.map(a => a.finished)).then(settle, () => {});
       return done;
+    },
+    // 결과 글까지 사라질 때 끝나는 Promise (챕터 화면이 결과를 덮지 않게 기다릴 때)
+    gone() {
+      return run.current ? run.current.leftP : Promise.resolve();
     },
   }), []);
 
