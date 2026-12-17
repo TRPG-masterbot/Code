@@ -561,6 +561,36 @@
       }
     },
     {
+      "id": "sl_attack",
+      "room": "shaft_lower",
+      "label": "횃불을 든 채 비명 버섯을 먼저 공격한다",
+      "requires": {
+        "not": {
+          "var": "shrieker_resolved"
+        }
+      },
+      "effects": [
+        {
+          "var": "shrieker_resolved",
+          "value": true
+        },
+        {
+          "var": "shrieker_alerted",
+          "value": true
+        },
+        {
+          "say": "횃불 빛이 닿자 버섯들이 귀를 찢는 비명을 지른다. 소리는 수직갱 아래로 길게 울려 퍼진다."
+        },
+        {
+          "combat": "shriekers"
+        }
+      ],
+      "source": {
+        "type": "original",
+        "ref": "scn-s2-monster-shrieker (빛이나 움직임을 감지하면 비명, SRD p.283 비명 버섯은 공격 수단 없음). 먼저 공격해도 비명은 울린다 [보완]"
+      }
+    },
+    {
       "id": "sl_scratches",
       "room": "shaft_lower",
       "label": "아래쪽 암반의 긁힌 자국을 살핀다",

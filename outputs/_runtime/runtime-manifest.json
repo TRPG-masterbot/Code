@@ -51,8 +51,8 @@
       "sha256": "437e0af009a6f6d6b38e316b7d029039c9fb261e6297749edc557ba1628211ac"
     },
     "campaign.py": {
-      "bytes": 120590,
-      "sha256": "f004971023ee2039546eb4aeb70baf37fba327cb82d57452f9dddf5433bad481"
+      "bytes": 121091,
+      "sha256": "4fd2c9007a82cb60cac488d4de19d400893a0013dacd553aa8058d8d7d44c997"
     },
     "campaign_data/scene3.json": {
       "bytes": 35761,
@@ -123,8 +123,8 @@
       "sha256": "afd7e80f2445cd94dad93fb2c6127798179423f90789280e6efb3bf9ca4b5a61"
     },
     "game/data/scene2.json": {
-      "bytes": 19624,
-      "sha256": "19715dd5b5cf4aec3c1ab4b638f7d8115844345d5c628602ee5a3fc39e24e7b1"
+      "bytes": 20535,
+      "sha256": "3a4941b4f416ee6a75687871299239a5ca5afd3fca97bb305be852e309610014"
     },
     "game/data/starting_equipment.json": {
       "bytes": 8016,

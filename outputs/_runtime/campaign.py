@@ -764,6 +764,10 @@ def extend_campaign(content, *, chapter_source=None):
            requires={"var": "armor_ritual_seen"}, check={"ability": "int", "skill": "history", "dc": 13}, once=True,
            success=[_flag("armor_calmed"), _flag("armor_resolved"), {"say": "갑옷이 천천히 무릎을 꿇고 움직임을 멈춘다."}],
            failure=[{"combat": "armor", "on_victory": [_flag("armor_resolved")], "on_peace": [_flag("armor_resolved")]}])
+    choice("ext_armor_attack", "armor_corner", "기록물에 손대지 않고 구석의 갑옷을 먼저 공격한다", ["scn-s4-monster-armor"],
+           requires={"not": {"flag": "armor_resolved"}},
+           effects=[{"say": "무기가 판금에 부딪히자 투구 안쪽에서 푸르스름한 빛이 번쩍인다. 갑옷이 삐걱이며 벽에서 떨어져 나온다!"},
+                    {"combat": "armor", "on_victory": [_flag("armor_resolved")], "on_peace": [_flag("armor_resolved")]}])
     choice("ext_ledger_read", "scriptorium_shelves", "살아남은 장부와 평면도를 읽는다", ["scn-s4-clue-ledger", "scn-g-shelves-more"],
            once=True, effects=[{"show": "scn-s4-clue-ledger"}, {"show": "scn-g-shelves-more"}])
     choice("ext_diary_find", "scriptorium_shelves", "서가 아래 밀랍 병을 찾는다", ["scn-v8-diary-find"],
