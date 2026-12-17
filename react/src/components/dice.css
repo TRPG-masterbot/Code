@@ -29,4 +29,11 @@
 .dt-text.show { animation: rise .25s ease both; }
 .dt-text small { color: var(--ink-dim); font-size: 12px; }
 
+/* 전투 주사위(quick): 작게, 화면은 어둡게 하지 않고, 결과 글도 작게 */
+.dice-throw.quick.rolling, .dice-throw.quick.settled { background: none; }
+.dice-throw.quick .dt-die { width: clamp(46px, 12vw, 60px); height: clamp(46px, 12vw, 60px); }
+.dice-throw.quick .dt-die span { font-size: clamp(16px, 4vw, 20px); }
+.dice-throw.quick .dt-text { top: calc(42% + clamp(40px, 10vw, 52px)); padding: 6px 12px; font-size: 14px; }
+.dice-throw.quick .dt-text small { display: none; }
+
 @media (prefers-reduced-motion: reduce) { .dt-die img, .dt-die span { animation: none !important; } }

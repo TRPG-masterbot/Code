@@ -6,6 +6,8 @@ import "./dice.css";
 
 const Sound = window.Sound;
 const SHOW_MS = 2400;   // 멈춘 뒤 결과를 보여 주는 시간
+const QUICK_MS = 650;   // 전투 주사위: 구르는 시간 (턴마다 굴리니 짧게)
+const QUICK_SHOW = 1100; // 전투 주사위: 결과를 보여 주는 시간
 const GAP_MS = 300;     // 멈춘 뒤 이만큼 지나야 다음 클릭으로 지운다 (더블클릭 한 번에 결과까지 지워지지 않게)
 
 // a~b 사이 무작위 수
@@ -40,7 +42,8 @@ function origin(w, h) {
 
 // 주사위 연출: 화면 밖에서 던져져 가운데쯤 흩어져 떨어지고, 데구르르 구르다 멈추며 결과 숫자가 나온다.
 // 숫자는 엔진이 굴린 값(ev.data)을 그대로 보여 준다 — 여기서 다시 굴리지 않는다.
-// 굴러가는 중 화면을 누르면 바로 멈추고 결과만 보인다. 부모는 ref.current.show(ev)로 부르고, 멈춘 순간 끝나는 Promise를 받는다
+// 굴러가는 중 화면을 누르면 바로 멈추고 결과만 보인다. 부모는 ref.current.show(ev, quick)로 부르고, 멈춘 순간 끝나는 Promise를 받는다
+// quick(전투 중) = 화면 밖에서 던지지 않고 바로 위에서 작게 떨어져 짧게 구르고, 화면도 어둡게 하지 않는다
 export function Dice({ ref }) {
   const rootRef = useRef(null), stageRef = useRef(null), textRef = useRef(null);
   const run = useRef(null);   // 지금 굴리는 중인 연출 (건너뛰기용)
@@ -53,7 +56,7 @@ export function Dice({ ref }) {
 
   useImperativeHandle(ref, () => ({
     // 굴림 연출 시작. 멈춰서 결과가 보이는 순간 끝나는 Promise를 돌려준다
-    show(ev) {
+    show(ev, quick = false) {
       const d = ev.data, root = rootRef.current, stage = stageRef.current, text = textRef.current;
       const roll = d.roll ?? (d.rolls ? d.rolls[0] : "?");
       const ok = d.success ?? d.hit;
@@ -73,32 +76,36 @@ export function Dice({ ref }) {
       const w = window.innerWidth, h = window.innerHeight;
       const from = origin(w, h);
       const center = { x: w / 2, y: h * 0.42 };
+      const spread = quick ? 80 : 120;   // 주사위 2개일 때 사이 간격
       stage.innerHTML = "";
       const dice = faces.map((face, i) => {
         const die = document.createElement("div");
         die.className = "dt-die";
         die.innerHTML = `<img src="assets/icons/d20.svg" alt="" /><span></span>`;
         stage.append(die);
-        const to = { x: center.x + (i - (faces.length - 1) / 2) * 120 + rand(-24, 24), y: center.y + rand(-26, 26) };
-        const start = { x: from.x + rand(-40, 40), y: from.y + rand(-40, 40) };
+        const to = { x: center.x + (i - (faces.length - 1) / 2) * spread + rand(-24, 24), y: center.y + rand(-26, 26) };
+        const start = quick ? { x: to.x + rand(-70, 70), y: to.y - rand(110, 150) }   // 바로 위에서 떨어진다
+          : { x: from.x + rand(-40, 40), y: from.y + rand(-40, 40) };
         return { die, num: die.querySelector("span"), face, to, start };
       });
 
       text.innerHTML = `<div class="res rolling-txt">굴리는 중… <small>(화면을 누르면 건너뜀)</small></div>`;
       text.classList.remove("show");
       root.classList.remove("hidden", "out", "settled");
+      root.classList.toggle("quick", quick);
       root.classList.add("rolling");
       Sound.sfx("dice");
 
       // 컴퓨터의 "애니메이션 줄이기" 설정이 켜져 있으면 날아오지 않고 제자리에서 숫자만 잠깐 돌다 멈춘다
       const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const ms = still ? 600 : DICE_ROLL_MS;
+      const ms = still ? 600 : quick ? QUICK_MS : DICE_ROLL_MS;
       const anims = dice.map(x => {
         if (still) {
           const rest = { transform: `translate(${x.to.x}px, ${x.to.y}px) translate(-50%, -50%)`, filter: "drop-shadow(0 10px 4px rgba(0,0,0,.6))" };
           return x.die.animate([rest, rest], { duration: ms, fill: "forwards" });
         }
-        return x.die.animate(path(x.start, x.to, rand(720, 1260) * (Math.random() < 0.5 ? -1 : 1), rand(-14, 14)), { duration: ms, fill: "forwards" });
+        const spin = (quick ? rand(360, 540) : rand(720, 1260)) * (Math.random() < 0.5 ? -1 : 1);
+        return x.die.animate(path(x.start, x.to, spin, rand(-14, 14)), { duration: ms, fill: "forwards" });
       });
 
       let finish;
@@ -142,7 +149,7 @@ export function Dice({ ref }) {
         r.hide = setTimeout(() => {
           root.classList.add("out");
           r.gone = setTimeout(clear, 400);
-        }, SHOW_MS);
+        }, quick ? QUICK_SHOW : SHOW_MS);
         finish();
       };
       Promise.all(anims.map(a => a.finished)).then(settle, () => {});

@@ -4,7 +4,7 @@
  * 서버 응답 r = { sid, mode, events, narration, state } — events는 기록창에, state는 상태창·선택지에 그린다.
  * 기존 web/app.js의 흐름·타이밍을 그대로 옮겼다. 소리는 audio.js의 window.Sound를 부른다. */
 import { useEffect, useRef, useState } from "react";
-import { BG, GROUP_ORDER, api, bgUrl, load, save } from "./lib.js";
+import { BG, CHOICE_KEYS, GROUP_ORDER, api, bgUrl, load, save } from "./lib.js";
 import { endingSequence } from "./ending.js";
 import { Menu, CharSelect, Arena } from "./components/Screens.jsx";
 import Game, { Rich, Thinking } from "./components/Game.jsx";
@@ -253,7 +253,8 @@ export default function App() {
     };
 
     if (checks.length) {                            // 주사위가 멈추면 (건너뛰면 그만큼 빨리) 결과
-      return diceRef.current.show(checks[checks.length - 1]).then(() => { reveal(); hits(500); });
+      const fight = !!((prev && prev.combat) || (r.state && r.state.combat));   // 전투 중엔 작고 짧게 (턴마다 굴리니까)
+      return diceRef.current.show(checks[checks.length - 1], fight).then(() => { reveal(); hits(fight ? 200 : 500); });
     }
     reveal();
     sfx.forEach((s, i) => setTimeout(() => Sound.sfx(s), i * 120));
@@ -411,11 +412,12 @@ export default function App() {
   latest.current = { choose };
 
   useEffect(() => {
-    // 키보드: 목록 왼쪽 번호(1~9)를 누르면 그 선택지를 고른다
+    // 키보드: 목록 왼쪽 키(1~9, 그다음 a~z)를 누르면 그 선택지를 고른다
     const onKey = e => {
       if ((helpRef.current && helpRef.current.isOpen) || g.screen !== "game" || e.target.tagName === "INPUT" || g.modalOpen) return;
-      if (!/^[1-9]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
-      const hit = (g.numbered || [])[Number(e.key) - 1];
+      const at = e.key.length === 1 ? CHOICE_KEYS.indexOf(e.key.toLowerCase()) : -1;
+      if (at < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+      const hit = (g.numbered || [])[at];
       if (hit) latest.current.choose(hit);
     };
     document.addEventListener("keydown", onKey);

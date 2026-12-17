@@ -1,8 +1,9 @@
 // 게임 본 화면: 위 막대, 장소 그림, 전투 패널, 기록창, 대화 창, 선택지·입력, 오른쪽 상태창 (기존 web/index.html 구조·클래스 그대로)
 // 여기는 받은 값을 그리기만 한다. 서버 호출·흐름은 App.jsx가 한다
 import { Fragment, useEffect, useRef, useState } from "react";
-import { GROUP_LABEL, portraitSrc, monsterSrc, choiceHelp, friendlyLabel, monsterHealth } from "../lib.js";
+import { CHOICE_KEYS, GROUP_LABEL, portraitSrc, monsterSrc, choiceHelp, friendlyLabel, monsterHealth } from "../lib.js";
 import MiniMap from "./MiniMap.jsx";
+import "./choices.css";
 
 // 기다리는 동안 "GM이 장면을 쓰는 중… N초" (1초마다 갱신)
 export function Thinking({ t0 }) {
@@ -51,19 +52,21 @@ function Combat({ cb }) {
 }
 
 // 선택지. 전투 중에는 행동·보너스 행동 묶음 제목을 두고, 그 밖에는 제목 없이 한 줄로 이어 붙인다
-// groups: [[구역, [선택지…]], …] (화면 순서), 번호 1~9는 보이는 순서대로
+// groups: [[구역, [선택지…]], …] (화면 순서), 키는 보이는 순서대로 1~9 다음 a~z (CHOICE_KEYS)
+// 이동 선택지는 한 줄 아래로 내려 다른 행동과 나눈다 (전투 중에는 묶음 제목이 이미 나눈다)
 function Choices({ groups, combat, onChoose }) {
   let n = 0;
   return (
     <div id="choices" className={"choices" + (combat ? "" : " flat")}>
-      {groups.map(([g, list]) => [
+      {groups.map(([g, list], i) => [
         combat ? <div key={g + "-label"} className="choice-group-label">{GROUP_LABEL[g]}</div> : null,
+        !combat && g === "move" && i > 0 ? <div key="move-break" className="choice-break" /> : null,
         ...list.map(c => {
-          n++;
+          const k = CHOICE_KEYS[n++];
           const help = choiceHelp(c);
           return (
             <button key={g + n} className={"choice " + g} title={help || undefined} onClick={() => onChoose(c)}>
-              {n <= 9 ? <span className="k">{n}</span> : null}
+              {k ? <span className="k">{k}</span> : null}
               <span>{friendlyLabel(c.label)}{c.check ? <span className="chk">{c.check}</span> : null}{help ? <span className="choice-explain">{help}</span> : null}</span>
             </button>
           );
