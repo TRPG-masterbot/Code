@@ -4,7 +4,7 @@
  * 서버 응답 r = { sid, mode, events, narration, state } — events는 기록창에, state는 상태창·선택지에 그린다.
  * 기존 web/app.js의 흐름·타이밍을 그대로 옮겼다. 소리는 audio.js의 window.Sound를 부른다. */
 import { useEffect, useRef, useState } from "react";
-import { BG, CHOICE_KEYS, GROUP_ORDER, api, bgUrl, load, save } from "./lib.js";
+import { BG, CHOICE_KEYS, GROUP_ORDER, SUGGEST_AFTER, api, bgUrl, load, save } from "./lib.js";
 import { endingSequence } from "./ending.js";
 import { Menu, CharSelect, Arena } from "./components/Screens.jsx";
 import Game, { Rich, Thinking } from "./components/Game.jsx";
@@ -25,7 +25,7 @@ export default function App() {
   const G = useRef(null);
   if (!G.current) G.current = { sid: null, meta: null, data: null, mode: "story", pickChar: null, pickEnc: null, arenaChar: "bran",
     potions: "0", shownScene2: false, busy: false, chapter: false, numbered: [], screen: "menu", modalOpen: false,
-    dev: load("bell_dev") === "1", entryId: 0, bgName: "", bgFlip: false, suggestTimer: null };
+    dev: load("bell_dev") === "1", entryId: 0, bgName: "", bgFlip: false, suggestTimer: null, stayRoom: "", stay: 0 };
   const g = G.current;
 
   // 화면에 보이는 값
@@ -315,12 +315,14 @@ export default function App() {
     setBg(place);                                  // 뒷배경
     setPlace(p => p.name === place ? { ...p, label: s.room_name } : { name: place, url: bgUrl(place), label: s.room_name });   // 텍스트 박스 위 장소 그림
     Sound.music(s.combat ? "combat" : s.scene >= 2 ? "dungeon" : "town");
+    if (s.room === g.stayRoom) g.stay++;          // 같은 장소에서 몇 번째 행동인지 (추천 줄을 언제 보일지)
+    else { g.stayRoom = s.room; g.stay = 0; }
     renderTalkBar(s);
   }
 
-  // 추천 칸. 서버가 people·suggestions를 줄 때만 보인다
+  // 추천 칸. 서버가 people·suggestions를 줄 때, 그리고 한 장소에서 SUGGEST_AFTER번 넘게 행동했을 때만 보인다
   function renderTalkBar(s) {
-    setTalk(s);
+    setTalk(g.stay >= SUGGEST_AFTER ? s : null);
     if (!Array.isArray(s.people)) return;
     setPlaceholder(s.npc ? `${s.npc}에게 할 말이나 행동을 입력하세요` : "하고 싶은 말이나 행동을 입력하세요 (예: 우물을 살펴본다)");
   }
