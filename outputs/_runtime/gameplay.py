@@ -2997,7 +2997,7 @@ class PlaySession:
                                "data": {"card_id": cards[name]["id"]}})
         self.npc = name
         self.scene_focus_explicit = False
-        self._notice_person(cards[name]["id"])
+        self._notice_person(name)
         # 합류 카드로 이미 만난 인물은 초기 마을 프로필을 다시 공개하지 않습니다.
         events = ([] if cards[name]["id"] in chapter_arrived_npcs(self.engine)
                   else self.engine._show(cards[name]["id"]))
@@ -3016,9 +3016,16 @@ class PlaySession:
             opened = set(self.engine.s.vars.get("revealed_actions", []))
             # 우물가 하강 방법(descend:)은 원래 행동 ws_descend가 보일 때만 보인다
             key = lambda view: "ws_descend" if view.id.startswith("descend:") else view.id
+            # 사람을 상대하는 행동(질문·부탁 등)은 대화 목록에 있어도 그 사람과 말을 튼 뒤에 열린다 (_notice_person)
+            person = lambda view: bool(self._people(self.content.choices[key(view)]))
             views = [view for view in views if key(view) not in self.content.choices
-                     or self.content.choices[key(view)].get("interaction") or key(view) in talkers or key(view) in opened
-                     or self.carried(self.content.choices[key(view)].get("requires"))]
+                     or self.content.choices[key(view)].get("interaction") or key(view) in opened
+                     or ((key(view) in talkers or self.carried(self.content.choices[key(view)].get("requires")))
+                         and not person(view))]
+            # 'OO를 찾아간다'(이동+말 걸기)는 같은 장소로 가는 이동이 보이면 겹치므로 뺀다
+            moves = {view.id[5:] for view in views if view.id.startswith("move:")}
+            views = [view for view in views if not (view.id.startswith("meet:")
+                     and self.content.cards.get(view.id[5:], {}).get("room") in moves)]
         if not (self.pending or self.engine.s.pending or self.engine.s.combat or self.engine.s.ended):
             views.append(ChoiceView("look:surroundings", "주변을 둘러본다", [], ""))
         return views
@@ -3069,8 +3076,9 @@ class PlaySession:
                 record.append(identifier)
 
     def _people(self, row):
-        """행동이 걸린 인물 카드 id들: 조건의 {"shown": 인물 카드}와 target_npc(이름). 없으면 빈 집합 = 물건·장소 조사."""
-        found = set()
+        """행동이 걸린 인물 이름들: 인물 카드의 대화 행동 목록, 조건의 {"shown": 인물 카드}, target_npc. 없으면 빈 집합 = 물건·장소 조사."""
+        found = {name for name, card in self.npc_cards().items()
+                 if row["id"] in (card.get("dialogue") or {}).get("action_ids", [])}
         stack = [row.get("requires")]
         while stack:
             cond = stack.pop()
@@ -3078,12 +3086,13 @@ class PlaySession:
                 stack.extend(cond)
             elif isinstance(cond, dict):
                 shown = cond.get("shown")
-                if shown and self.content.cards.get(shown, {}).get("kind") == "npc":
-                    found.add(shown)
+                card = self.content.cards.get(shown, {}) if shown else {}
+                if card.get("kind") == "npc" and npc_name(card):
+                    found.add(npc_name(card))
                 stack.extend(value for key, value in cond.items() if key != "not")
         target = row.get("target_npc")
         if target:
-            found.update(card["id"] for name, card in self.npc_cards().items() if name == target)
+            found.add(target)
         return found
 
     def _noticed(self, row):
@@ -3098,10 +3107,10 @@ class PlaySession:
         best = max(self.engine.check_mod(member, self.engine.best_option(member, check))[0] for member in members)
         return 10 + best >= check["dc"]
 
-    def _notice_person(self, card_id):
-        """그 인물과 이야기하면, 이 장소에서 그 사람을 살피는 행동 중 눈치로 알아챈 것을 엽니다."""
+    def _notice_person(self, name):
+        """그 인물과 이야기하면, 이 장소에서 그 사람을 상대하는 행동 중 눈치로 알아챈 것을 엽니다."""
         self.reveal(row["id"] for row in self.content.choices_in_room(self.engine.s.room)
-                    if card_id in self._people(row) and self._noticed(row))
+                    if name in self._people(row) and self._noticed(row))
 
     def surroundings(self, message):
         """현재 장소를 둘러보고, 이 장소의 물건·장소 조사 행동 중 눈치로 알아챈 것을 엽니다.
@@ -4417,7 +4426,7 @@ class PlaySession:
         started = time.perf_counter()
         speaker = "" if route == "RULE" else self.npc
         if speaker in self.npc_cards():
-            self._notice_person(self.npc_cards()[speaker]["id"])   # 대화하면 그 사람을 살피는 행동이 열린다
+            self._notice_person(speaker)   # 대화하면 그 사람을 살피는 행동이 열린다
         history = self.histories.setdefault(speaker, [])
         retry = route_debug.get("retry_of_turn_id") is not None
         reuse = (retry and history and history[-1].get("role") == "user"
