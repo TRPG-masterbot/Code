@@ -21,3 +21,7 @@
 .dev-backdrop { position: fixed; inset: 0; z-index: 24; background: #020708d9; backdrop-filter: blur(3px); }
 .dev-count { padding: 6px 8px; color: #e8e1d2; background: #0b1414; border: 1px solid #4d6f65; border-radius: 3px; }
 .dev-gap { margin-top: 8px; }
+.dev-ends li.ok span { color: #b9e3a8; }   /* 지금 고를 수 있는 엔딩 */
+.dev-panel li small { color: #9fb7ae; font-size: 11px; }
+.dev-miss { color: #d9a48a !important; }
+.dev-list li .btn { flex: none; white-space: nowrap; }   /* 긴 단서 이름 옆에서도 버튼 글자가 줄바꿈되지 않게 */

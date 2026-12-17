@@ -163,8 +163,8 @@
       "sha256": "d8ced88de108d87e5d06a9bf596966229139769eb630ca3b55fb98c412209d14"
     },
     "gameplay.py": {
-      "bytes": 342333,
-      "sha256": "eafb47e5e33cba497a0ac73fbdd1dcb63069192cd2d4088200172bd390e6f2e0"
+      "bytes": 347393,
+      "sha256": "f3bc8da196b12aea735bf490287318d3baf5d43043bd8357b9805e261714cba2"
     },
     "gemini_backend.py": {
       "bytes": 6865,

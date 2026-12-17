@@ -3645,6 +3645,97 @@ class PlaySession:
                 "monsters": [{"monster": monster, "count": count}], "options": []}
         self.developer_encounter(key)
 
+    def _ending_choices(self):
+        """엔딩 카드(kind "ending")를 근거로 하는 선택지. 데이터에서 자동으로 찾는다 (손으로 고른 목록 없음)."""
+        cards = self.content.cards
+        return [row for row in self.content.choices.values()
+                if any(cards.get(cid, {}).get("kind") == "ending" for cid in (row.get("source") or {}).get("cards", []))]
+
+    @staticmethod
+    def _condition_leaves(condition, out):
+        """조건식에서 '있어야 하는' 항목(flag·var·item)만 모은다. not 안의 항목은 엔딩을 막는 쪽이라 뺀다."""
+        if not condition:
+            return out
+        for group in ("all", "any"):
+            for row in condition.get(group, []):
+                PlaySession._condition_leaves(row, out)
+        kind = next(iter(condition))
+        if kind in ("flag", "var", "item"):
+            out.append((kind, condition[kind]))
+        return out
+
+    @staticmethod
+    def _sets_condition(effects, kind, name):
+        """효과 목록(안쪽 if 포함)이 이 조건을 세우는지."""
+        for row in effects or []:
+            if not isinstance(row, dict):
+                continue
+            if kind in ("flag", "var") and row.get(kind) == name:
+                return True
+            if kind == "item" and row.get("give") == name:
+                return True
+            for inner in ("then", "else", "effects"):
+                if isinstance(row.get(inner), list) and PlaySession._sets_condition(row[inner], kind, name):
+                    return True
+        return False
+
+    def _ending_conditions(self):
+        """엔딩 선택지의 조건마다: 그 조건을 세우는 행동 이름과 그 행동이 보여 주는 단서 카드."""
+        cards, rows, seen = self.content.cards, [], set()
+        for ending in self._ending_choices():
+            for kind, name in self._condition_leaves(ending.get("requires"), []):
+                if (kind, name) in seen:
+                    continue
+                seen.add((kind, name))
+                setters = [row for row in self.content.choices.values()
+                           if any(self._sets_condition(row.get(field), kind, name) for field in ("effects", "success", "failure"))]
+                clues = []
+                for row in setters:
+                    for cid in (row.get("source") or {}).get("cards", []):
+                        if cards.get(cid, {}).get("kind") in ("clue", "secret", "rumor") and cid not in clues:
+                            clues.append(cid)
+                rows.append({"key": f"{kind}:{name}", "kind": kind, "name": name,
+                             "actions": [row["label"] for row in setters], "cards": clues})
+        return rows
+
+    def _card_title(self, cid):
+        """카드 첫 줄 (패널 표시용)."""
+        card = self.content.cards.get(cid, {})
+        text = card.get("player_text") or card.get("gm_only_text") or card.get("text") or cid
+        return text.split("\n")[0][:50]
+
+    def developer_endings(self):
+        """개발자 패널: 엔딩마다 지금 가능한지·빠진 조건, 조건마다 갖췄는지·단서 카드."""
+        self.engine.require_developer()
+        conditions = []
+        for row in self._ending_conditions():
+            conditions.append({**row, "have": self.engine.cond({row["kind"]: row["name"]}),
+                               "cards": [{"id": cid, "title": self._card_title(cid)} for cid in row["cards"]]})
+        endings = []
+        for row in self._ending_choices():
+            missing = [f"{kind}:{name}" for kind, name in self._condition_leaves(row.get("requires"), [])
+                       if not self.engine.cond({kind: name})]
+            endings.append({"id": row["id"], "label": row["label"], "room": row["room"],
+                            "room_name": self.content.room_name(row["room"]),
+                            "ok": self.engine.cond(row.get("requires")), "done": row["id"] in self.engine.s.done,
+                            "missing": missing})
+        return {"endings": endings, "conditions": conditions}
+
+    def developer_grant(self, key):
+        """엔딩 조건 하나를 바로 갖춘다: 상태(flag·var·item)를 세우고, 이어진 단서 카드를 공개한다."""
+        self.engine.require_developer()
+        row = next((item for item in self._ending_conditions() if item["key"] == key), None)
+        if row is None:
+            raise ValueError("엔딩 조건 목록에 없는 항목입니다.")
+        kind, name = row["kind"], row["name"]
+        effects = [{"flag": name}] if kind == "flag" else [{"give": name}] if kind == "item" else [{"var": name, "value": True}]
+        effects += [{"show": cid} for cid in row["cards"]]
+        self.cancel_recommendations()
+        self.engine.s.vars["developer_used"] = True
+        self._record([Event("developer", f"개발자 단서 획득: {name}")] + self.engine._apply(effects, self.engine.hero))
+        self.refresh_suggestions()
+        self.last_status = "엔딩 조건을 갖췄습니다: " + name
+
     def _resolve_navigation_request(self, message, locations):
         """이동 대상·방향을 먼저 좁혀 엉뚱한 합법 행동으로 대체되는 일을 막습니다.
 

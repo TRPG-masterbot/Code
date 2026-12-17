@@ -1,4 +1,4 @@
-// 개발자 도구 (톱니바퀴): 개발자 모드, 대화·진단 복사, 주사위 그림 미리보기, 시험 전투, NPC와 바로 대화, 체크포인트 저장·되돌리기
+// 개발자 도구 (톱니바퀴): 개발자 모드, 대화·진단 복사, 주사위 그림 미리보기, 시험 전투, 엔딩·단서, NPC와 바로 대화, 체크포인트 저장·되돌리기
 // 게임 상태를 바꾸는 조작(대화·저장·되돌리기)은 서버가 개발자 모드일 때만 받는다. 주사위 미리보기는 그림만 띄운다
 import { useImperativeHandle, useRef, useState } from "react";
 import { api } from "../lib.js";
@@ -43,7 +43,7 @@ function CopyButton({ id, title, label, url, fileName, unit, sid }) {
 
 // 패널 본체. 부모가 ref.current.open(누른 버튼)으로 연다
 // 모달(showModal)이 아닌 보통 창(show) + 뒤 가림막: 주사위 연출(z-index 30)이 패널(25) 위에서 굴러가게 하려고
-// v: { sid, dev, story, combat }, on: { toggleDev, dice(데이터), battle(몬스터, 마릿수), engine(win|heal), talk(이름), save(이름), restore(id) } — on 함수는 서버 응답을 그린 뒤 끝난다
+// v: { sid, dev, story, combat }, on: { toggleDev, dice(데이터), battle(몬스터, 마릿수), engine(win|heal), grant(조건), go(방), talk(이름), save(이름), restore(id) } — on 함수는 서버 응답을 그린 뒤 끝난다
 export default function DevPanel({ ref, v, on }) {
   const dialog = useRef(null), opener = useRef(null);
   const [info, setInfo] = useState(null);       // { checkpoints, npcs } 또는 { error }
@@ -55,7 +55,10 @@ export default function DevPanel({ ref, v, on }) {
   // 체크포인트·NPC 목록 다시 받기 (개발자 모드가 꺼져 있으면 서버가 거절 → 안내만)
   async function reload() {
     if (!v.sid || !v.story) { setInfo({ error: "이야기 모드 게임에서만 씁니다." }); return; }
-    try { setInfo(await api("/api/dev/info", { sid: v.sid })); }
+    try {
+      const [base, ends] = await Promise.all([api("/api/dev/info", { sid: v.sid }), api("/api/dev/endings", { sid: v.sid })]);
+      setInfo({ ...base, ...ends });
+    }
     catch (err) { setInfo({ error: err.message }); }
   }
 
@@ -77,6 +80,16 @@ export default function DevPanel({ ref, v, on }) {
 
   // 개발자 모드 켜기/끄기 후 목록 갱신
   async function toggle() { await on.toggleDev(); reload(); }
+
+  // 엔딩 조건 획득 후 목록 갱신 (패널은 열어 둔다)
+  async function grant(key) { await on.grant(key); reload(); }
+
+  // 엔딩 조건 키 → 사람이 읽는 이름 (단서 카드 첫 줄 > 그 조건을 세우는 행동 > 키)
+  function nameOf(key) {
+    const c = (info.conditions || []).find(x => x.key === key);
+    if (!c) return key;
+    return (c.cards[0] && c.cards[0].title) || c.actions[0] || c.name;
+  }
 
   // 지금 저장 후 목록 갱신 (패널은 열어 둔다)
   async function save() { await on.save(label.trim()); setLabel(""); reload(); }
@@ -130,6 +143,31 @@ export default function DevPanel({ ref, v, on }) {
             <button className="btn ghost small" onClick={() => after(() => on.engine("heal"))}>HP·자원 완전 회복</button>
             <span className="dev-note">{v.combat ? "전투 중: 이동·대화 전에 즉시 승리로 끝내세요" : "쓰러졌거나 자원이 바닥나면 먼저 완전 회복"}</span>
           </div>
+        </> : <p className="dev-note">{info ? info.error : "불러오는 중…"}</p>}
+      </section>
+
+      <section>
+        <h3>엔딩 · 단서 <small>엔딩 조건을 데이터에서 자동으로 찾음 · 획득하면 상태와 이어진 단서 카드가 바로 생김</small></h3>
+        {ready ? <>
+          <ol className="dev-list dev-ends">
+            {info.endings.map(e => (
+              <li key={e.id} className={e.ok ? "ok" : ""}>
+                <span>
+                  {e.done ? "✔ " : e.ok ? "● " : "○ "}{e.label} <small>· {e.room_name}</small>
+                  {e.missing.length ? <small className="dev-miss"><br />빠진 조건: {e.missing.map(nameOf).join(" / ")}</small> : null}
+                </span>
+                <button className="btn ghost small" disabled={v.combat} onClick={() => after(() => on.go(e.room))}>그 장소로</button>
+              </li>
+            ))}
+          </ol>
+          <ol className="dev-list">
+            {info.conditions.map(c => (
+              <li key={c.key} className={c.have ? "manual" : ""}>
+                <span>{c.have ? "✔ " : ""}{nameOf(c.key)} <small>· {c.key}</small></span>
+                <button className="btn ghost small" disabled={c.have} onClick={() => grant(c.key)}>{c.have ? "있음" : "획득"}</button>
+              </li>
+            ))}
+          </ol>
         </> : <p className="dev-note">{info ? info.error : "불러오는 중…"}</p>}
       </section>
 

@@ -318,6 +318,24 @@ class BaeWeb:
             game.last_status = "개발자 조작을 적용했습니다."
         return self._run(body["sid"], op)
 
+    def dev_endings(self, body):
+        """/api/dev/endings: 엔딩별 가능 여부와 엔딩 조건(단서) 목록."""
+        with self.sessions.lock:
+            return self._developer_game(body["sid"]).developer_endings()
+
+    def dev_grant(self, body):
+        """/api/dev/grant: 엔딩 조건 하나를 바로 갖춘다 (상태 + 이어진 단서 카드 공개)."""
+        self._developer_game(body["sid"])
+        return self._run(body["sid"], lambda game: game.developer_grant(body.get("key") or ""))
+
+    def dev_go(self, body):
+        """/api/dev/go: 방 하나로 바로 이동 (엔딩 선택지가 있는 곳으로 가기)."""
+        game = self._developer_game(body["sid"])
+        room = body.get("room") or ""
+        if room not in game.content.rooms:
+            raise ValueError("알 수 없는 장소입니다.")
+        return self._run(body["sid"], lambda g: g.developer_jump(room))
+
     def dev_talk(self, body):
         """/api/dev/talk: 고른 NPC가 있는 곳으로 바로 가서 말을 건다."""
         game = self._developer_game(body["sid"])
@@ -615,7 +633,8 @@ def make_handler(web, web_dir=None):
                          "/api/developer": web.developer, "/api/retry": web.retry,
                          "/api/dev/info": web.dev_info, "/api/dev/save": web.dev_save,
                          "/api/dev/restore": web.dev_restore, "/api/dev/talk": web.dev_talk,
-                         "/api/dev/battle": web.dev_battle, "/api/dev/engine": web.dev_engine}.get(url.path)
+                         "/api/dev/battle": web.dev_battle, "/api/dev/engine": web.dev_engine,
+                         "/api/dev/endings": web.dev_endings, "/api/dev/grant": web.dev_grant, "/api/dev/go": web.dev_go}.get(url.path)
                 if not route:
                     return self._send(404, {"error": "not found"})
                 return self._send(200, route(body))
