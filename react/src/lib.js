@@ -17,7 +17,7 @@ export const BG = { village_square: "village_square", halvik_house: "halvik_hous
 export const GROUP_LABEL = { pending: "결정", combat_action: "행동", bonus: "보너스 행동", combat_other: "그 밖", action: "행동",
   talk: "대화", item: "소모품", rest: "휴식", shop: "상점", move: "이동" };
 // 선택지 구역 순서. 구역 이름(group)은 서버가 정한다.
-export const GROUP_ORDER = ["pending", "combat_action", "bonus", "combat_other", "action", "talk", "item", "rest", "shop", "move"];
+export const GROUP_ORDER = ["pending", "combat_action", "bonus", "combat_other", "action", "talk", "item", "rest", "move", "shop"];   // shop은 맨 뒤 따로 된 판매 목록 칸
 // 선택지 키: 1~9 다음은 a~z (판매 목록처럼 9개가 넘어도 키가 붙고, 키보드로 고를 수 있다)
 export const CHOICE_KEYS = "123456789abcdefghijklmnopqrstuvwxyz";
 // 추천 줄은 한 장소에서 이만큼 행동한 뒤부터 보인다 (막 도착했을 때는 선택지만 보여 공간을 아낀다)

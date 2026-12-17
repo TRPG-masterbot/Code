@@ -56,24 +56,38 @@ function Combat({ cb }) {
 // 선택지. 전투 중에는 행동·보너스 행동 묶음 제목을 두고, 그 밖에는 제목 없이 한 줄로 이어 붙인다
 // groups: [[구역, [선택지…]], …] (화면 순서), 키는 보이는 순서대로 1~9 다음 a~z (CHOICE_KEYS)
 // 이동 선택지는 한 줄 아래로 내려 다른 행동과 나눈다 (전투 중에는 묶음 제목이 이미 나눈다)
+// 구입 선택지(shop)는 맨 뒤의 따로 된 '판매 목록' 칸에 모으고 접을 수 있다 (GROUP_ORDER에서 shop이 마지막이라 키 순서도 같다)
 function Choices({ groups, combat, onChoose }) {
+  const [shopOpen, setShopOpen] = useState(true);
   let n = 0;
+  // 선택지 버튼 하나. 키는 화면 순서대로 붙는다
+  const button = (g, c) => {
+    const k = CHOICE_KEYS[n++];
+    const help = choiceHelp(c);
+    return (
+      <button key={g + n} className={"choice " + g} title={help || undefined} onClick={() => onChoose(c)}>
+        {k ? <span className="k">{k}</span> : null}
+        <span>{friendlyLabel(c.label)}{c.check ? <span className="chk">{c.check}</span> : null}{help ? <span className="choice-explain">{help}</span> : null}</span>
+      </button>
+    );
+  };
+  const main = groups.filter(([g]) => g !== "shop");
+  const shop = groups.find(([g]) => g === "shop");
   return (
     <div id="choices" className={"choices" + (combat ? "" : " flat")}>
-      {groups.map(([g, list], i) => [
+      {main.map(([g, list], i) => [
         combat ? <div key={g + "-label"} className="choice-group-label">{GROUP_LABEL[g]}</div> : null,
         !combat && g === "move" && i > 0 ? <div key="move-break" className="choice-break" /> : null,
-        ...list.map(c => {
-          const k = CHOICE_KEYS[n++];
-          const help = choiceHelp(c);
-          return (
-            <button key={g + n} className={"choice " + g} title={help || undefined} onClick={() => onChoose(c)}>
-              {k ? <span className="k">{k}</span> : null}
-              <span>{friendlyLabel(c.label)}{c.check ? <span className="chk">{c.check}</span> : null}{help ? <span className="choice-explain">{help}</span> : null}</span>
-            </button>
-          );
-        }),
+        ...list.map(c => button(g, c)),
       ])}
+      {shop ? (
+        <div key="shop-box" className="shop-box">
+          <button className="shop-head" onClick={() => setShopOpen(open => !open)}>
+            <span>판매 목록 <span className="muted">({shop[1].length})</span></span><span className="muted">{shopOpen ? "접기 ▴" : "펼치기 ▾"}</span>
+          </button>
+          {shopOpen ? <div className="shop-list">{shop[1].map(c => button("shop", c))}</div> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
