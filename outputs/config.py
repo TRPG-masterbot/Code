@@ -24,7 +24,7 @@ DEFAULTS = {
     # 12-17 본문 생성 모델: "gemini"(상용, GPU 필요 없음, 키는 준비 때 한 번 입력) 또는 "ollama"(GEN_MODEL, 키 없이 무료)
     "LLM": "gemini",
     "GEMINI_MODEL": "gemini-3.1-flash-lite",   # 룰북 실험40~41에서 고른 모델 (버전 박힌 이름)
-    "THINK": "minimal",                        # 생각 정도: Gemini 3 이후는 끌 수 없어 최소로
+    "THINK": "low",                            # 생각 정도: minimal은 긴 규칙(없는 인물 지어내지 않기 등)을 흘려서 low로 (12-17)
 }
 _NAMESPACE_NAMES = {"GEN_MODEL": "MODEL_NAME", "OLLAMA_URL": "OLLAMA_BASE_URL", "NUM_CTX": "OLLAMA_NUM_CTX"}
 
