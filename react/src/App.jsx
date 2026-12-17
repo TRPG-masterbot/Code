@@ -121,6 +121,9 @@ export default function App() {
     e.preventDefault();
     const text = freeText.trim();
     if (!text || g.busy) return;
+    // 선택지 번호(1~9, a~z) 한 글자만 쳤으면 그 선택지를 누른 것으로 본다 (확인 대기 중 "1" = 실행)
+    const hit = text.length === 1 ? (g.numbered || [])[CHOICE_KEYS.indexOf(text.toLowerCase())] : null;
+    if (hit) { setFreeText(""); return choose(hit); }
     setBusy(true);
     try {
       const r = await withThinking(() => api("/api/free", { sid: g.sid, text }));

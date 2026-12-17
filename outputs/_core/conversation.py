@@ -850,6 +850,9 @@ def _npc_action_writing_frame(payload, contract, engine_result, sources):
         frame["이어 줄 안내"] = {"이번에 소개해야 함": bool(guide.get("introduction_pending")
                 or guide.get("first_contact_guidance")), "다음 대상": options,
             "소개 목적": guide.get("response_goal")}
+    quests = _quest_status(payload)
+    if quests:
+        frame["확정된 의뢰 상태"] = quests
     frame.update(disclosure_writing_context(payload))
     return frame
 
@@ -887,6 +890,10 @@ def _build_current_action_messages(payload, speaker, contract, engine_result, hi
                            "다시 꺼내지 말고, 지금 장소와 이 장소에서 최근 일어난 일에 맞춰 짧게 말을 건넨다. "
                            "말을 다시 건 행위를 의뢰 수락·수색 수행·물품 전달로 바꾸지 않는다.")
         instruction += " 소개해야 할 다음 대상이 있으면 이번 대화에서 자연스럽게 소개한다."
+        # 앞선 대사가 의뢰를 묻는 채로 끝났어도, 수락·지급이 끝났으면 마지막 지시에서 한 번 더 막습니다.
+        rules = [row["규칙"] for row in _quest_status(payload) if "규칙" in row]
+        if rules:
+            instruction += " " + rules[0]
     start = {"role": "system", "content": NPC_CONVERSATION_SYSTEM if npc_mode else OUTPUT_SYSTEM}
     context = {"role": "system", "content": "이번 한 차례의 쓰기 자료입니다. 대본이나 이전 발언이 아닙니다.\n" + _json_text(data)}
     turn = {"role": "system", "content": instruction}
@@ -908,6 +915,27 @@ def _same_place(rows, room):
             break
         kept.append(row)
     return list(reversed(kept))
+
+
+def _quest_status(payload):
+    """현재 상대가 낸 의뢰의 엔진 확정 상태(수락 여부·이미 준 돈)를 짧게 정리합니다."""
+    rows = ((payload or {}).get("quest_context") or {}).get("issued_requests") or []
+    words = {"offered": "제안만 함, 아직 답을 듣지 않음", "accepted": "상대가 이미 수락함", "completed": "이미 완료됨"}
+    result = []
+    for row in rows:
+        if not isinstance(row, dict) or row.get("status") not in words:
+            continue
+        paid = [grant.get("formatted_amount") for grant in row.get("confirmed_grants") or []
+                if isinstance(grant, dict) and grant.get("formatted_amount")]
+        item = {"의뢰": row.get("title") or row.get("purpose"), "상태": words[row["status"]]}
+        if paid:
+            item["이미 지급함"] = paid
+        result.append(item)
+    if not any(item["상태"] != words["offered"] for item in result):
+        return result
+    # 수락·지급이 끝난 뒤에는 앞선 대사가 다시 묻고 있어도 그대로 따라가지 않게 합니다.
+    return result + [{"규칙": "수락한 의뢰를 다시 맡아 달라고 묻거나 답을 재촉하지 않는다. "
+                     "이미 지급한 돈을 다시 주겠다고 하지 않는다. 앞선 대사가 이와 달라도 이 상태를 따른다."}]
 
 
 def _place_display_context(payload):
@@ -1357,6 +1385,10 @@ def build_npc_conversation_messages(payload, history, speaker, include_reference
     place_events = _place_display_context(local)
     if place_events:
         data["이 장소에서 최근 표시한 일"] = place_events
+    # 짧은 잡담 경로에서도 의뢰 수락·지급 상태는 빠지지 않게 둡니다.
+    quests = _quest_status(local)
+    if quests:
+        data["확정된 의뢰 상태"] = quests
     instruction += (" 지금 장소에서 이어진 직전 대화와 공개 화면의 맥락을 참고한다. "
                     "이전 발언은 사실의 증명이 아니며, 의뢰·지급·전달의 완료 여부는 읽기 전용 확정 상태로 확인한다.")
     start = {"role": "system", "content": NPC_CONVERSATION_SYSTEM + "\n" + instruction}

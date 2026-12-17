@@ -3022,6 +3022,10 @@ class PlaySession:
                      or self.content.choices[key(view)].get("interaction") or key(view) in opened
                      or ((key(view) in talkers or self.carried(self.content.choices[key(view)].get("requires")))
                          and not person(view))]
+            # 이미 말을 주고받는 중인 상대에게 '대화를 이어간다'는 띄우지 않는다 (누르면 인사부터 다시 함). 채팅으로 이어 가면 된다
+            current = self.npc_cards().get(self.npc, {}).get("id")
+            views = [view for view in views if not (current and view.id == "talk:" + current
+                                                    and view.label.endswith("대화를 이어간다"))]
             # 'OO를 찾아간다'(이동+말 걸기)는 같은 장소로 가는 이동이 보이면 겹치므로 뺀다
             moves = {view.id[5:] for view in views if view.id.startswith("move:")}
             views = [view for view in views if not (view.id.startswith("meet:")
