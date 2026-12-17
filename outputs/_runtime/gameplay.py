@@ -3741,7 +3741,12 @@ class PlaySession:
         effects += [{"show": cid} for cid in cards]
         self.cancel_recommendations()
         self.engine.s.vars["developer_used"] = True
-        self._record([Event("developer", f"개발자 단서 획득: {name}")] + self.engine._apply(effects, self.engine.hero))
+        # 카드 사건을 _record에 넘기면 출력 모델이 서술을 쓴다(실제 모델이면 수십 초, 그동안 서버가 잠김).
+        # 개발자 획득은 서술이 필요 없으므로 상태·카드만 적용하고 기록창에는 한 줄만 남긴다 (모델 호출 없음)
+        events = self.engine._apply(effects, self.engine.hero)
+        shown = [self._card_title(event.data.get("id")) for event in events if event.kind == "card" and event.data.get("id")]
+        text = f"개발자 단서 획득: {name}" + (" · 공개: " + " / ".join(shown) if shown else "")
+        self._record([Event("developer", text)])
         self.refresh_suggestions()
         self.last_status = "엔딩 조건을 갖췄습니다: " + name
 

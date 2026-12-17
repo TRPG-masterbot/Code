@@ -7,7 +7,7 @@ import importlib
 OUTPUT_VERSION = "output-installed-gear-combat-help-r19-20261216"
 BASELINE_VERSION = "output-structural-fixes-20261207"
 LAST_MODIFIED_KST = "2026-12-16 17:07"
-RUNTIME_MANIFEST_SHA256 = "c35f05a6c700cb8e2ff753fce5d2a8d0c9a7f080a6f80c4a1d9198299c26d24a"
+RUNTIME_MANIFEST_SHA256 = "db2a4ff802a8650e793308afe41cd2c9688af57775fc81c1400e64bf306b00ad"
 
 # 팀 공통 코드에 없는 출력 설정입니다. 새 모델을 설치하거나 GPU를 변경하지 않습니다.
 DEFAULTS = {
