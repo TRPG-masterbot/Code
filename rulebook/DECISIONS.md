@@ -23,6 +23,7 @@ rb.MATCH_ENDING = False
 - 근거: README "심화3-2 기본 vs 심화 비교" (lab 실험15)
 - 단계별 누적 (개발셋 2회차): 기본 117 → 표 비전 114 → 재시도 120 → 힌트·장 이름 122 → 리랭커 119 → 끝 변화 허용 120
 - 이 표는 리랭커를 끄기 전(12-11)에 잰 것. 지금 구성(임베딩 embeddinggemma · 리랭커 끔 · 후보 3개 · Gemini)과는 다름
+- 리랭커 단계(119)는 지금 코드로 다시 잴 수 없다 (코드 삭제, `archive/reranker.md`에서 되돌려야 함)
 
 ---
 
@@ -43,14 +44,14 @@ rb.MATCH_ENDING = False
 
 - `LLM`은 팀 기본이 `"ollama"`다. Gemini는 키가 필요해서 내 노트북(`gemini_play.ipynb`)에서만 `rb.LLM = "gemini"`로 켠다.
 
-### 기각 (스위치는 꺼진 채로 남아 있음)
+### 기각 후 코드 삭제 (실험 요약과 코드는 `archive/`에 보관)
 
-| 설정 | 지금 값 | 결과 | 근거 (README) |
+| 설정 | 마지막 값 | 결과 | 보관 |
 |---|---|---|---|
-| `RERANK` (+ `RERANK_MODEL` · `RERANK_POOL` · `RERANK_WEIGHT`) | False | embeddinggemma와 함께면 bge 리랭커가 다른 근거 8 → 12, 정답 근거 −4. mxbai는 끔과 같은 수준(124.7 vs 124.3)에 질문당 +0.3초 | 실험20·21·22 |
-| `RERANK_QUERY` | "원문" | 번역①은 정답 근거 같고 답 없는 질문 통과 1 → 3 | 실험6·23 |
+| 리랭커 `RERANK` · `RERANK_MODEL` · `RERANK_POOL` · `RERANK_WEIGHT` · `RERANK_QUERY` | False (끔) | embeddinggemma와 함께면 bge 리랭커가 다른 근거 8 → 12, 정답 근거 −4. mxbai는 끔과 같은 수준(124.7 vs 124.3)에 질문당 +0.3초. 리랭커 질문을 번역①로 바꾸면 답 없는 질문 통과 1 → 3 | `archive/reranker.md` (R0~R3 · 모델 비교 요약, 지우기 직전 `rerank.py` · `retrieve` · 설정 코드) · 12-17 삭제 |
 
-- 리랭커 관련 설정은 기본 프로젝트 재현에도 "끔"만 필요하다. 다시 켤 계획이 없으면 코드에서 지워도 된다 (`search.retrieve()`의 7번째 갈래 · `rerank.py`).
+- 삭제 전후 검색 결과가 같은지 확인함 (끔 상태 그대로 정리, 200회 비교 모두 같음)
+- 기본 프로젝트 재현에는 리랭커가 필요 없다 (기본도 끔)
 
 ### 기각 (코드에 남기지 않음)
 

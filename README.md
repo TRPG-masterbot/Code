@@ -38,6 +38,7 @@ rulebook/            룰북 RAG
   graph.py           LangGraph 최종 함수 evidence(question)
   eval/              평가 전용 (게임 실행엔 안 씀): record.py 개발셋 평가·기록 · exam.py 테스트 세트
   DECISIONS.md       설정별 채택·기각 이유
+  archive/           기각 후 지운 실험 코드·요약 (reranker.md)
   lab.ipynb          룰북 실험 노트북
 scenario/            시나리오 RAG
   cards.py           카드 가져오기

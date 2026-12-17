@@ -44,9 +44,4 @@ MAX_RETRY = 1                             # 재시도 횟수 상한 (0이면 재
 RETRY_POOL = 10                           # 재시도 검색에서 가져올 후보 수 (이미 본 규칙을 빼기 전)
 RETRY_WEIGHTS = [1, 0.5]                  # 재시도 검색 비중: 임베딩 1, 키워드 0.5
 
-# 리랭커
-RERANK = False                            # 리랭커 7번째 갈래 (12-11 끔: embeddinggemma와 함께면 bge 리랭커가 다른 근거를 늘리고, 끔·mxbai가 같은 수준이라 빠른 쪽, 실험20·21)
-RERANK_MODEL = "BAAI/bge-reranker-v2-m3"  # 크로스 인코더 리랭커
-RERANK_POOL = 20                          # 리랭커가 다시 매길 후보 수 (RRF 상위 20)
-RERANK_WEIGHT = 1                         # 7번째 갈래 비중
-RERANK_QUERY = "원문"                     # 리랭커에 넣을 질문: "원문"(사용자 질문) 또는 "번역1"(번역①, 청크와 같은 영어)
+# 리랭커: 12-11 끔 → 12-17 코드 삭제. 실험 요약과 코드는 archive/reranker.md
