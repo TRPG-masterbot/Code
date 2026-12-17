@@ -395,7 +395,7 @@ export default function App() {
 
   /* ---------------------------------------------------------------- 위 막대 버튼 */
   function toggleBg() { setNoBg(off => { save("bell_bg", off ? "1" : "0"); return !off; }); }
-  // 개발자 보기: 근거 카드·서술 시간 표시. 게임 중이면 서버의 개발자 모드(피해 무시·전체 선택지)도 같이 켜고 끈다
+  // 개발자 보기: 근거 카드·서술 시간 표시. 게임 중이면 서버의 개발자 모드(피해 무시·판정 항상 성공·전체 선택지)도 같이 켜고 끈다
   async function toggleDev() {
     g.dev = !g.dev; setDev(g.dev);
     save("bell_dev", g.dev ? "1" : "0");

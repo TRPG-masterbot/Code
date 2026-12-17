@@ -236,7 +236,7 @@ class BaeWeb:
         return self._run(body["sid"], op)
 
     def developer(self, body):
-        """화면의 '개발자 보기'를 게임 엔진 개발자 모드(피해 무시·전체 선택지)와 맞춘다."""
+        """화면의 '개발자 보기'를 게임 엔진 개발자 모드(피해 무시·판정 항상 성공·전체 선택지)와 맞춘다."""
         return self._run(body["sid"], lambda game: game.set_developer(bool(body.get("on"))))
 
     def restart(self, body):

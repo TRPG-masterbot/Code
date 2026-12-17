@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { CHOICE_KEYS, GROUP_LABEL, portraitSrc, monsterSrc, choiceHelp, friendlyLabel, monsterHealth } from "../lib.js";
 import MiniMap from "./MiniMap.jsx";
 import "./choices.css";
+import "./dev.css";
 
 // 기다리는 동안 "GM이 장면을 쓰는 중… N초" (1초마다 갱신)
 export function Thinking({ t0 }) {
@@ -159,7 +160,9 @@ export default function Game({ v, on, screenRef }) {
   const showSuggest = !!(talk && Array.isArray(talk.people) && talk.suggestions && talk.suggestions.length);
 
   return (
-    <section id="screen-game" className={"screen" + (v.active ? " active" : "")} ref={screenRef}>
+    <section id="screen-game" className={"screen" + (v.active ? " active" : "") + (v.dev ? " dev-on" : "")} ref={screenRef}>
+      {/* 개발자 모드 표시: 화면 테두리 + 맨 위 띠 (켜져 있는 걸 놓치지 않게) */}
+      {v.dev ? <div className="dev-banner">개발자 모드 · HP 안 줄어듦 · 판정·공격 항상 성공</div> : null}
       <header className="topbar">
         <div className="loc">
           <div className="scene-name" id="scene-name">{s ? (s.combat ? `전투 · ${s.combat.name}` : `장면 ${s.scene} · ${s.scene_title}`) : ""}</div>
@@ -171,7 +174,7 @@ export default function Game({ v, on, screenRef }) {
           <button className="btn ghost small" id="btn-bg" title="뒷배경 그림 켜기/끄기 (글이 읽기 어려울 때)" onClick={on.toggleBg}>배경: {v.noBg ? "꺼짐" : "켜짐"}</button>
           <CopyButton id="btn-copy" title="지금까지의 대화를 글로 복사 (문제를 팀에 전달할 때)" label="대화 복사" url="/api/transcript" fileName="대화기록.txt" unit="개" sid={v.sid} />
           <CopyButton id="btn-diag" title="대화와 턴별 진단(시간·근거 카드·검사 결과)을 함께 복사 (문제를 BAE에 전달할 때)" label="진단 복사" url="/api/diagnostics" fileName="진단기록.txt" unit="턴" sid={v.sid} />
-          <button className="btn ghost small" id="btn-dev" title="근거 카드·서술 시간 등 개발용 정보 표시" onClick={on.toggleDev}>개발자 보기: {v.dev ? "켜짐" : "꺼짐"}</button>
+          <button className="btn ghost small" id="btn-dev" title="근거 카드·서술 시간 등 개발용 정보 표시 + 엔딩 시험용(HP 안 줄어듦, 판정·공격 항상 성공, 모든 선택지)" onClick={on.toggleDev}>개발자 보기: {v.dev ? "켜짐" : "꺼짐"}</button>
           <button className={"icon-btn" + (v.soundOn ? "" : " off")} id="btn-sound" title="소리" onClick={on.toggleSound}><img src="assets/icons/sound.svg" alt="소리" /></button>
           <button className="icon-btn" id="btn-panel" title="상태창" onClick={on.togglePanel}><img src="assets/icons/sheet.svg" alt="상태창" /></button>
           <button className="icon-btn" id="btn-menu" title="메뉴" onClick={on.menu}><img src="assets/icons/menu.svg" alt="메뉴" /></button>

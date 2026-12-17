@@ -186,6 +186,9 @@ class GameEngine(CampaignProgressionMixin, Engine):
             self.pending_roll_override = None
         elif self.next_success and actor == self.hero.id:
             success, self.next_success = True, False
+        elif (event.data.get("side") != "enemy" and actor in {member.id for member in self.s.party}
+              and event.data.get("success", event.data.get("hit")) is False):
+            success = True                  # 개발자 모드: 일행의 판정·구원·공격은 운으로 실패하지 않는다 (엔딩 시험용)
         else:
             return None
         self.s.vars["developer_used"] = True

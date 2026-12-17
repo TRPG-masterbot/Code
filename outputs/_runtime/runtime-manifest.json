@@ -163,8 +163,8 @@
       "sha256": "d8ced88de108d87e5d06a9bf596966229139769eb630ca3b55fb98c412209d14"
     },
     "gameplay.py": {
-      "bytes": 335564,
-      "sha256": "ffc1660556c602177d37339fdeb0536b97a9c2f7d32a0cf3399c88b2094456ff"
+      "bytes": 335894,
+      "sha256": "73b4166118b984dbdcc992292046ca73ee4f41e22c340a6dc62e1f72cfaa9b1e"
     },
     "ollama_backend.py": {
       "bytes": 11204,
