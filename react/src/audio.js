@@ -137,18 +137,29 @@
   const SFX = {
     click(t) { tone(t, 880, 0.04, "square", 0.05); },
     page(t) { noise(t, 0.15, 2600, 0.06); },
-    // 주사위 굴림(약 1초): 바닥에 튀는 소리가 점점 간격이 벌어지며 약해진다 (화면의 세 번 튀는 연출과 비슷한 박자)
-    dice(t) {
-      [0, 0.28, 0.52, 0.72, 0.86, 0.95].forEach((dt, i) => {
-        const v = 0.3 * Math.pow(0.7, i);
-        noise(t + dt, 0.04, 2200 + Math.random() * 1500, v);
-        tone(t + dt, 300 - i * 25, 0.05, "square", v * 0.25);
-      });
-    },
+    // 주사위 굴림(약 2초): 던지는 "휙" → 바닥에 닿아 튕기는 "딱" 다섯 번(화면의 튕김 시각과 맞춤) → 그 사이사이 데구르르 구르는 잔 소리가 점점 성기고 약해진다
+    dice(t) { rollSound(t, 2.0); },
+    dicetray(t) { noise(t, 0.2, 1500, 0.1, true); noise(t + 0.25, 1.8, 420, 0.1); for (let i = 0; i < 30; i++) noise(t + 0.3 + i * 0.055 + Math.random() * 0.03, 0.025, 3000 + Math.random() * 2500, 0.07 * (1 - i / 34)); },   // 던지는 소리 + 구르는 소리
+    wall(t) { noise(t, 0.07, 1700, 0.32); tone(t, 150, 0.14, "sine", 0.45, 70); },   // 떨어지거나 벽에 부딪히는 "쿵"
+    dicefast(t) { rollSound(t, 0.65); },   // 전투 중 짧은 굴림
     hit(t) { noise(t, 0.12, 900, 0.35); tone(t, 90, 0.25, "sine", 0.45, 40); },
-    crit(t) { SFX.hit(t); tone(t + 0.05, 660, 0.4, "triangle", 0.15); tone(t + 0.12, 990, 0.5, "triangle", 0.12); },
+    crit(t) {   // 치명타: 명중 위에 팡파르를 한 옥타브 높게 한 번 더
+      SFX.hit(t); SFX.success(t + 0.05);
+      [1047, 1319, 1568, 2093].forEach((f, i) => { tone(t + 0.55 + i * 0.07, f, 0.9, "triangle", 0.13); });
+      bell(sfxBus, t + 0.6, 2093, 0.16, 2); bell(sfxBus, t + 0.65, 1568, 0.14, 2);
+    },
     miss(t) { noise(t, 0.22, 1800, 0.12, true); },
-    success(t) { tone(t, 523, 0.25, "triangle", 0.14); tone(t + 0.1, 784, 0.4, "triangle", 0.12); },
+    // 성공: 쿵(충격) → 위로 치솟는 화음 → 종 울림과 반짝이는 소리 → 마지막 화음이 길게 남는다 (약 1.5초)
+    success(t) {
+      tone(t, 110, 0.45, "sine", 0.55, 48); noise(t, 0.4, 1500, 0.22, true);              // 쿵 + 번쩍
+      [523, 659, 784, 1047, 1319].forEach((f, i) => {                                         // 도 미 솔 도 미: 올라가는 아르페지오
+        const at = t + 0.07 + i * 0.075;
+        tone(at, f, 0.7, "triangle", 0.17); tone(at, f * 2, 0.55, "sine", 0.05);
+      });
+      [523, 659, 784].forEach(f => tone(t + 0.5, f, 1.1, "triangle", 0.1));                   // 끝 화음
+      bell(sfxBus, t + 0.4, 1047, 0.2, 2.5); bell(sfxBus, t + 0.47, 1568, 0.14, 2.5);
+      for (let i = 0; i < 12; i++) tone(t + 0.35 + i * 0.05 + Math.random() * 0.03, 2400 + Math.random() * 2200, 0.14, "sine", 0.05);   // 반짝반짝
+    },
     // 실패: 아래로 꺾이는 두 음(풀 죽은 소리) + 둔탁하게 떨어지는 "툭" + 낮은 종이 한 번 울림
     fail(t) {
       tone(t, 330, 0.22, "sawtooth", 0.1, 260);
@@ -199,6 +210,22 @@
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(f, t); if (toF) o.frequency.exponentialRampToValueAtTime(toF, t + dur);
     o.connect(g); g.connect(sfxBus); env(g, t, 0.005, vol, dur); o.start(t); o.stop(t + dur + 0.05);
+  }
+  // 주사위 구르는 소리. len = 굴러가는 시간(초). 튕김 시각은 화면 연출(Effects.jsx LAND)과 같은 비율
+  function rollSound(t, len, lands = [0.34, 0.56, 0.72, 0.84, 0.93]) {
+    noise(t, 0.16 * Math.min(1, len), 1400, 0.09, true);                       // 던지는 순간 공기 가르는 소리
+    lands.forEach((p, i) => {                         // 바닥에 닿는 "딱"
+      const v = 0.34 * Math.pow(0.62, i), at = t + p * len;
+      noise(at, 0.05, 2400 + Math.random() * 1200, v);
+      tone(at, 520 - i * 50, 0.06, "sine", v * 0.7, 260);                      // 나무 바닥을 치는 낮은 울림
+      tone(at, 1800 + Math.random() * 500, 0.02, "square", v * 0.12);
+    });
+    // 구르는 동안 잔 부딪힘: 처음엔 촘촘하다가 멈출수록 성기고 작아진다
+    for (let x = 0.12; x < 0.97;) {
+      const p = (x - 0.12) / 0.85, v = 0.09 * Math.pow(1 - p, 1.4) + 0.01;
+      noise(t + x * len, 0.025, 3000 + Math.random() * 2500, v);
+      x += (0.018 + 0.07 * p * p) * (0.6 + Math.random() * 0.8);
+    }
   }
   function noise(t, dur, freq, vol, sweep) {
     const s = ctx.createBufferSource(); s.buffer = noiseBuffer(Math.max(dur, 0.05) + 0.05);

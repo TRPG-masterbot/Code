@@ -6,34 +6,142 @@
 .dice-throw.rolling { pointer-events: auto; cursor: pointer; background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,.15) 0%, rgba(0,0,0,.55) 75%); }
 .dice-throw.settled { background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 0%, rgba(0,0,0,.3) 75%); }
 .dice-throw.out { opacity: 0; }
+.dice-throw.settled.win { background: radial-gradient(ellipse at 50% 42%, rgba(255,200,90,.10) 0%, rgba(0,0,0,.45) 75%); }
+.dice-throw.settled.crit { background: radial-gradient(ellipse at 50% 42%, rgba(255,215,110,.16) 0%, rgba(0,0,0,.5) 75%); }
+.dice-throw.settled.lose { background: radial-gradient(ellipse at 50% 42%, rgba(120,30,20,.18) 0%, rgba(0,0,0,.5) 75%); }
 
-/* 주사위 하나. 위치·회전·크기·그림자는 JS 애니메이션이 정한다 */
-.dt-die { position: absolute; left: 0; top: 0; width: clamp(64px, 18vw, 88px); height: clamp(64px, 18vw, 88px); will-change: transform, filter; }
-.dt-die img { width: 100%; height: 100%; display: block; }
-.dt-die span { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(20px, 5.5vw, 28px); font-weight: 700; color: #1a1209; font-family: ui-monospace, Consolas, monospace; }
+/* 주사위 하나 (3D 20면체). 위치·크기는 JS 애니메이션, 면 조립은 Effects.jsx buildDie가 한다 */
+.dt-die { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; }
+.dt-shadow { position: absolute; background: radial-gradient(ellipse at center, rgba(0,0,0,.75) 0%, rgba(0,0,0,0) 70%); will-change: transform, opacity; }
+.dt-3d { position: absolute; left: 0; top: 0; width: 0; height: 0; perspective: 650px; }
+.dt-3d::before { content: ""; position: absolute; left: -85px; top: -85px; width: 170px; height: 170px; border-radius: 50%; opacity: 0; transition: opacity .3s; background: radial-gradient(circle, rgba(255,205,100,.9), rgba(255,170,60,0) 70%); }
+.dt-cube { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; will-change: transform; }
+.dt-face { position: absolute; backface-visibility: hidden; clip-path: polygon(50% 0, 0 100%, 100% 100%); background: hsl(40 38% 62%); }
+.dt-face i { position: absolute; inset: 0; clip-path: polygon(50% 5%, 4% 95%, 96% 95%); background: hsl(40 42% 70%); }
+.dt-face b { position: absolute; left: 50%; top: 66.7%; transform: translate(-50%, -50%); color: #1f1407; font-family: "Palatino Linotype", "Book Antiqua", Palatino, serif; font-variant-numeric: lining-nums tabular-nums; font-weight: 800; line-height: 1; }
 
-/* 멈추는 순간 "딱": 살짝 커졌다 돌아온다 (안쪽 그림·숫자만 움직여 바깥 위치 애니메이션과 안 겹친다) */
-.dt-die.dt-pop img, .dt-die.dt-pop span { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1); }
-.dt-die.dt-crit img { filter: drop-shadow(0 0 14px rgba(255,200,90,.95)) brightness(1.15); }
-.dt-die.dt-crit img, .dt-die.dt-crit span { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1), dtcrit .7s ease-out .3s; }
-.dt-die.dt-bad img { filter: saturate(.7) brightness(.85); }
-.dt-die.dt-bad img, .dt-die.dt-bad span { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1), dtshake .35s linear .3s; }
-.dt-die.dt-drop { opacity: .38; transition: opacity .3s ease; }   /* 이점·불리점에서 안 쓰인 주사위 */
-@keyframes dtpop { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
+/* 멈추는 순간 "딱": 살짝 커졌다 돌아온다 */
+.dt-3d.dt-pop { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1); }
+.dt-3d.dt-crit { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1), dtcrit .7s ease-out .3s; }
+.dt-3d.dt-crit::before { opacity: 1; }
+.dt-3d.dt-bad { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1), dtshake .35s linear .3s; }
+.dt-3d.dt-bad .dt-face i { filter: saturate(.6) brightness(.78); }
+.dt-3d.dt-drop { opacity: .38; transition: opacity .3s ease; }   /* 이점·불리점에서 안 쓰인 주사위 */
+@keyframes dtpop { 0% { transform: scale(1); } 45% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @keyframes dtcrit { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.14); } }
 @keyframes dtshake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
 /* 결과 글 상자: 주사위 아래 가운데 */
-.dt-text { position: fixed; left: 50%; width: max-content; top: calc(42% + clamp(56px, 14vw, 78px)); transform: translateX(-50%); max-width: min(420px, 90vw); text-align: center; padding: 10px 18px;
+.dt-text:empty { display: none; }
+.dt-text { position: fixed; left: 50%; width: max-content; top: calc(42% + clamp(70px, 17vw, 96px)); transform: translateX(-50%); max-width: min(420px, 90vw); text-align: center; padding: 10px 18px;
   background: var(--corners), var(--noise), var(--stone); border: 1px solid rgba(255,176,96,.5); border-radius: 3px; box-shadow: var(--frame), 0 0 30px rgba(255,140,50,.18); }
 .dt-text.show { animation: rise .25s ease both; }
 .dt-text small { color: var(--ink-dim); font-size: 12px; }
 
 /* 전투 주사위(fight): 작게, 화면은 어둡게 하지 않고, 결과 글도 작게 */
 .dice-throw.fight.rolling, .dice-throw.fight.settled { background: none; }
-.dice-throw.fight .dt-die { width: clamp(46px, 12vw, 60px); height: clamp(46px, 12vw, 60px); }
-.dice-throw.fight .dt-die span { font-size: clamp(16px, 4vw, 20px); }
-.dice-throw.fight .dt-text { top: calc(42% + clamp(40px, 10vw, 52px)); padding: 6px 12px; font-size: 14px; }
+.dice-throw.fight .dt-text { top: calc(42% + clamp(50px, 12vw, 66px)); padding: 6px 12px; font-size: 14px; }
 .dice-throw.fight .dt-text small { display: none; }
 
-@media (prefers-reduced-motion: reduce) { .dt-die img, .dt-die span { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .dt-3d { animation: none !important; } }
+
+/* ── 결과 연출: 주사위가 커지며 사라지고, 같은 자리에 20면체 틀 + 큰 숫자가 뜬다 ── */
+.dt-3d.dt-zoom { animation: dtzoom .4s ease-in .05s forwards; }
+.dt-die.dt-out { animation: dtout .4s ease-in .05s forwards; }
+@keyframes dtzoom { to { transform: scale(1.7); } }
+@keyframes dtout { to { opacity: 0; } }
+
+.dt-result { position: absolute; transform: translate(-50%, -50%); text-align: center; pointer-events: none; white-space: nowrap; --em: clamp(230px, 48vw, 330px); }
+.dt-stack { position: relative; width: var(--em); height: var(--em); margin: 0 auto; display: grid; place-items: center; animation: dtslam .55s cubic-bezier(.2,1.6,.4,1) .12s both; }
+.dt-emblem { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 10px 14px rgba(0,0,0,.6)); }
+.dt-emblem .hex { fill: url(#dtgOk); stroke: #7a5a22; stroke-width: 3; stroke-linejoin: round; }
+.dt-emblem .edges * { fill: none; stroke: rgba(110,78,28,.55); stroke-width: 2; stroke-linejoin: round; }
+.dt-emblem .crack { display: none; fill: none; stroke: #2a1410; stroke-width: 3; stroke-linejoin: round; }
+/* 숫자는 모든 숫자가 같은 높이·굵기로 보이게 (올드스타일 숫자 방지) */
+.dt-big { position: relative; font-family: "Palatino Linotype", "Book Antiqua", Palatino, serif; font-variant-numeric: lining-nums tabular-nums; font-weight: 800; font-size: calc(var(--em) * .36); line-height: 1; color: #2a1708; text-shadow: 0 2px 0 rgba(255,244,210,.7); }
+.dt-label { font-size: clamp(32px, 7.5vw, 48px); font-weight: 800; letter-spacing: .2em; margin-bottom: 4px; animation: dtlabel .45s cubic-bezier(.2,1.6,.4,1) .45s both; }
+.dt-sub { margin-top: 6px; font-size: 15px; color: #e3d3b0; animation: dtfade .4s ease .7s both; }
+.dt-sub b { color: #fff; }
+
+.dt-result.ok .dt-label { color: #ffe9a8; text-shadow: 0 0 22px rgba(255,190,70,1), 0 0 50px rgba(255,150,40,.7), 0 3px 0 #5a3a08; }
+.dt-result.ok .dt-emblem { filter: drop-shadow(0 0 22px rgba(255,190,70,.95)) drop-shadow(0 0 60px rgba(255,150,40,.6)); animation: dtglow 1.1s ease-in-out .8s infinite alternate; }
+.dt-result.crit .dt-label { color: #fffbe0; text-shadow: 0 0 30px rgba(255,225,110,1), 0 0 80px rgba(255,170,40,.9), 0 3px 0 #7a5212; }
+/* 실패는 성공보다 작고 조용하게: 틀이 작고 회색에 금이 가며, 번쩍임 대신 잠깐 흔들린다 */
+.dt-result.bad { --em: clamp(160px, 33vw, 220px); }
+.dt-result.bad .dt-label { font-size: clamp(22px, 5vw, 30px); color: #d98a7a; text-shadow: 0 2px 0 #3a120c; animation: dtlabel .3s ease .4s both; }
+.dt-result.bad .dt-emblem .hex { fill: url(#dtgBad); stroke: #4a3a2c; }
+.dt-result.bad .dt-emblem .edges * { stroke: rgba(50,36,28,.5); }
+.dt-result.bad .dt-emblem .crack { display: block; }
+.dt-result.bad .dt-emblem { filter: drop-shadow(0 6px 8px rgba(0,0,0,.6)) saturate(.7); }
+.dt-result.bad .dt-big { color: #4a1c14; text-shadow: none; }
+.dt-result.bad .dt-stack { animation: dtbad .5s ease-out .22s both; }
+.dt-result.bad .dt-sub { font-size: 14px; color: #a99a8a; }
+@keyframes dtslam { 0% { transform: scale(.15) rotate(-24deg); opacity: 0; } 55% { transform: scale(1.22) rotate(4deg); opacity: 1; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes dtbad { 0% { transform: scale(1.25) translateY(-14px); opacity: 0; } 55% { transform: scale(1) translateY(0); opacity: 1; } 70% { transform: translateX(-6px) rotate(-1deg); } 85% { transform: translateX(5px) rotate(1deg); } 100% { transform: translateX(0); } }
+@keyframes dtglow { to { filter: drop-shadow(0 0 32px rgba(255,205,90,1)) drop-shadow(0 0 90px rgba(255,160,40,.85)); } }
+@keyframes dtlabel { 0% { transform: scale(.3); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes dtfade { from { opacity: 0; } to { opacity: 1; } }
+
+/* 성공 폭죽: 화면 번쩍임 + 돌아가는 빛줄기 + 겹겹이 퍼지는 고리 + 사방으로 튀는 불꽃 / 실패 먼지 */
+.dt-fx { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
+.dt-fx i { position: absolute; display: block; }
+.dt-flash { left: -100vw; top: -100vh; width: 200vw; height: 200vh; background: radial-gradient(circle at 50% 50%, rgba(255,240,190,.85), rgba(255,200,90,.35) 40%, rgba(255,200,90,0) 70%); animation: dtflash .6s ease-out .1s both; }
+@keyframes dtflash { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
+.dt-rays { left: -280px; top: -280px; width: 560px; height: 560px; border-radius: 50%; background: repeating-conic-gradient(from 0deg, rgba(255,215,120,.55) 0 7deg, rgba(255,215,120,0) 7deg 22deg); -webkit-mask-image: radial-gradient(circle, #000 20%, transparent 70%); mask-image: radial-gradient(circle, #000 20%, transparent 70%); animation: dtrays 4s linear .1s infinite, dtraysin .5s ease-out .1s both; }
+.dt-result.crit .dt-rays { left: -340px; top: -340px; width: 680px; height: 680px; }
+@keyframes dtrays { to { transform: rotate(360deg); } }
+@keyframes dtraysin { from { opacity: 0; } to { opacity: 1; } }
+.dt-ring { left: -100px; top: -100px; width: 200px; height: 200px; border-radius: 50%; border: 5px solid rgba(255,225,140,.98); box-shadow: 0 0 34px rgba(255,190,70,.95), inset 0 0 30px rgba(255,190,70,.6); animation: dtring .9s ease-out .15s both; }
+.dt-ring.r2 { animation-delay: .32s; border-color: rgba(255,248,215,.95); border-width: 3px; }
+.dt-ring.r3 { animation-delay: .5s; border-color: rgba(255,200,90,.95); }
+@keyframes dtring { 0% { transform: scale(.3); opacity: 1; } 100% { transform: scale(3.4); opacity: 0; } }
+.dt-spark { left: calc(var(--sz) / -2); top: calc(var(--sz) / -2); width: var(--sz); height: var(--sz); border-radius: 50%; background: radial-gradient(circle, #fff9dc, #ffc450 60%, rgba(255,160,40,0)); box-shadow: 0 0 12px 3px rgba(255,190,70,.95); animation: dtspark 1s cubic-bezier(.1,.7,.3,1) both; }
+.dt-spark.star { border-radius: 0; background: #fff3b8; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); box-shadow: none; filter: drop-shadow(0 0 6px #ffc450); width: calc(var(--sz) * 1.8); height: calc(var(--sz) * 1.8); left: calc(var(--sz) / -0.9); top: calc(var(--sz) / -0.9); }
+@keyframes dtspark { 0% { transform: translate(0,0) scale(.4) rotate(0); opacity: 1; } 70% { opacity: 1; } 100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(180deg); opacity: 0; } }
+.dt-dust { left: calc(var(--sz) / -2); top: calc(var(--sz) / -2); width: var(--sz); height: var(--sz); border-radius: 50%; background: rgba(150,130,115,.8); animation: dtdust .8s ease-in both; }
+@keyframes dtdust { 0% { transform: translate(0,0); opacity: .9; } 100% { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+
+/* 전투 중 주사위는 결과도 작게 */
+.dice-throw.fight .dt-result { --em: clamp(120px, 26vw, 170px); }
+.dice-throw.fight .dt-result.bad { --em: clamp(100px, 20vw, 130px); }
+.dice-throw.fight .dt-label { font-size: clamp(20px, 5vw, 28px); }
+.dice-throw.fight .dt-result.bad .dt-label { font-size: clamp(16px, 4vw, 20px); }
+.dice-throw.fight .dt-sub { font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .dt-spark, .dt-dust, .dt-ring, .dt-rays, .dt-flash { display: none; } }
+
+/* 성공도 실패와 같은 작고 조용한 연출 (금색) — 위의 큰 폭죽 규칙을 덮어쓴다 */
+.dt-result.ok { --em: clamp(160px, 33vw, 220px); }
+.dt-result.ok .dt-label { font-size: clamp(22px, 5vw, 30px); letter-spacing: .2em; color: #ffe29a; text-shadow: 0 0 12px rgba(255,190,70,.7), 0 2px 0 #5a3a08; animation: dtlabel .3s ease .4s both; }
+.dt-result.ok .dt-emblem { animation: none; filter: drop-shadow(0 0 10px rgba(255,190,70,.6)) drop-shadow(0 6px 8px rgba(0,0,0,.6)); }
+.dt-result.crit .dt-emblem { filter: drop-shadow(0 0 16px rgba(255,205,90,.9)) drop-shadow(0 6px 8px rgba(0,0,0,.6)); }
+.dt-result.ok .dt-stack { animation: dtbad .5s ease-out .22s both; }
+.dt-result.ok .dt-sub { font-size: 14px; color: #d8c8a4; }
+.dt-result.ok .dt-dust { background: rgba(255,205,100,.95); box-shadow: 0 0 6px rgba(255,190,70,.8); }
+.dice-throw.fight .dt-result.ok { --em: clamp(100px, 20vw, 130px); }
+.dice-throw.fight .dt-result.ok .dt-label { font-size: clamp(16px, 4vw, 20px); }
+
+/* ── 판정 틀 (누르면 굴러가는 방식) ── */
+.dice-throw.waiting { pointer-events: auto; background: radial-gradient(ellipse at 50% 46%, rgba(0,0,0,.25) 0%, rgba(0,0,0,.65) 75%); }
+.dt-tray { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; border-radius: 6px; padding: 16px 14px; text-align: center; transition: opacity .35s ease;
+  background: linear-gradient(180deg, rgba(40,26,20,.96), rgba(18,12,10,.97)); border: 1px solid rgba(255,176,96,.55); box-shadow: 0 0 0 4px rgba(0,0,0,.35), 0 0 0 5px rgba(255,176,96,.25), 0 18px 50px rgba(0,0,0,.7), inset 0 0 40px rgba(0,0,0,.6); }
+.dt-tray-title { font-size: 19px; font-weight: 700; color: #f1dcb4; letter-spacing: .06em; }
+.dt-tray-dc { margin-top: 10px; font-size: 14px; color: #bfa982; }
+.dt-tray-dc b { display: block; font-size: 30px; color: #ffd98a; line-height: 1.1; }
+.dt-tray::after { content: ""; position: absolute; left: 14px; right: 14px; top: 96px; bottom: 54px; border: 1px solid rgba(255,176,96,.28); border-radius: 4px; background: radial-gradient(ellipse at center, rgba(90,60,40,.25), rgba(0,0,0,.35)); }
+.dt-tray-hint { position: absolute; left: 0; right: 0; bottom: 16px; font-size: 14px; color: #ffd98a; animation: dtpulse 1.3s ease-in-out infinite; transition: opacity .25s; }
+.dt-tray-go .dt-tray-hint { opacity: 0; animation: none; }
+.dt-tray.dt-tray-out { opacity: 0; }
+@keyframes dtpulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.dt-die { z-index: 1; }
+.dt-hit { position: absolute; border-radius: 50%; pointer-events: none; }
+.dt-die.dt-click .dt-hit { pointer-events: auto; cursor: pointer; }
+.dt-die.dt-click .dt-3d::before { opacity: .55; animation: dtpulse 1.3s ease-in-out infinite; }
+
+/* 판정 박스 없이 주사위만: 안내 글 */
+.dt-hint { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 17px; color: #ffd98a; text-shadow: 0 2px 6px #000; animation: dtpulse 1.3s ease-in-out infinite; transition: opacity .25s; pointer-events: none; }
+.dt-hint.dt-tray-go, .dt-hint.dt-tray-out { opacity: 0; animation: none; }
+.dt-hint.dt-skip { font-size: 18px; font-weight: 700; color: #fff0c8; opacity: 1; animation: none; padding: 9px 22px; background: rgba(0,0,0,.72); border: 1px solid rgba(255,190,90,.7); border-radius: 22px; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+
+/* 굴리는 동안·결과 화면에서 글자가 드래그·선택되지 않게 */
+.dice-throw, .dice-throw * { user-select: none; -webkit-user-select: none; }
+.dice-throw.waiting { cursor: pointer; }

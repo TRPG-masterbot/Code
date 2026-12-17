@@ -37,7 +37,7 @@ export const portraitSrc = id => `assets/portraits/${id}.${PHOTO_PORTRAITS.has(i
 // 챕터 번호 → 전환 화면 배경 (방 배경 재사용)
 export const CHAPTER_BG = { 1: "village_square", 2: "shaft_upper", 3: "cloister_entry", 4: "scriptorium_hall", 5: "bell_chamber", 6: "belfry_platform" };
 
-export const DICE_ROLL_MS = 1500;   // 주사위를 던져서 멈출 때까지 (화면을 누르면 바로 멈춤)
+export const DICE_ROLL_MS = 2200;   // 주사위를 던져서 멈출 때까지 (화면을 누르면 바로 멈춤)
 export const CHAPTER_MS = 4800;     // 챕터 화면이 저절로 닫히기까지
 
 // 서버 호출. body가 있으면 POST(JSON), 없으면 GET. 서버가 오류(400·404)를 주면 error 문장으로 예외를 던진다.
@@ -45,7 +45,28 @@ export async function api(path, body) {
   const r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || r.statusText);
-  return j;
+  return gpAll(j);
+}
+
+// 화폐 표기를 gp 하나로 통일한다 (1 gp = 10 sp = 100 cp). 서버가 보낸 글자 속 "3 sp", "2 gp 5 sp", "20 cp"를 gp로 바꿔 보여 준다.
+// 계산은 서버가 하고, 여기서는 읽는 글자만 바꾼다. 숫자 사이에 낱말이 끼면 따로 계산한다.
+const CP = { gp: 100, sp: 10, cp: 1 };
+const MONEY = /\b\d+(?:\.\d+)?\s*(?:gp|sp|cp)\b(?:[ \t]+\d+(?:\.\d+)?\s*(?:gp|sp|cp)\b)*/g;
+const UNIT = /(\d+(?:\.\d+)?)\s*(gp|sp|cp)\b/g;
+export function gpText(text) {
+  if (typeof text !== "string" || !/\d\s*(?:gp|sp|cp)\b/.test(text)) return text;
+  return text.replace(MONEY, run => {
+    let cp = 0;
+    for (const m of run.matchAll(UNIT)) cp += parseFloat(m[1]) * CP[m[2]];
+    const gp = Math.round(cp) / 100;
+    return `${Number.isInteger(gp) ? gp : gp.toFixed(2).replace(/0+$/, "")} gp`;
+  });
+}
+function gpAll(v) {
+  if (typeof v === "string") return gpText(v);
+  if (Array.isArray(v)) return v.map(gpAll);
+  if (v && typeof v === "object") { const o = {}; for (const k of Object.keys(v)) o[k] = gpAll(v[k]); return o; }
+  return v;
 }
 
 // 숫자 표기는 그대로 두고, 읽는 방법만 덧붙인다. 판정과 회복 계산은 서버가 한다.
