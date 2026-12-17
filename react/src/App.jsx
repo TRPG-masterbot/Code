@@ -4,7 +4,7 @@
  * 서버 응답 r = { sid, mode, events, narration, state } — events는 기록창에, state는 상태창·선택지에 그린다.
  * 기존 web/app.js의 흐름·타이밍을 그대로 옮겼다. 소리는 audio.js의 window.Sound를 부른다. */
 import { useEffect, useRef, useState } from "react";
-import { BG, GROUP_ORDER, DICE_ROLL_MS, api, bgUrl, load, save } from "./lib.js";
+import { BG, GROUP_ORDER, api, bgUrl, load, save } from "./lib.js";
 import { endingSequence } from "./ending.js";
 import { Menu, CharSelect, Arena } from "./components/Screens.jsx";
 import Game, { Rich, Thinking } from "./components/Game.jsx";
@@ -212,13 +212,14 @@ export default function App() {
     if (label) items.push(item("you", label));
     const checks = [];
     let sfx = [], heroHurt = 0, fell = false;       // heroHurt: 이번 응답에서 플레이어가 받은 피해 횟수, fell: 추락 여부
+    const struck = [];                              // 맞은 몬스터 (주사위가 멈춘 뒤에 흔든다)
     for (const ev of r.events) {
       const node = eventItem(ev);
       if (node) items.push(node);
       if (ev.kind === "check" && (ev.data.roll || ev.data.total != null)) checks.push(ev);
       if (ev.data && ev.data.fall_ft) fell = true;
       if (ev.kind === "damage") {
-        if (ev.data.target) { sfx.push("hit"); hitEnemy(ev.data.target); }
+        if (ev.data.target) { sfx.push("hit"); struck.push(ev.data.target); }
         else heroHurt++;                             // 몬스터가 대상이 아니면 플레이어가 맞은 것
       }
       if (ev.kind === "status" && /회복/.test(ev.text)) sfx.push("heal");
@@ -229,9 +230,17 @@ export default function App() {
     if (r.narration) items.push(item("ev narr", r.narration));
     if (items.length) { addEntry(items); scrollLog(); }
     if (r.notice) flash(r.notice);                // 모델 연결 실패 등
-    if (checks.length) diceRef.current.show(checks[checks.length - 1]);
-    else sfx.forEach((s, i) => setTimeout(() => Sound.sfx(s), i * 120));
-    if (heroHurt || fell) setTimeout(() => heroHit(fell), checks.length ? DICE_ROLL_MS + 500 : 120);   // 주사위가 멈춰 결과가 보인 다음에 맞는다
+    // 맞는 연출(몬스터 흔들림·화면 흔들림)은 주사위가 멈춰 결과가 보인 다음에 (건너뛰면 그만큼 빨리)
+    const hits = () => {
+      struck.forEach(hitEnemy);
+      if (heroHurt || fell) setTimeout(() => heroHit(fell), 500);
+    };
+    if (checks.length) diceRef.current.show(checks[checks.length - 1]).then(hits);
+    else {
+      sfx.forEach((s, i) => setTimeout(() => Sound.sfx(s), i * 120));
+      struck.forEach(hitEnemy);
+      if (heroHurt || fell) setTimeout(() => heroHit(fell), 120);
+    }
     renderState(r.state);
     afterTurn(prev, r);
     pollSuggestions(r);

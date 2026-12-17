@@ -1,0 +1,32 @@
+/* 던지는 주사위 연출 (Effects.jsx Dice). public/style.css는 기존 web/ 복사본이라 손대지 않고 여기 따로 둔다 */
+
+/* 화면 전체를 덮는 층. 굴러가는 동안만 클릭을 받고(건너뛰기), 멈춘 뒤에는 클릭이 아래 게임 화면으로 지나간다 */
+.dice-throw { position: fixed; inset: 0; z-index: 30; pointer-events: none; transition: background .35s ease, opacity .4s ease; }
+.dice-throw.hidden { display: none; }
+.dice-throw.rolling { pointer-events: auto; cursor: pointer; background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,.15) 0%, rgba(0,0,0,.55) 75%); }
+.dice-throw.settled { background: radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 0%, rgba(0,0,0,.3) 75%); }
+.dice-throw.out { opacity: 0; }
+
+/* 주사위 하나. 위치·회전·크기·그림자는 JS 애니메이션이 정한다 */
+.dt-die { position: absolute; left: 0; top: 0; width: clamp(64px, 18vw, 88px); height: clamp(64px, 18vw, 88px); will-change: transform, filter; }
+.dt-die img { width: 100%; height: 100%; display: block; }
+.dt-die span { position: absolute; inset: 0; display: grid; place-items: center; font-size: clamp(20px, 5.5vw, 28px); font-weight: 700; color: #1a1209; font-family: ui-monospace, Consolas, monospace; }
+
+/* 멈추는 순간 "딱": 살짝 커졌다 돌아온다 (안쪽 그림·숫자만 움직여 바깥 위치 애니메이션과 안 겹친다) */
+.dt-die.dt-pop img, .dt-die.dt-pop span { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1); }
+.dt-die.dt-crit img { filter: drop-shadow(0 0 14px rgba(255,200,90,.95)) brightness(1.15); }
+.dt-die.dt-crit img, .dt-die.dt-crit span { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1), dtcrit .7s ease-out .3s; }
+.dt-die.dt-bad img { filter: saturate(.7) brightness(.85); }
+.dt-die.dt-bad img, .dt-die.dt-bad span { animation: dtpop .32s cubic-bezier(.3,1.6,.5,1), dtshake .35s linear .3s; }
+.dt-die.dt-drop { opacity: .38; transition: opacity .3s ease; }   /* 이점·불리점에서 안 쓰인 주사위 */
+@keyframes dtpop { 0% { transform: scale(1); } 45% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes dtcrit { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.14); } }
+@keyframes dtshake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+/* 결과 글 상자: 주사위 아래 가운데 */
+.dt-text { position: fixed; left: 50%; top: calc(42% + clamp(56px, 14vw, 78px)); transform: translateX(-50%); max-width: min(420px, 90vw); text-align: center; padding: 10px 18px;
+  background: var(--corners), var(--noise), var(--stone); border: 1px solid rgba(255,176,96,.5); border-radius: 3px; box-shadow: var(--frame), 0 0 30px rgba(255,140,50,.18); }
+.dt-text.show { animation: rise .25s ease both; }
+.dt-text small { color: var(--ink-dim); font-size: 12px; }
+
+@media (prefers-reduced-motion: reduce) { .dt-die img, .dt-die span { animation: none !important; } }

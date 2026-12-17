@@ -1,20 +1,59 @@
 // 화면 연출 3가지: 주사위, 챕터 전환, 결말. 게임 상태는 건드리지 않는 장식이다
-// 타이밍·애니메이션은 기존 web/app.js 코드를 그대로 옮겼다 (CSS 애니메이션을 다시 시작시키려면 DOM을 직접 다뤄야 해서 ref로 처리)
+// 챕터·결말 타이밍은 기존 web/app.js 코드를 그대로 옮겼다 (CSS 애니메이션을 다시 시작시키려면 DOM을 직접 다뤄야 해서 ref로 처리)
 import { useEffect, useImperativeHandle, useRef } from "react";
 import { DICE_ROLL_MS, CHAPTER_MS, CHAPTER_BG, bgUrl } from "../lib.js";
+import "./dice.css";
 
 const Sound = window.Sound;
+const SHOW_MS = 2400;   // 멈춘 뒤 결과를 보여 주는 시간
 
-// 주사위 연출. 숫자는 엔진이 굴린 값(ev.data)을 그대로 보여 준다 — 여기서 다시 굴리지 않는다
-// 부모가 ref.current.show(ev)로 부른다
+// a~b 사이 무작위 수
+const rand = (a, b) => a + Math.random() * (b - a);
+
+// 주사위 하나가 날아와 세 번 튕기며 구르다 멈추는 길 (Web Animations 키프레임)
+// from·to = 화면 좌표, spin = 도는 각도. h = 공중 높이(0이면 바닥) → 클수록 크게·그림자 멀리
+function path(from, to, spin, tilt) {
+  const hops = [   // [시간 비율, 이동 비율, 높이]
+    [0, 0, 1], [0.40, 0.70, 0], [0.58, 0.84, 0.35], [0.72, 0.93, 0], [0.82, 0.97, 0.12], [0.90, 0.995, 0], [1, 1, 0],
+  ];
+  return hops.map(([offset, go, h], i) => {
+    const x = from.x + (to.x - from.x) * go, y = from.y + (to.y - from.y) * go;
+    const r = tilt + spin * (1 - go);
+    const rising = i + 1 < hops.length && hops[i + 1][2] > h;      // 다음 칸이 더 높으면 튀어 오르는 중
+    return {
+      offset,
+      transform: `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${r}deg) scale(${1 + h * 0.9})`,
+      filter: `drop-shadow(${h * 26}px ${10 + h * 38}px ${4 + h * 10}px rgba(0,0,0,.6))`,
+      easing: rising ? "cubic-bezier(.2,.7,.4,1)" : "cubic-bezier(.6,0,.9,.5)",   // 올라갈 땐 느려지고, 떨어질 땐 빨라진다
+    };
+  });
+}
+
+// 던질 방향: 화면 밖 왼쪽·오른쪽·아래 중 한 곳에서 날아온다
+function origin(w, h) {
+  const side = Math.floor(Math.random() * 3);
+  if (side === 0) return { x: -120, y: rand(h * 0.5, h + 60) };
+  if (side === 1) return { x: w + 120, y: rand(h * 0.5, h + 60) };
+  return { x: rand(w * 0.2, w * 0.8), y: h + 140 };
+}
+
+// 주사위 연출: 화면 밖에서 던져져 가운데쯤 흩어져 떨어지고, 데구르르 구르다 멈추며 결과 숫자가 나온다.
+// 숫자는 엔진이 굴린 값(ev.data)을 그대로 보여 준다 — 여기서 다시 굴리지 않는다.
+// 굴러가는 중 화면을 누르면 바로 멈추고 결과만 보인다. 부모는 ref.current.show(ev)로 부르고, 멈춘 순간 끝나는 Promise를 받는다
 export function Dice({ ref }) {
-  const boxRef = useRef(null), dieRef = useRef(null), numRef = useRef(null), textRef = useRef(null);
-  const timers = useRef({});
+  const rootRef = useRef(null), stageRef = useRef(null), textRef = useRef(null);
+  const run = useRef(null);   // 지금 굴리는 중인 연출 (건너뛰기용)
+
+  // 굴리는 중이면 바로 멈춘다 (화면 클릭)
+  function skip() {
+    const r = run.current;
+    if (r && !r.done) r.anims.forEach(a => a.finish());
+  }
 
   useImperativeHandle(ref, () => ({
-    // 굴림 연출: 굴러가는 동안 숫자가 빠르게 바뀌다가, 멈추면서 진짜 결과와 소리가 나온다
+    // 굴림 연출 시작. 멈춰서 결과가 보이는 순간 끝나는 Promise를 돌려준다
     show(ev) {
-      const d = ev.data, box = boxRef.current, die = dieRef.current, num = numRef.current, t = timers.current;
+      const d = ev.data, root = rootRef.current, stage = stageRef.current, text = textRef.current;
       const roll = d.roll ?? (d.rolls ? d.rolls[0] : "?");
       const ok = d.success ?? d.hit;
       const res = d.crit ? ["치명타!", "crit"] : ok ? [d.hit !== undefined ? "명중" : "성공", "ok"] : [d.hit !== undefined ? "빗나감" : "실패", "bad"];
@@ -23,26 +62,88 @@ export function Dice({ ref }) {
       const mod = d.mod != null ? d.mod : (typeof roll === "number" && d.total != null ? d.total - roll : null);  // 표시만 (계산은 엔진 결과)
       const resultHtml = `<div class="res ${res[1]}">${res[0]}</div>d20 ${roll}${rolls}${mod != null ? ` ${mod >= 0 ? "+" : ""}${mod}` : ""} = <b>${d.total}</b> ${target ? "vs " + target : ""}`;
 
-      clearTimeout(t.hide); clearTimeout(t.settle); clearInterval(t.spin);
-      textRef.current.innerHTML = `<div class="res rolling-txt">굴리는 중…</div>`;
-      box.classList.remove("hidden");
-      die.classList.remove("settled", "crit", "bad"); die.classList.remove("rolling"); void die.offsetWidth; die.classList.add("rolling");
+      // 이전 연출이 남아 있으면 정리
+      const prev = run.current;
+      if (prev) { prev.anims.forEach(a => a.cancel()); clearTimeout(prev.tick); clearTimeout(prev.hide); clearTimeout(prev.gone); if (!prev.done) { prev.done = true; prev.finish(); } }
+
+      // 굴릴 주사위: 이점·불리점이면 2개 (쓰인 값 하나만 밝게), 아니면 1개
+      const faces = d.rolls && d.rolls.length > 1 ? d.rolls : [roll];
+      const used = faces.indexOf(roll);
+      const w = window.innerWidth, h = window.innerHeight;
+      const from = origin(w, h);
+      const center = { x: w / 2, y: h * 0.42 };
+      stage.innerHTML = "";
+      const dice = faces.map((face, i) => {
+        const die = document.createElement("div");
+        die.className = "dt-die";
+        die.innerHTML = `<img src="assets/icons/d20.svg" alt="" /><span></span>`;
+        stage.append(die);
+        const to = { x: center.x + (i - (faces.length - 1) / 2) * 120 + rand(-24, 24), y: center.y + rand(-26, 26) };
+        const start = { x: from.x + rand(-40, 40), y: from.y + rand(-40, 40) };
+        return { die, num: die.querySelector("span"), face, to, start };
+      });
+
+      text.innerHTML = `<div class="res rolling-txt">굴리는 중… <small>(화면을 누르면 건너뜀)</small></div>`;
+      text.classList.remove("show");
+      root.classList.remove("hidden", "out", "settled");
+      root.classList.add("rolling");
       Sound.sfx("dice");
-      t.spin = setInterval(() => { num.textContent = 1 + Math.floor(Math.random() * 20); }, 70);
-      t.settle = setTimeout(() => {
-        clearInterval(t.spin); num.textContent = roll;
-        die.classList.add("settled"); if (d.crit) die.classList.add("crit"); else if (!ok) die.classList.add("bad");
-        textRef.current.innerHTML = resultHtml;
+
+      // 컴퓨터의 "애니메이션 줄이기" 설정이 켜져 있으면 날아오지 않고 제자리에서 숫자만 잠깐 돌다 멈춘다
+      const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const ms = still ? 600 : DICE_ROLL_MS;
+      const anims = dice.map(x => {
+        if (still) {
+          const rest = { transform: `translate(${x.to.x}px, ${x.to.y}px) translate(-50%, -50%)`, filter: "drop-shadow(0 10px 4px rgba(0,0,0,.6))" };
+          return x.die.animate([rest, rest], { duration: ms, fill: "forwards" });
+        }
+        return x.die.animate(path(x.start, x.to, rand(720, 1260) * (Math.random() < 0.5 ? -1 : 1), rand(-14, 14)), { duration: ms, fill: "forwards" });
+      });
+
+      let finish;
+      const done = new Promise(resolve => { finish = resolve; });
+      const r = { anims, done: false, finish, tick: null, hide: null, gone: null };
+      run.current = r;
+
+      // 굴러가는 동안 숫자가 바뀐다. 멈출 때가 가까울수록 천천히
+      const t0 = performance.now();
+      const flicker = () => {
+        if (r.done) return;
+        dice.forEach(x => { x.num.textContent = 1 + Math.floor(Math.random() * 20); });
+        const p = Math.min(1, (performance.now() - t0) / Math.max(1, ms));
+        r.tick = setTimeout(flicker, 55 + 220 * p * p);
+      };
+      flicker();
+
+      // 멈춘 순간 (끝까지 굴렀거나 건너뛰었을 때): 진짜 숫자 "딱", 결과와 소리
+      const settle = () => {
+        if (r.done || run.current !== r) return;
+        r.done = true; clearTimeout(r.tick);
+        dice.forEach((x, i) => {
+          x.num.textContent = x.face;
+          x.die.classList.add("dt-pop");
+          if (faces.length > 1 && i !== used) x.die.classList.add("dt-drop");
+          else if (d.crit) x.die.classList.add("dt-crit");
+          else if (!ok) x.die.classList.add("dt-bad");
+        });
+        root.classList.remove("rolling"); root.classList.add("settled");
+        text.innerHTML = resultHtml; text.classList.add("show");
         Sound.sfx(d.crit ? "crit" : ok ? (d.hit !== undefined ? "hit" : "success") : (d.hit !== undefined ? "miss" : "fail"));
-        t.hide = setTimeout(() => box.classList.add("hidden"), 2400);
-      }, DICE_ROLL_MS);
+        r.hide = setTimeout(() => {
+          root.classList.add("out");
+          r.gone = setTimeout(() => root.classList.add("hidden"), 400);
+        }, SHOW_MS);
+        finish();
+      };
+      Promise.all(anims.map(a => a.finished)).then(settle, () => {});
+      return done;
     },
   }), []);
 
   return (
-    <div id="dice" className="dice hidden" ref={boxRef}>
-      <div className="die" ref={dieRef}><img src="assets/icons/d20.svg" alt="" /><span id="die-num" ref={numRef}></span></div>
-      <div className="dice-text" id="dice-text" ref={textRef}></div>
+    <div id="dice" className="dice-throw hidden" ref={rootRef} onClick={skip} aria-live="polite">
+      <div className="dt-stage" ref={stageRef}></div>
+      <div className="dice-text dt-text" id="dice-text" ref={textRef}></div>
     </div>
   );
 }

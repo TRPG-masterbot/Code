@@ -52,7 +52,8 @@ npm run build      # src/ → out/ 다시 만들기. 끝나면 out/까지 같이
 | `src/components/Screens.jsx` | 메인 메뉴(영상 배경), 캐릭터 선택, 전투 시험장 | index.html 화면 3개 |
 | `src/components/Game.jsx` | 게임 화면: 위 막대, 장소 그림, 전투, 기록창, 선택지, 상태창 | index.html #screen-game + app.js 그리기 |
 | `src/components/MiniMap.jsx` | 지도 탭 | map.js |
-| `src/components/Effects.jsx` | 주사위 창, 챕터 화면, 엔딩 연출 | app.js showDice·showChapter·showEnding |
+| `src/components/Effects.jsx` | 던지는 주사위, 챕터 화면, 엔딩 연출 | app.js showChapter·showEnding (주사위는 새로 만듦) |
+| `src/components/dice.css` | 던지는 주사위 모양 (style.css는 원본 복사본이라 따로 둠) | — |
 | `src/components/Overlays.jsx` | 결과 창(모달), 게임 도움말 | index.html modal·help |
 | `src/lib.js` | 그림 경로, 서버 호출, 선택지 설명 같은 작은 도우미 | app.js 도우미 함수 |
 | `src/ending.js` | 결말별 엔딩 문장·그림 순서 | app.js endingSequence |
@@ -63,7 +64,11 @@ npm run build      # src/ → out/ 다시 만들기. 끝나면 out/까지 같이
 
 - **id·클래스 이름은 기존과 같습니다.** 그래서 `style.css`를 한 글자도 안 고치고 그대로 씁니다.
   화면 모양을 바꾸려면 `public/style.css`를 고치면 됩니다.
-- 주사위·챕터·엔딩·맞았을 때 흔들림 같은 **연출 타이밍은 기존 코드를 그대로** 옮겼습니다.
+- 챕터·엔딩·맞았을 때 흔들림 같은 **연출 타이밍은 기존 코드를 그대로** 옮겼습니다.
+- **주사위만 새 연출**입니다: 화면 밖에서 던져져 가운데쯤 흩어져 떨어지고, 튕기며 구르다 멈추면 결과 숫자가 나옵니다 (1.5초).
+  굴러가는 중 화면을 누르면 바로 멈춥니다. 이점·불리점이면 주사위 2개, 안 쓰인 쪽은 흐리게.
+  결과 숫자는 서버(엔진)가 정한 값 그대로입니다. 맞았을 때 흔들림은 주사위가 멈춘 뒤에 나옵니다.
+  컴퓨터의 "애니메이션 줄이기" 설정이 켜져 있으면 날아오지 않고 제자리에서 0.6초 숫자만 돌다 멈춥니다.
 - 빌드 폴더가 `dist/`가 아니라 `out/`인 이유: 저장소 `.gitignore`(파이썬 기본 틀)가 `dist/`·`build/`를 무시해서 git에 안 올라갑니다.
 - `web/`의 예전 화면 파일(index.html, app.js, map.js, style.css, audio.js, assets/)은 비교용으로 아직 남겨 두었습니다.
   지금부터 화면 수정은 `react/`에서 하고, 정리 시점은 팀에서 정합니다.

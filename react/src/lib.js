@@ -33,7 +33,7 @@ export const portraitSrc = id => `assets/portraits/${id}.${PHOTO_PORTRAITS.has(i
 // 챕터 번호 → 전환 화면 배경 (방 배경 재사용)
 export const CHAPTER_BG = { 1: "village_square", 2: "shaft_upper", 3: "cloister_entry", 4: "scriptorium_hall", 5: "bell_chamber", 6: "belfry_platform" };
 
-export const DICE_ROLL_MS = 1000;   // 주사위 굴림 연출 시간
+export const DICE_ROLL_MS = 1500;   // 주사위를 던져서 멈출 때까지 (화면을 누르면 바로 멈춤)
 export const CHAPTER_MS = 4800;     // 챕터 화면이 저절로 닫히기까지
 
 // 서버 호출. body가 있으면 POST(JSON), 없으면 GET. 서버가 오류(400·404)를 주면 error 문장으로 예외를 던진다.
