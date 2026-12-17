@@ -264,6 +264,48 @@ class BaeWeb:
         """화면의 '개발자 보기'를 게임 엔진 개발자 모드(피해 무시·판정 항상 성공·전체 선택지)와 맞춘다."""
         return self._run(body["sid"], lambda game: game.set_developer(bool(body.get("on"))))
 
+    # ── 개발자 패널 (톱니바퀴) ── 모두 게임 엔진의 개발자 모드가 켜져 있을 때만 받는다
+    def _developer_game(self, sid):
+        """개발자 모드가 켜진 게임만 돌려준다 (꺼져 있으면 거절)."""
+        game = self.get(sid)
+        game.engine.require_developer()
+        return game
+
+    def dev_info(self, body):
+        """/api/dev/info: 패널에 그릴 목록 (체크포인트, 대화할 수 있는 NPC와 그 장소)."""
+        with self.sessions.lock:
+            game = self._developer_game(body["sid"])
+            people = []
+            for name, card in game.npc_cards().items():
+                room = card.get("room")
+                if room in game.content.rooms:
+                    people.append({"name": name, "room": room, "room_name": game.content.room_name(room)})
+            return {"checkpoints": game.developer_checkpoints()[::-1], "npcs": people}   # 최근 것이 위로
+
+    def dev_save(self, body):
+        """/api/dev/save: 이름을 붙여 지금 상태를 저장 (자동 저장과 따로 10개)."""
+        self._developer_game(body["sid"])
+        return self._run(body["sid"], lambda game: game.developer_save_checkpoint(body.get("label") or ""))
+
+    def dev_restore(self, body):
+        """/api/dev/restore: 고른 체크포인트로 되돌린다. 대화창은 그 시점 글 전체로 다시 그린다 (reset)."""
+        with self.sessions.lock:
+            game = self._developer_game(body["sid"])
+            game.cancel_recommendations()
+            game.developer_restore_checkpoint(body.get("id") or "")
+            out = self.reply(body["sid"], game, (0, len(game.audit)))   # 글만 처음부터 (주사위·소리는 다시 안 냄)
+            out["reset"] = True
+            return out
+
+    def dev_talk(self, body):
+        """/api/dev/talk: 고른 NPC가 있는 곳으로 바로 가서 말을 건다."""
+        game = self._developer_game(body["sid"])
+        name = body.get("name") or ""
+        card = game.npc_cards().get(name)
+        if not card:
+            raise ValueError("대화할 NPC를 다시 고르세요.")
+        return self._run(body["sid"], lambda g: g.developer_jump(card["room"], name))
+
     def restart(self, body):
         """체크포인트 저장은 팀 쪽에 없으므로 같은 모험가로 처음부터 다시 시작한다."""
         game = self.get(body["sid"])
@@ -549,7 +591,9 @@ def make_handler(web, web_dir=None):
                     raise ValueError("요청 내용을 확인하세요.")
                 route = {"/api/new": web.new, "/api/choose": web.choose, "/api/restart": web.restart,
                          "/api/free": web.free, "/api/suggest": web.suggest, "/api/talk": web.talk,
-                         "/api/developer": web.developer, "/api/retry": web.retry}.get(url.path)
+                         "/api/developer": web.developer, "/api/retry": web.retry,
+                         "/api/dev/info": web.dev_info, "/api/dev/save": web.dev_save,
+                         "/api/dev/restore": web.dev_restore, "/api/dev/talk": web.dev_talk}.get(url.path)
                 if not route:
                     return self._send(404, {"error": "not found"})
                 return self._send(200, route(body))

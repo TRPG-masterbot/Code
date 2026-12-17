@@ -1,0 +1,125 @@
+// 개발자 도구 (톱니바퀴): 개발자 모드, 대화·진단 복사, 주사위 그림 미리보기, NPC와 바로 대화, 체크포인트 저장·되돌리기
+// 게임 상태를 바꾸는 조작(대화·저장·되돌리기)은 서버가 개발자 모드일 때만 받는다. 주사위 미리보기는 그림만 띄운다
+import { useImperativeHandle, useRef, useState } from "react";
+import { api } from "../lib.js";
+
+// 주사위 미리보기용 가짜 판정 결과 (엔진을 거치지 않음, 게임 상태 그대로). text는 판정 틀 제목에 쓰인다
+// quick: 전투 중처럼 누르지 않고 바로 짧게 굴림
+const DICE = [
+  ["성공", "브란의 근력(운동) 판정", { roll: 15, mod: 3, total: 18, dc: 15, success: true }],
+  ["실패", "브란의 지혜(통찰) 판정", { roll: 6, mod: 0, total: 6, dc: 15, success: false }],
+  ["이점 성공", "브란의 민첩(은신) 판정", { roll: 17, rolls: [17, 4], mod: 2, total: 19, dc: 15, success: true }],
+  ["불리점 실패", "브란의 매력(설득) 판정", { roll: 5, rolls: [14, 5], mod: 1, total: 6, dc: 15, success: false }],
+  ["치명타", "브란의 롱소드 공격", { roll: 20, mod: 5, total: 25, ac: 13, hit: true, crit: true }, true],
+  ["명중", "브란의 롱소드 공격", { roll: 12, mod: 5, total: 17, ac: 13, hit: true }, true],
+  ["빗나감", "브란의 롱소드 공격", { roll: 3, mod: 5, total: 8, ac: 13, hit: false }, true],
+];
+
+// 대화·진단 복사 버튼. 클립보드가 막히면 파일로 내려받는다
+function CopyButton({ id, title, label, url, fileName, unit, sid }) {
+  const [text, setText] = useState(null);       // 잠깐 바뀌는 글 (1.8초 뒤 원래대로)
+  const timer = useRef(null);
+  function flashText(value) { clearTimeout(timer.current); setText(value); timer.current = setTimeout(() => setText(null), 1800); }
+  async function copy() {
+    if (!sid) { flashText("게임 시작 전"); return; }
+    try {
+      const r = await fetch(url + "?sid=" + encodeURIComponent(sid)).then(async x => { const j = await x.json(); if (!x.ok) throw new Error(j.error || x.statusText); return j; });
+      if (!r.text) { flashText("복사할 내용 없음"); return; }
+      try { await navigator.clipboard.writeText(r.text); flashText("복사됨 (" + r.count + unit + ")"); }
+      catch (e) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([r.text], { type: "text/plain;charset=utf-8" }));
+        a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
+        flashText("파일로 저장됨");
+      }
+    } catch (e) { flashText("실패: " + e.message); }
+  }
+  return <button className="btn ghost small" id={id} title={title} onClick={copy}>{text ?? label}</button>;
+}
+
+// 패널 본체. 부모가 ref.current.open(누른 버튼)으로 연다
+// v: { sid, dev, story }, on: { toggleDev, dice(데이터), talk(이름), save(이름), restore(id) } — on 함수는 서버 응답을 그린 뒤 끝난다
+export default function DevPanel({ ref, v, on }) {
+  const dialog = useRef(null), opener = useRef(null);
+  const [info, setInfo] = useState(null);       // { checkpoints, npcs } 또는 { error }
+  const [label, setLabel] = useState("");
+
+  // 체크포인트·NPC 목록 다시 받기 (개발자 모드가 꺼져 있으면 서버가 거절 → 안내만)
+  async function reload() {
+    if (!v.sid || !v.story) { setInfo({ error: "이야기 모드 게임에서만 씁니다." }); return; }
+    try { setInfo(await api("/api/dev/info", { sid: v.sid })); }
+    catch (err) { setInfo({ error: err.message }); }
+  }
+
+  useImperativeHandle(ref, () => ({
+    open(button) { opener.current = button; reload(); if (!dialog.current.open) dialog.current.showModal(); },
+  }));
+
+  // 닫은 뒤 실행 (주사위·대화 연출이 패널에 가리지 않게)
+  function close() { if (dialog.current.open) dialog.current.close(); }
+  function closed() { if (opener.current && opener.current.isConnected) opener.current.focus(); }
+  async function after(fn) { close(); await fn(); }
+
+  // 개발자 모드 켜기/끄기 후 목록 갱신
+  async function toggle() { await on.toggleDev(); reload(); }
+
+  // 지금 저장 후 목록 갱신 (패널은 열어 둔다)
+  async function save() { await on.save(label.trim()); setLabel(""); reload(); }
+
+  const ready = info && !info.error;
+  return (
+    <dialog id="dev-dialog" className="help-dialog dev-panel" aria-labelledby="dev-title" ref={dialog} onClose={closed} onKeyDown={e => e.stopPropagation()}>
+      <div className="help-head"><h2 id="dev-title">개발자 도구</h2><button className="btn ghost small" type="button" onClick={close}>닫기</button></div>
+
+      <section>
+        <h3>모드</h3>
+        <div className="dev-row">
+          <button className={"btn small" + (v.dev ? " primary" : " ghost")} id="btn-dev" onClick={toggle}>개발자 모드: {v.dev ? "켜짐" : "꺼짐"}</button>
+          <span className="dev-note">켜면 근거 카드·서술 시간 표시, HP 안 줄어듦, 판정·공격 항상 성공, 모든 선택지</span>
+        </div>
+      </section>
+
+      <section>
+        <h3>기록 복사</h3>
+        <div className="dev-row">
+          <CopyButton id="btn-copy" title="지금까지의 대화를 글로 복사 (문제를 팀에 전달할 때)" label="대화 복사" url="/api/transcript" fileName="대화기록.txt" unit="개" sid={v.sid} />
+          <CopyButton id="btn-diag" title="대화와 턴별 진단(시간·근거 카드·검사 결과)을 함께 복사" label="진단 복사" url="/api/diagnostics" fileName="진단기록.txt" unit="턴" sid={v.sid} />
+          <span className="dev-note">되돌리기 전에 진단 복사를 먼저 (되돌리면 진단 기록도 그 시점으로 돌아감)</span>
+        </div>
+      </section>
+
+      <section>
+        <h3>주사위 미리보기 <small>그림만, 게임 상태는 안 바뀜</small></h3>
+        <div className="dev-row">
+          {DICE.map(([name, text, data, quick]) => <button key={name} className="btn ghost small" title={quick ? "전투 굴림 (바로 짧게)" : "판정 굴림 (주사위를 눌러 굴림)"} onClick={() => after(() => on.dice({ kind: "check", text: text + ": 미리보기", data }, !!quick))}>{name}{quick ? <small> · 전투</small> : null}</button>)}
+        </div>
+      </section>
+
+      <section>
+        <h3>NPC와 바로 대화 <small>그 NPC가 있는 곳으로 이동 후 말 걸기</small></h3>
+        {ready ? <div className="dev-row">
+          {info.npcs.map(n => <button key={n.name} className="btn ghost small" title={n.room_name} onClick={() => after(() => on.talk(n.name))}>{n.name} <small>· {n.room_name}</small></button>)}
+        </div> : <p className="dev-note">{info ? info.error : "불러오는 중…"}</p>}
+      </section>
+
+      <section>
+        <h3>체크포인트 <small>자동 저장 최근 20개 + 직접 저장 10개, 서버를 다시 켜면 사라짐</small></h3>
+        {ready ? <>
+          <div className="dev-row">
+            <input className="dev-input" value={label} maxLength={60} placeholder="이름 (예: 보스 직전, 비우면 장소 이름)"
+              onChange={e => setLabel(e.target.value)} onKeyDown={e => { if (e.key === "Enter") save(); }} />
+            <button className="btn small primary" onClick={save}>지금 저장</button>
+          </div>
+          <ol className="dev-list">
+            {info.checkpoints.map(c => (
+              <li key={c.id} className={c.manual ? "manual" : ""}>
+                <span>{c.manual ? "★ " : ""}{c.label}</span>
+                <button className="btn ghost small" onClick={() => after(() => on.restore(c.id))}>되돌리기</button>
+              </li>
+            ))}
+          </ol>
+        </> : <p className="dev-note">{info ? info.error : "불러오는 중…"}</p>}
+      </section>
+    </dialog>
+  );
+}

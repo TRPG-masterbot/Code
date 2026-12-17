@@ -135,28 +135,6 @@ function Progress({ s }) {
   );
 }
 
-// 위 막대의 복사 버튼: 서버에서 글을 받아 클립보드에 넣는다. 막히면 .txt 파일로 내려받는다
-function CopyButton({ id, title, label, url, fileName, unit, sid }) {
-  const [text, setText] = useState(null);       // 잠깐 바뀌는 글 (1.8초 뒤 원래대로)
-  const timer = useRef(null);
-  function flashText(value) { clearTimeout(timer.current); setText(value); timer.current = setTimeout(() => setText(null), 1800); }
-  async function copy() {
-    if (!sid) { flashText("게임 시작 전"); return; }
-    try {
-      const r = await fetch(url + "?sid=" + encodeURIComponent(sid)).then(async x => { const j = await x.json(); if (!x.ok) throw new Error(j.error || x.statusText); return j; });
-      if (!r.text) { flashText("복사할 내용 없음"); return; }
-      try { await navigator.clipboard.writeText(r.text); flashText("복사됨 (" + r.count + unit + ")"); }
-      catch (e) {
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([r.text], { type: "text/plain;charset=utf-8" }));
-        a.download = fileName; document.body.appendChild(a); a.click(); a.remove();
-        flashText("파일로 저장됨");
-      }
-    } catch (e) { flashText("실패: " + e.message); }
-  }
-  return <button className="btn ghost small" id={id} title={title} onClick={copy}>{text ?? label}</button>;
-}
-
 // 게임 화면 전체. v: App이 넘겨주는 표시용 값 묶음, on: 버튼 동작 묶음
 export default function Game({ v, on, screenRef }) {
   const s = v.data;
@@ -187,9 +165,7 @@ export default function Game({ v, on, screenRef }) {
         <div className="top-actions">
           <button className="btn ghost small" onClick={e => on.help(e.currentTarget)}>게임 도움말</button>
           <button className="btn ghost small" id="btn-bg" title="뒷배경 그림 켜기/끄기 (글이 읽기 어려울 때)" onClick={on.toggleBg}>배경: {v.noBg ? "꺼짐" : "켜짐"}</button>
-          <CopyButton id="btn-copy" title="지금까지의 대화를 글로 복사 (문제를 팀에 전달할 때)" label="대화 복사" url="/api/transcript" fileName="대화기록.txt" unit="개" sid={v.sid} />
-          <CopyButton id="btn-diag" title="대화와 턴별 진단(시간·근거 카드·검사 결과)을 함께 복사 (문제를 BAE에 전달할 때)" label="진단 복사" url="/api/diagnostics" fileName="진단기록.txt" unit="턴" sid={v.sid} />
-          <button className="btn ghost small" id="btn-dev" title="근거 카드·서술 시간 등 개발용 정보 표시 + 엔딩 시험용(HP 안 줄어듦, 판정·공격 항상 성공, 모든 선택지)" onClick={on.toggleDev}>개발자 보기: {v.dev ? "켜짐" : "꺼짐"}</button>
+          <button className={"icon-btn" + (v.dev ? " dev" : "")} id="btn-devtools" title="개발자 도구 (개발자 모드·기록 복사·주사위·NPC 대화·체크포인트)" onClick={e => on.devtools(e.currentTarget)}><img src="assets/icons/gear.svg" alt="개발자 도구" /></button>
           <button className={"icon-btn" + (v.soundOn ? "" : " off")} id="btn-sound" title="소리" onClick={on.toggleSound}><img src="assets/icons/sound.svg" alt="소리" /></button>
           <button className="icon-btn" id="btn-panel" title="상태창" onClick={on.togglePanel}><img src="assets/icons/sheet.svg" alt="상태창" /></button>
           <button className="icon-btn" id="btn-menu" title="메뉴" onClick={on.menu}><img src="assets/icons/menu.svg" alt="메뉴" /></button>

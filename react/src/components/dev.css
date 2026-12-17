@@ -4,3 +4,15 @@
   padding: 2px 12px 3px; border-radius: 0 0 6px 6px; background: rgba(170,40,32,.92); color: #fff3e8;
   font-size: 12px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
 #screen-game.dev-on { padding-top: 20px; }   /* 띠가 장소 이름을 가리지 않게 한 줄 내린다 */
+
+/* 개발자 도구 패널 (DevPanel.jsx). 도움말 창(help-dialog) 모양을 그대로 쓰고 칸만 나눈다 */
+.dev-panel section { border-top: 1px solid #4d6f655e; padding: 12px 0; }
+.dev-panel h3 { margin: 0 0 8px; color: #f1cf93; font-size: 15px; }
+.dev-panel h3 small, .dev-panel .btn small { color: #9fb7ae; font-weight: 400; font-size: 12px; }
+.dev-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dev-note { color: #9fb7ae; font-size: 12px; line-height: 1.6; margin: 0; }
+.dev-input { flex: 1; min-width: 180px; padding: 6px 8px; color: #e8e1d2; background: #0b1414; border: 1px solid #4d6f65; border-radius: 3px; }
+.dev-list { list-style: none; margin: 10px 0 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.dev-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 13px; border-bottom: 1px dashed #4d6f6540; }
+.dev-list li.manual span { color: #f1cf93; }
+#btn-devtools.dev { border-color: rgba(214,64,52,.9); box-shadow: 0 0 12px rgba(214,64,52,.45); }   /* 개발자 모드가 켜져 있으면 톱니바퀴도 붉게 */

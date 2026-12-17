@@ -10,6 +10,7 @@ import { Menu, CharSelect, Arena } from "./components/Screens.jsx";
 import Game, { Rich, Thinking } from "./components/Game.jsx";
 import { Dice, Chapter, Ending } from "./components/Effects.jsx";
 import { Modal, Help } from "./components/Overlays.jsx";
+import DevPanel from "./components/DevPanel.jsx";
 
 const Sound = window.Sound;
 // 플레이어가 맞았을 때 신음 목소리 (게임 데이터에는 성별이 없어서 초상 그림 기준)
@@ -55,7 +56,7 @@ export default function App() {
   const [freeText, setFreeText] = useState("");
   const [ending, setEnding] = useState(null);
 
-  const diceRef = useRef(null), chapterRef = useRef(null), helpRef = useRef(null), fxRef = useRef(null), gameRef = useRef(null);
+  const diceRef = useRef(null), chapterRef = useRef(null), helpRef = useRef(null), fxRef = useRef(null), gameRef = useRef(null), devRef = useRef(null);
 
   /* ---------------------------------------------------------------- 작은 도우미 */
   function setBusy(value) { g.busy = value; setBusyState(value); }
@@ -412,6 +413,26 @@ export default function App() {
       try { render(await api("/api/developer", { sid: g.sid, on: g.dev })); } catch (err) { alert(err.message); }
     }
   }
+  /* ---------------------------------------------------------------- 개발자 도구 (톱니바퀴) */
+  // 서버 개발자 API 하나를 부르고 결과를 그린다. reset이면 기록창을 비우고 그 시점 글 전체로 다시 그린다 (되돌리기)
+  async function devCall(path, body, label) {
+    if (g.busy || g.chapter) return;
+    setBusy(true);
+    try {
+      const r = await api(path, { sid: g.sid, ...body });
+      if (r.reset) { setEntries([]); hideDialogue(); }
+      await render(r, label);
+    } catch (err) { flash(err.message); }
+    finally { setBusy(false); }
+  }
+  const devtools = {
+    toggleDev,
+    dice: (ev, quick) => diceRef.current.show(ev, quick),   // 그림만 (기록창·상태 그대로)
+    talk: name => devCall("/api/dev/talk", { name }, `[개발자] ${name}에게 바로 이동`),
+    save: label => devCall("/api/dev/save", { label }, null),
+    restore: id => devCall("/api/dev/restore", { id }, null),
+  };
+
   function toggleSound() { Sound.enable(!Sound.enabled); setSoundOn(Sound.enabled); if (Sound.enabled) Sound.sfx("bell"); }
   function openMenu() { modal("메뉴", "진행 상황은 저장되지 않습니다 (저장 기능 미구현).", [["계속하기", null, "primary"], ["메인 메뉴로", () => show("menu")]]); }
 
@@ -465,7 +486,7 @@ export default function App() {
 
   const view = { active: screen === "game", data, talk, placeholder, place, entries, scroll, dialogue, busy, dev, noBg, soundOn,
     tab, sheetOpen, freeText, groups, sid: g.sid };
-  const actions = { help: b => helpRef.current.open(b), toggleBg, toggleDev, toggleSound, togglePanel: () => setSheetOpen(o => !o),
+  const actions = { help: b => helpRef.current.open(b), devtools: b => devRef.current.open(b), toggleBg, toggleDev, toggleSound, togglePanel: () => setSheetOpen(o => !o),
     menu: openMenu, hideDialogue, retry, choose, suggest, free, freeText: setFreeText, tab: setTab };
 
   return (
@@ -500,6 +521,7 @@ export default function App() {
       <Dice ref={diceRef} />
       <Modal box={modalBox} onClose={() => { g.modalOpen = false; setModalBox(null); }} />
       <Help ref={helpRef} />
+      <DevPanel ref={devRef} v={{ sid: g.sid, dev, story: g.mode === "story" }} on={devtools} />
       <div id="hit-fx" aria-hidden="true" ref={fxRef}></div>
     </>
   );

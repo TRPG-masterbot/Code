@@ -1070,7 +1070,7 @@ class PlaySession:
             raise ValueError("실행할 방법을 하나로 정하지 못했습니다. 준비 조건과 방법을 확인하고 선택해 주세요.")
         return self.commit_action_plan(plan["id"], method_id, revision=plan["revision"])
 
-    def _capture_developer_checkpoint(self, label):
+    def _capture_developer_checkpoint(self, label, manual=False):
         """상태는 복사하고 누적 기록은 끝 위치를 공유해 최근 20개 되돌리기를 보관합니다.
 
         누적 기록은 새 항목을 덧붙이며, 현재 끝 항목은 추천/진단 갱신이 있을 수
@@ -1090,18 +1090,29 @@ class PlaySession:
             "id": f"{self._game_id}:{self._history_epoch}:{self._developer_snapshot_serial}",
             "game_id": self._game_id, "history_epoch": self._history_epoch,
             "character_id": self.engine.hero.id, "serial": self._developer_snapshot_serial,
-            "label": str(label)[:100],
+            "label": str(label)[:100], "manual": bool(manual),
             "state": deepcopy(self.engine.s), "rng": self.engine.dice.rng.getstate(),
             "engine_checkpoint": deepcopy(self.engine.checkpoint), "engine_checkpoint_label": self.engine.checkpoint_label,
             "log_windows": {key: window(getattr(self, key)) for key in ("messages", "audit", "turn_records")},
             "history_windows": {key: window(rows) for key, rows in self.histories.items()},
             "session": {key: deepcopy(getattr(self, key)) for key in names}})
-        self._developer_snapshots = self._developer_snapshots[-20:]
+        # 자동 저장은 최근 20개, 직접 저장은 따로 최근 10개 (자동 저장에 밀려 사라지지 않게)
+        autos = [row for row in self._developer_snapshots if not row.get("manual")][-20:]
+        manuals = [row for row in self._developer_snapshots if row.get("manual")][-10:]
+        keep = {id(row) for row in autos + manuals}
+        self._developer_snapshots = [row for row in self._developer_snapshots if id(row) in keep]
+
+    def developer_save_checkpoint(self, label=""):
+        """개발자 패널 '지금 저장': 이름을 붙여 지금 상태를 직접 저장합니다 (자동 저장과 따로 보관)."""
+        self.engine.require_developer()
+        name = str(label or "").strip() or self.content.room_name(self.engine.s.room)
+        self._capture_developer_checkpoint("직접 저장 · " + name, manual=True)
+        self.last_status = "지금 상태를 저장했습니다: " + name
 
     def developer_checkpoints(self):
         self.engine.require_developer()
-        return [{"id": row["id"], "label": row["label"]} for row in self._developer_snapshots
-                if self._checkpoint_in_current_history(row)]
+        return [{"id": row["id"], "label": row["label"], "manual": bool(row.get("manual"))}
+                for row in self._developer_snapshots if self._checkpoint_in_current_history(row)]
 
     def _checkpoint_in_current_history(self, row):
         return (row.get("game_id") == self._game_id
@@ -1144,8 +1155,9 @@ class PlaySession:
             self.audit.extend(item for item in dev_audit if item not in self.audit)
             self.audit.append({"kind": "developer", "text": "개발자 조작으로 선택한 기록을 복구했습니다.",
                                "data": {"checkpoint_id": row["id"], "label": row["label"]}})
+            # 되돌린 시점 뒤의 자동 저장은 지우고, 직접 저장은 남긴다 (예: '보스 직전'으로 다시 갈 수 있게)
             self._developer_snapshots = [item for item in self._developer_snapshots
-                if self._checkpoint_in_current_history(item) and item["serial"] <= row["serial"]]
+                if self._checkpoint_in_current_history(item) and (item["serial"] <= row["serial"] or item.get("manual"))]
             if self.api and callable(self.api.get("create_memory_session")):
                 if callable(self.api.get("close_memory_session")):
                     self.api["close_memory_session"](self.memory_session)
