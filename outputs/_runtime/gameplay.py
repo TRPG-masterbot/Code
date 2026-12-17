@@ -51,6 +51,8 @@ MARKET_SPACES = {
 # 예: '우물 광장'과 '우물가'의 부분 일치보다 우물 자체의 지도 별칭을 우선합니다.
 # 별칭이 가리키는 장소가 잠겼다면 다른 장소로 대체하지 않고 조건을 안내합니다.
 PLACE_NAME_ALIASES = {"well_side": ("우물",)}
+# 눈치로 저절로 알아채는 기술 (SRD 수동 점수: 10 + 수정치). 이 기술 판정이 걸린 조사 행동만 수동 점수로 가린다
+NOTICE_SKILLS = {"perception", "insight", "investigation"}
 
 # 긴 이동 동사를 먼저 읽습니다. '돌아간다'를 목적지의 '돌아' + '간다'로
 # 나누면 공개 지도에 없는 목적지가 되어 귀환 경로를 찾지 못합니다.
@@ -2995,6 +2997,7 @@ class PlaySession:
                                "data": {"card_id": cards[name]["id"]}})
         self.npc = name
         self.scene_focus_explicit = False
+        self._notice_person(cards[name]["id"])
         # 합류 카드로 이미 만난 인물은 초기 마을 프로필을 다시 공개하지 않습니다.
         events = ([] if cards[name]["id"] in chapter_arrived_npcs(self.engine)
                   else self.engine._show(cards[name]["id"]))
@@ -3065,9 +3068,46 @@ class PlaySession:
             if identifier in self.content.choices and identifier not in record:
                 record.append(identifier)
 
+    def _people(self, row):
+        """행동이 걸린 인물 카드 id들: 조건의 {"shown": 인물 카드}와 target_npc(이름). 없으면 빈 집합 = 물건·장소 조사."""
+        found = set()
+        stack = [row.get("requires")]
+        while stack:
+            cond = stack.pop()
+            if isinstance(cond, list):
+                stack.extend(cond)
+            elif isinstance(cond, dict):
+                shown = cond.get("shown")
+                if shown and self.content.cards.get(shown, {}).get("kind") == "npc":
+                    found.add(shown)
+                stack.extend(value for key, value in cond.items() if key != "not")
+        target = row.get("target_npc")
+        if target:
+            found.update(card["id"] for name, card in self.npc_cards().items() if name == target)
+        return found
+
+    def _noticed(self, row):
+        """조사 행동을 저절로 알아챘는지. 눈치 기술(감지·통찰·조사) 판정이면 일행 최고 수동 점수가 DC 이상일 때만."""
+        check = row.get("check")
+        if not check:
+            return True
+        options = check.get("options") or [check]
+        if not all(option.get("skill") in NOTICE_SKILLS for option in options):
+            return True                              # 설득·운동처럼 일부러 하는 행동은 가리지 않는다
+        members = [member for member in self.engine.s.party if not member.down] or [self.engine.hero]
+        best = max(self.engine.check_mod(member, self.engine.best_option(member, check))[0] for member in members)
+        return 10 + best >= check["dc"]
+
+    def _notice_person(self, card_id):
+        """그 인물과 이야기하면, 이 장소에서 그 사람을 살피는 행동 중 눈치로 알아챈 것을 엽니다."""
+        self.reveal(row["id"] for row in self.content.choices_in_room(self.engine.s.room)
+                    if card_id in self._people(row) and self._noticed(row))
+
     def surroundings(self, message):
-        """현재 장소를 둘러보고, 이 장소의 조사 행동을 엽니다."""
-        self.reveal(row["id"] for row in self.content.choices_in_room(self.engine.s.room))
+        """현재 장소를 둘러보고, 이 장소의 물건·장소 조사 행동 중 눈치로 알아챈 것을 엽니다.
+        사람을 살피는 행동은 그 사람과 이야기할 때 열립니다 (_notice_person)."""
+        self.reveal(row["id"] for row in self.content.choices_in_room(self.engine.s.room)
+                    if not self._people(row) and self._noticed(row))
         context = self.scene_context()
         texts = [context["observation"], self.scene_opportunities()]
         reference = "\n\n".join(value for value in texts if isinstance(value, str) and value.strip())
@@ -4376,6 +4416,8 @@ class PlaySession:
         """질문은 생성 전에 보존하고, 성공한 답변만 대화 이력에 추가합니다."""
         started = time.perf_counter()
         speaker = "" if route == "RULE" else self.npc
+        if speaker in self.npc_cards():
+            self._notice_person(self.npc_cards()[speaker]["id"])   # 대화하면 그 사람을 살피는 행동이 열린다
         history = self.histories.setdefault(speaker, [])
         retry = route_debug.get("retry_of_turn_id") is not None
         reuse = (retry and history and history[-1].get("role") == "user"
