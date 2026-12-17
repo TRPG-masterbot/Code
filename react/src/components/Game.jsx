@@ -120,7 +120,7 @@ function Clues({ s }) {
     const list = s.clues.filter(c => c.kind === k);
     return [
       <h4 key={k}>{name} ({list.length})</h4>,
-      list.length ? list.map((c, i) => <div key={k + i} className={"clue" + (c.ending ? " ending" : "")}><div className="h"><span>{c.ending ? <span className="end-tag">결말 단서</span> : null}{c.label}</span><span>{c.room}</span></div><p>{c.text}</p></div>) : <span key={k + "-"} className="muted">-</span>,
+      list.length ? list.map((c, i) => <div key={k + i} className={"clue" + (c.ending ? " clue-end" : "")}><div className="h"><span>{c.ending ? <span className="end-tag">결말 단서</span> : null}{c.label}</span><span>{c.room}</span></div><p>{c.text}</p></div>) : <span key={k + "-"} className="muted">-</span>,
     ];
   });
 }
