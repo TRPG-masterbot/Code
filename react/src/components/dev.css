@@ -1,0 +1,6 @@
+/* 개발자 모드 표시 (Game.jsx). 켜져 있으면 화면 가장자리에 붉은 테두리, 맨 위 가운데에 띠 */
+#screen-game.dev-on::after { content: ""; position: fixed; inset: 0; border: 3px solid rgba(214,64,52,.85); pointer-events: none; z-index: 40; }
+.dev-banner { position: fixed; top: 0; left: 50%; transform: translateX(-50%); z-index: 41; pointer-events: none;
+  padding: 2px 12px 3px; border-radius: 0 0 6px 6px; background: rgba(170,40,32,.92); color: #fff3e8;
+  font-size: 12px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+#screen-game.dev-on { padding-top: 20px; }   /* 띠가 장소 이름을 가리지 않게 한 줄 내린다 */

@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>잠긴 종</title>
+<link rel="icon" href="assets/icons/bell.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Nanum+Myeongjo:wght@700;800&display=swap">
+<!-- 스타일은 기존 web/style.css를 그대로 복사한 public/style.css (빌드 때 손대지 않고 그대로 복사됨) -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<!-- 화면은 전부 React(src/App.jsx)가 그린다 -->
+<!-- #root는 상자 없이(display:contents) 두어, 화면들이 기존처럼 body 바로 아래에 있는 것과 같은 배치가 되게 한다 (style.css의 height:100% 기준) -->
+<div id="root" style="display: contents"></div>
+<script type="module" src="/src/main.jsx"></script>
+</body>
+</html>
