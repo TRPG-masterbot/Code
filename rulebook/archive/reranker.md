@@ -1,7 +1,7 @@
 # 리랭커 실험 보관 (12-10 ~ 12-14 · 결론: 끔 → 코드 삭제 12-17)
 
 리랭커는 기각되어 코드에서 지웠다. 이 파일에 **실험 요약과 지우기 직전 코드**를 그대로 남긴다.
-숫자의 자세한 표는 `README.md`의 같은 이름 실험에 있다. 결정 요약은 `DECISIONS.md`.
+숫자의 자세한 표는 `experiments.md`의 같은 이름 실험에 있다. 결정 요약은 `DECISIONS.md`.
 
 - 지우기 직전 커밋: `6478a19` (main-test) → `git show 6478a19:rulebook/rerank.py` 로 원본 파일도 꺼낼 수 있다
 - 다시 켜려면: 아래 세 코드를 원래 자리(`rerank.py` 새 파일 · `config.py` 끝 · `search.py`의 `retrieve`)에 되돌리고 `RERANK = True`
