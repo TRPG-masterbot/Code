@@ -1,10 +1,54 @@
 {
   "schema": "bae_runtime_files.v20",
-  "version": "output-web-r21-20261217",
+  "version": "output-installed-gear-combat-help-r19-20261216",
   "files": {
     "actions.py": {
       "bytes": 45019,
       "sha256": "68487234c78fb1b5d7bdc184bf8d2a5bb93924d2eb7a4349f25c0bf38d41e82a"
+    },
+    "assets/backgrounds/echo_town_scenes.webp": {
+      "bytes": 154216,
+      "sha256": "9ff8a606f61a7302e1d6bedf4dc1a07bea349e1fe1d726aed77090982a8da255"
+    },
+    "assets/backgrounds/well-interior-v12.webp": {
+      "bytes": 28004,
+      "sha256": "6fac7be058c0a9b194de71e5416504900ae188932bf1a89eab43c6d225ed9241"
+    },
+    "assets/combat-feedback.css": {
+      "bytes": 7401,
+      "sha256": "957547540197376e0a82b352675577999f3a4bafdfe3c8eb23ef85b15cd0a700"
+    },
+    "assets/combat-feedback.js": {
+      "bytes": 8728,
+      "sha256": "d61b2783ed96f2c67dfde01c7738bb563b0317d8fe4f79327bcc0e49814c85a3"
+    },
+    "assets/game-interface.js": {
+      "bytes": 8712,
+      "sha256": "539c30a6f9e2e46dbb9eabbfb93f73bfe81f15b0a895466d30c82cf9cbf520eb"
+    },
+    "assets/monsters/encounter-monsters.webp": {
+      "bytes": 35632,
+      "sha256": "c68f4b68d745e69c994bd74006cbbbd6a31a1d6d440ed4f9f369b26085eb781e"
+    },
+    "assets/portraits/gran-v12.webp": {
+      "bytes": 2154,
+      "sha256": "09b9283da1aea2b15b8c9b22ccee77618b3c971de52bd6f5645cf2661784345b"
+    },
+    "assets/portraits/halvik-v12.webp": {
+      "bytes": 1938,
+      "sha256": "34976abc417ccf8f747439143863be3cd2d4a9a9f7669716e94eb0a95446b176"
+    },
+    "assets/portraits/mera.webp": {
+      "bytes": 1562,
+      "sha256": "ed3dc72f0685f4c96186f7bd70ab5758e923d4630523675fda904f03a49484ed"
+    },
+    "assets/portraits/odan-v12.webp": {
+      "bytes": 3222,
+      "sha256": "8c89aad0be6dc268c50fd614022c7918a8dbd65dddb4f685e463af097ebb4e90"
+    },
+    "assets/portraits/sera.webp": {
+      "bytes": 1736,
+      "sha256": "437e0af009a6f6d6b38e316b7d029039c9fb261e6297749edc557ba1628211ac"
     },
     "campaign.py": {
       "bytes": 120590,
@@ -27,8 +71,8 @@
       "sha256": "35f2e848080f7e2aae801ea86a45c945591f2f6e5fe7573cd6bdd85b4d12424e"
     },
     "diagnostic_export.py": {
-      "bytes": 47478,
-      "sha256": "7af916beb81d481cfb2d478ae1cabb4e697fc706f43e08508543616629bd3047"
+      "bytes": 47512,
+      "sha256": "c13123ce3eb2276cb215c3a4b37b4b2e0ab7cd2cbc952a15fed467b63958e32e"
     },
     "evidence.py": {
       "bytes": 102368,
@@ -39,8 +83,8 @@
       "sha256": "e7e43db69c9083ae71049d341a0c26590e543060d372c15455f1cb6cd4f96c05"
     },
     "game/__init__.py": {
-      "bytes": 1170,
-      "sha256": "7c8f2149909f0c8267be696f5250b996bd2f7cd5bf0839820f965a1cd8f63bbb"
+      "bytes": 1163,
+      "sha256": "bacad40ec16ff5acdc0e1a7f6ed6407c75b24f5584fb7abeaf5dbd7fb6dc2deb"
     },
     "game/combat.py": {
       "bytes": 48615,
@@ -99,12 +143,12 @@
       "sha256": "6fb8f95ef083be17ca3d7511398b5532051808e878ca929f32d8f62b80f87c9d"
     },
     "game/events.py": {
-      "bytes": 2543,
-      "sha256": "33f37fb6bf78abc5d740b68aa11c23e357252642d3fa5aa2a3cf4269b6b84d5b"
+      "bytes": 2540,
+      "sha256": "af2f5180065b20dc62f7a256956520f6cbe67d86129a071870e23218305f17ba"
     },
     "game/model.py": {
-      "bytes": 7813,
-      "sha256": "3c18e47f7825642b27e9388c2a641512f1e036c366bff333cbda2edf3d611210"
+      "bytes": 7806,
+      "sha256": "ed4c06eb01f3ada48374d024972cc2740fc309861989b6b63d60c67349cb6817"
     },
     "game/social.py": {
       "bytes": 6789,
@@ -113,6 +157,10 @@
     "game/startup.py": {
       "bytes": 4475,
       "sha256": "3aaf17d55a32cba24f09e2ecca2b63e443e8a5b6b318b6bcd147bbba73801634"
+    },
+    "game_ui.py": {
+      "bytes": 159529,
+      "sha256": "d8ced88de108d87e5d06a9bf596966229139769eb630ca3b55fb98c412209d14"
     },
     "gameplay.py": {
       "bytes": 332246,
@@ -129,7 +177,11 @@
     "transaction_bindings.json": {
       "bytes": 598,
       "sha256": "16083341ec336a7103d4dac771683ef3cab6cc22e931f4a3458531163c241785"
+    },
+    "views.py": {
+      "bytes": 47747,
+      "sha256": "037e1b69303538fac86b0a693401bd58930e4c86cebad5f13efde4d371b37bb7"
     }
   },
-  "modified_kst": "2026-12-17 18:26"
+  "modified_kst": "2026-12-16 17:07"
 }

@@ -1,6 +1,9 @@
-# 웹 게임 실행 준비
-# 팀 자료와 출력 기능을 준비하고 웹 게임 세션을 연결합니다.
-# 출력 — 배준호 · 마지막 수정: 2026-12-17 18:26 (한국시간)
+# Gradio 게임 화면 실행
+# 팀 자료와 출력 기능을 준비해 Gradio 화면을 엽니다.
+# 출력 — 배준호 · 마지막 수정: 2026-12-09 11:59 (한국시간)
+import sys
+
+
 def prepare(*, prepare_rulebook=True, config_overrides=None, load_model=True):
     """실제 팀 모듈과 출력 API를 연결합니다. GPU 검사는 모델 준비 때 수행합니다."""
     from .connect import prepare_team
@@ -24,11 +27,32 @@ def create_sessions(*, context=None, prepare_rulebook=True, config_overrides=Non
     return gameplay.PlaySessions(api)
 
 
-def launch(*, context=None, prepare_rulebook=True, config_overrides=None,
-           port=8000, tunnel=True):
-    """팀 자료와 모델을 준비한 뒤 웹 게임을 열고 주소를 반환합니다."""
+def build_demo(*, context=None, prepare_rulebook=True, config_overrides=None,
+               load_model=True):
+    """Gradio 구성요소만 만듭니다. 실제 HTTP 실행은 launch에서 합니다."""
     context = context or prepare(prepare_rulebook=prepare_rulebook,
-                                 config_overrides=config_overrides)
-    context.prepare_model()
-    from web import server
-    return server.launch(context, port=port, tunnel=tunnel)
+                                 config_overrides=config_overrides, load_model=load_model)
+    if load_model:
+        context.prepare_model()
+    demo = context.import_runtime('game_ui').build_game_demo(context.build_api())
+    demo.output_context = context
+    return demo
+
+
+def launch(*, context=None, prepare_rulebook=True, config_overrides=None, **options):
+    """팀 준비 → 모델 확인 → Gradio 실행. Colab 기본값은 화면 내 표시입니다."""
+    demo = build_demo(context=context, prepare_rulebook=prepare_rulebook,
+                      config_overrides=config_overrides)
+    context = demo.output_context
+    settings = {
+        'share': 'google.colab' in sys.modules,
+        'inline': 'google.colab' in sys.modules,
+        'height': 1100,
+        'width': '100%',
+        'show_error': True,
+        'css': getattr(demo, 'trpg_layout_css', None),
+        'allowed_paths': [str((context.runtime_path / 'assets').resolve())],
+    }
+    settings.update(options)
+    demo.queue(default_concurrency_limit=1).launch(**settings)
+    return demo

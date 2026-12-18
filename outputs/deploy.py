@@ -1,6 +1,6 @@
 # ngrok 공유 링크 생성
 # 실행 중인 게임을 ngrok 공유 주소에 연결합니다.
-# 출력 — 배준호 · 마지막 수정: 2026-12-17 18:26 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-09 11:59 (한국시간)
 import os
 
 
@@ -24,9 +24,9 @@ def _token(explicit=None):
     return None
 
 
-def open_ngrok(server=None, *, port=None, token=None):
-    """실행 중인 웹 서버의 포트에 외부 주소를 만듭니다."""
-    port = port or getattr(server, 'server_port', None)
+def open_ngrok(demo=None, *, port=None, token=None):
+    """실행 중인 Gradio나 웹 서버의 포트에 외부 주소를 만듭니다."""
+    port = port or getattr(demo, 'server_port', None)
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError('게임 화면을 먼저 실행하고 실제 서버 포트를 전달하세요.')
     secret = _token(token)
