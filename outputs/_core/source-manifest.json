@@ -1,7 +1,7 @@
 {
   "schema": "output_core_sources.v1",
-  "version": "output-installed-gear-combat-help-r19-20261216",
-  "modified_kst": "2026-12-16 17:07",
+  "version": "output-web-r21-main-test-20261218",
+  "modified_kst": "2026-12-18 09:58",
   "files": {
     "_core/configuration.py": {
       "bytes": 4419,
@@ -16,8 +16,8 @@
       "sha256": "eed49055fcdc71bea9d603065a747bea505730282cbd71f706f294d5d8a46af2"
     },
     "_core/generation.py": {
-      "bytes": 123289,
-      "sha256": "c78e156b01069b83fff5e9f2cd97ba7db0880d4ca75a8eaed56de86acd462526"
+      "bytes": 119677,
+      "sha256": "43131de2707d0373924d49adcf7115e2461ba7467adb2bd66236fac308bd9342"
     },
     "_core/recommendations.py": {
       "bytes": 4667,

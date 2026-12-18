@@ -4,7 +4,7 @@
 처리: dataclass가 서로 관련된 값을 Event와 ChoiceView로 묶습니다.
 출력: 사건은 Event 목록, 사용자가 고를 행동은 ChoiceView 목록으로 전달됩니다.
 
-engine.py·combat.py·social.py가 만들고 gameplay.py와 game_ui.py가 읽습니다.
+engine.py·combat.py·social.py가 만들고 gameplay.py와 web/server.py가 읽습니다.
 화면에 보이는 label은 설명이고 id는 실제 행동을 선택할 때 사용하는 식별자입니다."""
 from dataclasses import dataclass, field
 

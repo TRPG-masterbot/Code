@@ -53,6 +53,7 @@ export default function App() {
   const [arenaChar, setArenaChar] = useState("bran");
   const [potions, setPotions] = useState("0");
   const [seed, setSeed] = useState("");
+  const fileInput = useRef(null);
   const [freeText, setFreeText] = useState("");
   const [ending, setEnding] = useState(null);
 
@@ -110,10 +111,13 @@ export default function App() {
     finally { if (id != null) removeEntry(id); }
   }
 
-  async function choose(c) {
-    if (g.busy || g.chapter) return;       // 챕터 화면이 떠 있는 동안은 선택 불가
+  async function choose(c, confirmed = false) {
+    if (g.busy || g.chapter || c.disabled) return;
+    if (c.confirm && !confirmed) {
+      return modal("암벽 하강", c.confirm, [["내려간다", () => choose(c, true), "primary"], ["취소"]]);
+    }       // 챕터 화면이 떠 있는 동안은 선택 불가
     setBusy(true); Sound.sfx("click");
-    try { await render(await withThinking(() => api("/api/choose", { sid: g.sid, id: c.id })), c.label); }   // 주사위가 멈출 때까지 다음 입력을 막는다
+    try { await render(await withThinking(() => api("/api/choose", { sid: g.sid, id: c.id, revision: c.revision, method: c.method, plan_id: c.plan_id })), c.label); }   // 주사위가 멈출 때까지 다음 입력을 막는다
     catch (err) { flash(err.message); }
     finally { setBusy(false); }
   }
@@ -211,7 +215,7 @@ export default function App() {
   // 주사위가 있으면 결과(기록창 글, HP, 선택지)는 주사위가 멈춘 뒤에 보인다 — 미리 들키지 않게.
   // label = 기록창 맨 위에 보일 플레이어 행동. 결과가 다 보인 순간 끝나는 Promise를 돌려준다
   function render(r, label) {
-    const prev = g.data;
+    const prev = r.restored_messages ? null : g.data;
     g.data = r.state; g.mode = r.mode;
     const items = [], talks = [];
     const checks = [];
@@ -339,18 +343,24 @@ export default function App() {
   // 추천은 본문보다 늦게 만들어진다. 한 턴 뒤 몇 번만 /api/state로 다시 읽어 추천 칸만 바꾼다 (다른 입력이 시작되면 멈춘다)
   function pollSuggestions(r) {
     clearTimeout(g.suggestTimer);
-    if (!g.meta || !g.meta.bae || !r.state || r.state.ended) return;
-    const sid = g.sid; let tries = 0, last = JSON.stringify(r.state.suggestions || []);
+    if (!r.state?.recommendations_pending || r.state.ended) return;
+    const sid = g.sid, state = r.state;
+    const current = () => g.sid === sid && g.data === state && g.screen === "game";
+    let tries = 0;
     const tick = async () => {
-      if (g.sid !== sid || tries++ >= 8) return;
+      if (!current() || ++tries > 8) return;
       if (!g.busy) {
         try {
-          const x = await api("/api/state?sid=" + sid);
-          if (!x.busy && x.state) {
-            const now = JSON.stringify(x.state.suggestions || []);
-            if (now !== last) { last = now; g.data = x.state; renderTalkBar(x.state); }
+          const x = await api("/api/state?sid=" + encodeURIComponent(sid));
+          if (!current() || g.busy) return;
+          if (!x.busy) {
+            if (x.state?.revision !== state.revision) return;
+            if (!x.state.recommendations_pending) {
+              renderTalkBar(x.state);
+              return;
+            }
           }
-        } catch (e) { return; }
+        } catch { return; }
       }
       g.suggestTimer = setTimeout(tick, 2500);
     };
@@ -391,7 +401,7 @@ export default function App() {
         return modal("결말", (end ? end.text : "") + "\n\n「잠긴 종」의 이야기는 여기서 끝납니다. 다른 선택을 하면 다른 결말을 볼 수 있습니다.", [
           ["새 게임", () => show("menu"), "primary"], ["메인 메뉴", () => show("menu")]]);
       }
-      return modal(`장면 ${s.scene} 완료`, (end ? end.text : "") + `\n\n${s.hero.name} · HP ${s.hero.hp}/${s.hero.max_hp} · 소지금 ${s.gold}\n(다음 장면은 아직 구현되지 않았습니다. 진행 상황은 저장되지 않습니다.)`, [
+      return modal(`장면 ${s.scene} 완료`, (end ? end.text : "") + `\n\n${s.hero.name} · HP ${s.hero.hp}/${s.hero.max_hp} · 소지금 ${s.gold}\n(다음 장면은 아직 구현되지 않았습니다. 메뉴에서 직접 저장할 수 있습니다.)`, [
         ["메인 메뉴", () => show("menu"), "primary"]]);
     }
     if (g.mode === "story" && s.scene_status === "skeleton" && g.shownScene2 !== s.scene) {
@@ -440,7 +450,66 @@ export default function App() {
   };
 
   function toggleSound() { Sound.enable(!Sound.enabled); setSoundOn(Sound.enabled); if (Sound.enabled) Sound.sfx("bell"); }
-  function openMenu() { modal("메뉴", "진행 상황은 저장되지 않습니다 (저장 기능 미구현).", [["계속하기", null, "primary"], ["메인 메뉴로", () => show("menu")]]); }
+  // 저장 원본의 금액과 대화는 화면용 gp 변환을 거치지 않는다.
+  async function saveGame() {
+    if (!g.sid || g.busy) return;
+    setBusy(true);
+    try {
+      const response = await fetch("/api/save?sid=" + encodeURIComponent(g.sid), { cache: "no-store" });
+      if (!response.ok) throw new Error((await response.json()).error || "저장할 수 없습니다.");
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "잠긴종_저장.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) { modal("저장하지 못했습니다", err.message, [["닫기"]]); }
+    finally { setBusy(false); }
+  }
+
+  function openSaveFile() {
+    if (!g.busy) fileInput.current.click();
+  }
+
+  async function restoreGame(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || g.busy) return;
+    setBusy(true);
+    try {
+      if (file.size > (g.meta?.max_save_bytes || 10000000)) throw new Error("저장 파일은 10 MB까지 지원합니다.");
+      let data;
+      try { data = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
+      catch { throw new Error("게임에서 저장한 JSON 파일을 선택해 주세요."); }
+      const result = await api("/api/restore", { sid: g.sid, data });
+      g.sid = result.sid;
+      g.chapter = false; g.dev = false; g.stayRoom = "";
+      setDev(false); save("bell_dev", "0");
+      setFreeText(""); setSheetOpen(false); hideDialogue();
+      const history = [];
+      for (const msg of result.restored_messages || []) {
+        const text = typeof msg.content === "string" ? msg.content :
+          Array.isArray(msg.content) ? msg.content.map(row => row?.text || "").filter(Boolean).join("\n") : "";
+        if (!text || !["user", "assistant"].includes(msg.role)) continue;
+        const line = msg.role === "user" ? item("you", text) :
+          eventItem({ kind: msg.kind === "narration" ? "narr" : "say", text, speaker_name: msg.speaker });
+        history.push({ id: ++g.entryId, items: [line] });
+      }
+      setEntries(history);
+      show("game");
+      render(result);
+      scrollLog();
+    } catch (err) { modal("불러오지 못했습니다", err.message, [["닫기"]]); }
+    finally { setBusy(false); }
+  }
+
+  function openMenu() {
+    if (g.busy) return;
+    const buttons = [["계속하기", null, "primary"]];
+    if (g.meta?.save_available) buttons.push(["게임 저장하기", saveGame], ["저장 파일 불러오기", openSaveFile]);
+    buttons.push(["메인 메뉴로", () => show("menu")]);
+    modal("메뉴", g.meta?.save_available ? "저장한 JSON 파일로 모험을 이어갈 수 있습니다." : "", buttons);
+  }
 
   /* ---------------------------------------------------------------- 시작할 때 한 번 */
   // 최신 함수를 담아 두는 곳 (한 번만 등록하는 키 입력에서 부른다)
@@ -488,7 +557,7 @@ export default function App() {
     data.choices.forEach(c => (byGroup[c.group] = byGroup[c.group] || []).push(c));
     GROUP_ORDER.forEach(k => { if (byGroup[k]) groups.push([k, byGroup[k]]); });
   }
-  g.numbered = groups.flatMap(([, list]) => list);
+  g.numbered = groups.flatMap(([, list]) => list).filter(c => !c.disabled);
 
   const view = { active: screen === "game", data, talk, placeholder, place, entries, scroll, dialogue, busy, dev, noBg, soundOn,
     tab, sheetOpen, freeText, groups, sid: g.sid };
@@ -510,7 +579,8 @@ export default function App() {
         <feDisplacementMap in="SourceGraphic" in2="n" scale="16" xChannelSelector="R" yChannelSelector="G" />
       </filter></svg>
 
-      <Menu active={screen === "menu"} meta={meta} soundOn={soundOn} onGo={go} onHelp={b => helpRef.current.open(b)} onSound={toggleSound} />
+      <input id="save-file-input" ref={fileInput} type="file" hidden accept=".json,application/json" onChange={restoreGame} />
+      <Menu onLoadGame={openSaveFile} active={screen === "menu"} meta={meta} soundOn={soundOn} onGo={go} onHelp={b => helpRef.current.open(b)} onSound={toggleSound} />
       <CharSelect active={screen === "charselect"} meta={meta} pick={pickChar} seed={seed}
         onPick={id => { Sound.sfx("click"); g.pickChar = id; setPickChar(id); }} onSeed={setSeed}
         onStart={() => startGame({ char: g.pickChar, seed: seed === "" ? null : Number(seed) })} onGo={go} />

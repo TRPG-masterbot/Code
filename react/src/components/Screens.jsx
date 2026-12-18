@@ -4,7 +4,7 @@ import { portraitSrc, monsterSrc } from "../lib.js";
 
 // 메인 메뉴. 배경은 물에 잠긴 종 영상 (같은 영상 두 개를 겹쳐 끝→처음이 녹아서 이어지게)
 // active: 지금 보이는 화면인지, meta: 서버 정보(통합 버전이면 전투 시험장 숨김), soundOn: 소리 켜짐
-export function Menu({ active, meta, soundOn, onGo, onHelp, onSound }) {
+export function Menu({ active, meta, soundOn, onGo, onHelp, onSound, onLoadGame }) {
   const aRef = useRef(null), bRef = useRef(null);
   const [video, setVideo] = useState(false);   // 영상이 재생되기 시작하면 영상이 그림을 대신한다
 
@@ -29,7 +29,7 @@ export function Menu({ active, meta, soundOn, onGo, onHelp, onSound }) {
     return () => { clearInterval(loop); timers.forEach(clearTimeout); };
   }, []);
 
-  const bae = !!(meta && meta.bae);   // 통합 노트북 서버: 전투 시험장·저장 안내는 쓰지 않는다
+  const bae = !!(meta && meta.bae);   // 통합 노트북 서버: 전투 시험장은 숨긴다
   return (
     <section id="screen-menu" className={"screen menu-water" + (video ? " has-video" : "") + (active ? " active" : "")}>
       {/* 메뉴 배경 그림(우물 바닥의 종) + 움직임 층들. 장식 전용 */}
@@ -46,7 +46,7 @@ export function Menu({ active, meta, soundOn, onGo, onHelp, onSound }) {
         <p className="subtitle">우물 아래 잠긴 종, 누군가 아직 종을 울리고 있다</p>
         <nav className="menu-buttons">
           <button className="btn primary" onClick={() => onGo("charselect")}>새 게임</button>
-          <button className="btn" id="btn-continue" disabled title="저장 기능은 아직 구현되지 않았습니다 (W10)">이어하기 <small>준비 중</small></button>
+          <button className="btn" id="btn-continue" disabled={!meta?.save_available} onClick={onLoadGame}>이어하기 <small>저장 파일 열기</small></button>
           <button className={"btn" + (bae ? " hidden" : "")} onClick={() => onGo("arena")}>전투 시험장 <small>W6 전투 엔진</small></button>
           <button className="btn ghost" onClick={e => onHelp(e.currentTarget)}>처음이라면 · 게임 도움말</button>
           <button className="btn ghost" id="btn-sound-menu" onClick={onSound}>{soundOn ? "소리 끄기" : "소리 켜기"}</button>

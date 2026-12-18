@@ -1,4 +1,4 @@
-# 출력 — 배준호 · 마지막 수정: 2026-12-14 18:09 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-18 09:58 (한국시간)
 """요청 진행 상태와 대화·행동 진단을 수집하고 내보냅니다."""
 
 
@@ -696,7 +696,7 @@ def _meta(value):
         result["code_sha256"] = code if re.fullmatch(r"[0-9a-fA-F]{40,64}", code) else None
     elif isinstance(code, dict):
         result["code_sha256"] = {name: digest for name, digest in code.items()
-            if name in {"output_code.py", "ollama_backend.py", "response_guard.py", "gameplay.py", "game_ui.py", "portrait_view.py"}
+            if name in {"output_code.py", "ollama_backend.py", "response_guard.py", "gameplay.py"}
             and isinstance(digest, str) and re.fullmatch(r"[0-9a-fA-F]{40,64}", digest)}
     else:
         result["code_sha256"] = None

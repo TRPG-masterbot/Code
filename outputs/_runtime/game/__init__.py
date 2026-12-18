@@ -4,7 +4,7 @@
 처리: Engine이 상태·판정을 담당하고 CombatMixin·SocialMixin이 전투·NPC 상태를 보탭니다.
 출력: GameState의 현재 값, 화면에 표시할 Event와 ChoiceView입니다.
 
-gameplay.py가 이 패키지의 결과를 대화·검색·세션에 연결하고 game_ui.py가 화면에 표시합니다.
+gameplay.py가 이 패키지의 결과를 대화·검색·세션에 연결하고 web/server.py가 웹 화면에 전달합니다.
 규칙 수치와 행동 결과는 Python 코드·JSON 자료에서 처리하며 생성 모델은 전달 자료로 응답을 만듭니다.
 
 This work includes material from the System Reference Document 5.2

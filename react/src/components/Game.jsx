@@ -62,10 +62,10 @@ function Choices({ groups, combat, onChoose }) {
   let n = 0;
   // 선택지 버튼 하나. 키는 화면 순서대로 붙는다
   const button = (g, c) => {
-    const k = CHOICE_KEYS[n++];
+    const k = c.disabled ? null : CHOICE_KEYS[n++];
     const help = choiceHelp(c);
     return (
-      <button key={g + n} className={"choice " + g} title={help || undefined} onClick={() => onChoose(c)}>
+      <button key={g + c.id + (c.method || "")} disabled={c.disabled} className={"choice " + g} title={help || undefined} onClick={() => onChoose(c)}>
         {k ? <span className="k">{k}</span> : null}
         <span>{friendlyLabel(c.label)}{c.check ? <span className="chk">{c.check}</span> : null}{help ? <span className="choice-explain">{help}</span> : null}</span>
       </button>

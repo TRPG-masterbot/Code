@@ -53,17 +53,26 @@ inputs/              입력
   packet.py          LLM 전달 JSON
   supervisor.py      입력 → 전달 데이터 실행
 outputs/             출력
-  settings.py        파일·모델 설정
+  config.py          파일·모델 설정
   connect.py         입력 JSON 연결
   memory.py          대화 기억·프롬프트
   answer.py          LLM 호출·답변
   choices.py         다음 선택지
-  app.py             Gradio 게임 화면
+  app.py             출력 준비·게임 세션·웹 실행
   deploy.py          외부 주소 열기 (ngrok)
+react/               기본 게임 화면 (src에서 개발하고 out에서 실행)
+web/                 게임 서버와 기본 HTML 화면
+  server.py          게임 세션과 웹 화면 연결·서버 실행
+  index.html         화면 구조·도움말
+  app.js             화면 갱신·입력·전투 표시
+  style.css          화면 배치·색상
 ```
 
 ## 쓰는 법
 
+- `main.ipynb`에서 공통·룰북·시나리오·입력·출력 준비를 순서대로 실행한 뒤 마지막 웹 실행 셀을 실행해요. 게임 화면은 웹 서버 하나로 열려요.
+- 준비된 출력 연결은 `from web import server` → `server.launch(output_context)`로 재사용해요. 준비 없이 실행할 때는 `server.launch()`가 필요한 출력을 먼저 준비해요.
+- 로컬에서 외부 공유 주소 없이 실행할 때는 `from outputs import app` → `app.launch(tunnel=False)`로 웹 주소를 열 수 있어요.
 - 다른 파트 함수는 `from rulebook.graph import evidence`처럼 불러요.
 - 설정은 모듈째 불러서 바꿔요: `from rulebook import config` → `config.MAX_RETRY = 0`
   (`from rulebook.config import *`로 가져오면 바꿔도 다른 파일에 반영 안 됨)

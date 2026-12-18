@@ -9,3 +9,4 @@
 .shop-head:hover { background: rgba(127,191,138,.08); }
 .shop-list { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 6px 6px; }
 .shop-list .choice { flex: 0 1 auto; }
+.choices .choice:disabled { cursor: not-allowed; opacity: .65; box-shadow: none; }
