@@ -114,44 +114,20 @@ result = evidence("레인저는 11레벨에 무슨 기능을 얻어?")
 
 ### 심화 프로젝트 (12-07 ~)
 
-실험 번호는 `lab.ipynb` 실험 번호. 누르면 자세한 표로 간다.
+| 실험 | 주제 | 정답 근거 |
+|---|---|---|
+| [심화 3](archive/experiments.md#simhwa) | 재시도 1회 (HyDE) | 116 → 121 |
+| [심화 6](archive/experiments.md#simhwa) | 선택에 번역② 힌트 + 장 이름 | 121 → 121 (다른 근거 8 → 7) |
+| [실험1](archive/experiments.md#ending) | 검증 바로 통과에 단어 끝 변화 허용 | 120 → 122 |
+| [실험17 ~ 19](archive/experiments.md#e17) | 임베딩 bge-m3 → embeddinggemma | 121 → 122 |
+| [실험20 · 21](archive/experiments.md#e20) | 리랭커 끄기 | 120 → 124.7 |
+| [실험38](archive/experiments.md#e38) | 엉뚱한 청크에 붙은 표 떼어 내기 | 114 → 114 (표 질문 20 / 20) |
+| [실험42 · 43](archive/experiments.md#e42) | 후보 5개 → 3개 | 114 → 114 (토큰 −26%) |
+| [실험40 · 41](archive/experiments.md#e40) | 생성 모델 로컬 9B → Gemini 3.1 Flash-Lite | 테스트 74 → 88 |
 
-| 날짜 | 실험 | 주제 | 판정 |
-|---|---|---|---|
-| 12-07 | [심화 2](archive/experiments.md#simhwa) | 표를 비전 모델로 읽기 (데이터 v1.2) | 채택 |
-| 12-07 | [심화 3](archive/experiments.md#simhwa) | 재시도 1회 (HyDE) | 채택 |
-| 12-07 | [심화 4](archive/experiments.md#simhwa) | 검증에서 번역① 빼기 | 기각 |
-| 12-08 | [심화 5 · 7](archive/experiments.md#simhwa) | 선택 전에 생각 쓰기 (CoT) | 기각 |
-| 12-08 | [심화 6](archive/experiments.md#simhwa) | 선택에 번역② 힌트 + 장 이름 | 채택 |
-| 12-09 | [코드 분리](archive/experiments.md#after) | 노트북 → `rulebook/*.py` 모듈 | 정리 |
-| 12-10 | [지표](archive/experiments.md#metric) | precision · recall · NDCG 추가 | 정리 |
-| 12-10 | [실험2](archive/experiments.md#e2) | 틀린 몫 나누기 (검색 vs LLM) | 진단 |
-| 12-10~11 | [실험3 · 4 · 6 · 8 · 10](archive/experiments.md#e3) | 리랭커 붙이기 (R0 ~ R3) | 보류 |
-| 12-11 | [실험7](archive/experiments.md#e7) | LLM 오류 나누기, 선택 문장 손보기 | 기각 |
-| 12-11 | [실험1](archive/experiments.md#ending) | 검증 바로 통과에 단어 끝 변화 허용 | 채택 |
-| 12-11 | [실험11](archive/experiments.md#e11) | 테스트 세트 첫 측정 | 기록 |
-| 12-11 | [실험12 · 13](archive/experiments.md#e12) | 큰 모델 qwen3:14b | 기각 |
-| 12-11 | [GraphRAG](archive/experiments.md#graph) | GraphRAG 검토 | 기각 |
-| 12-11 | [근거 2개](archive/experiments.md#two) | 근거 2개 넘기기 | 기각 |
-| 12-11 | [실험16](archive/experiments.md#e16) | 장 추정 가산점 | 기각 |
-| 12-11 | [실험17 ~ 19](archive/experiments.md#e17) | 임베딩 모델 5개 비교 | 채택 (embeddinggemma) |
-| 12-11~14 | [실험20 ~ 23](archive/experiments.md#e20) | 리랭커 모델 4개 비교 | 기각 |
-| 12-11 | [실험15](archive/experiments.md#e15) | 기본 vs 심화 비교 (심화3-2) | 기록 |
-| 12-14 | [테스트 확장](archive/experiments.md#test120) | 테스트 세트 60 → 120문항 | 정리 |
-| 12-14 | [실험26](archive/experiments.md#e26) | 흔들림 원인 (동시 처리) | 채택 (동시 처리 1) |
-| 12-14 | [실험27](archive/experiments.md#e27) | 새 테스트 세트로 기본 vs 지금 | 기록 |
-| 12-14 | [개발셋 보강](archive/experiments.md#dev150) | 개발셋 다시 만들기 (150문항) | 정리 |
-| 12-14 | [실험28 · 29](archive/experiments.md#e28) | 새 개발셋 측정, 틀린 원인 나누기 | 기록 |
-| 12-14 | [실험31 ~ 35](archive/experiments.md#e31) | 검증 문장 풀기 | 기각 |
-| 12-14 | [실험36](archive/experiments.md#e36) | 번역 전에 제목 후보 보여 주기 | 기각 |
-| 12-14 | [실험37](archive/experiments.md#e37) | 선택 방식 비교 | 유지 |
-| 12-14 | [실험38](archive/experiments.md#e38) | 엉뚱한 청크에 붙은 표 떼어 내기 | 채택 |
-| 12-14 | [실험39](archive/experiments.md#e39) | 호출 · 토큰 줄이기 (로컬) | 기각 |
-| 12-14~15 | [실험40 · 41](archive/experiments.md#e40) | 상용 모델 Gemini 3.1 Flash-Lite | 채택 (노트북에서) |
-| 12-15 | [실험42 ~ 44](archive/experiments.md#e42) | 후보 개수 1 · 2 · 3 · 5 · 7 | 채택 (3개) |
-| 12-15 | [실험45](archive/experiments.md#e45) | 호출 줄이기 (Gemini) | 기각 |
-| 12-15 | [실험46](archive/experiments.md#e46) | RRF 가중치 | 유지 |
-| 12-16~17 | [결정 기록](DECISIONS.md) | 리랭커 코드 삭제 ([보관](archive/reranker.md)), 평가 코드 `eval/`로, 팀 기본 Ollama · Gemini는 노트북에서 | 정리 |
+- 실험42까지는 개발셋 (실험28부터 새 150문항), 마지막 줄은 테스트 세트
+- 해 보고 버린 것 (리랭커 · 14B · CoT · 검증 풀기 · 호출 줄이기 등)과 이유: [`DECISIONS.md`](DECISIONS.md)
+- 날짜별 전체 실험: [`archive/experiments.md`](archive/experiments.md)
 
 ### 배운 것
 
