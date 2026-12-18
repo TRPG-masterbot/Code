@@ -1,13 +1,13 @@
 # AI 모델·생성 설정 관리
 # 모델·서버 주소와 출력 길이의 기본값을 관리합니다.
-# 출력 — 배준호 · 마지막 수정: 2026-12-16 17:07 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-17 18:26 (한국시간)
 from collections.abc import Mapping
 import importlib
 
-OUTPUT_VERSION = "output-installed-gear-combat-help-r19-20261216"
+OUTPUT_VERSION = "output-web-r21-20261217"
 BASELINE_VERSION = "output-structural-fixes-20261207"
-LAST_MODIFIED_KST = "2026-12-16 17:07"
-RUNTIME_MANIFEST_SHA256 = "ad298b1d92ee50919fec818452962b57871f91542e39456a623b5a3b6d4a5b7a"
+LAST_MODIFIED_KST = "2026-12-17 18:26"
+RUNTIME_MANIFEST_SHA256 = "d43a209f06d9939da9be0e8261e742d9570a93ced138b01614fca0b7d05cc8a5"
 
 # 팀 공통 코드에 없는 출력 설정입니다. 새 모델을 설치하거나 GPU를 변경하지 않습니다.
 DEFAULTS = {

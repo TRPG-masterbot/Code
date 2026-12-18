@@ -11,6 +11,7 @@ import json
 import re
 import threading
 import traceback
+from contextlib import nullcontext
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer  # noqa: F401  (노트북 셀이 같이 쓴다)
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -62,6 +63,7 @@ PORTRAIT_KEY = {"할빅": "halvik", "메라": "mera", "세라": "sera", "그란"
 FAIL_PREFIXES = ("실행 실패", "이야기 생성에 실패", "응답 대기", "응답 처리")
 # 엔진 사건 중 화면에 글로는 이미 messages로 나가고, 주사위·효과음·결과 창 판단에만 쓰는 종류
 SILENT_KINDS = {"check", "damage", "status", "combat", "end", "item", "trap"}
+MAX_SAVE_BYTES = 10_000_000
 
 
 def _plain(d):
@@ -115,12 +117,29 @@ def _body(content):
     return ""
 
 
+def _web_content(message):
+    # 웹에서는 판정이 없는 하강을 한 번에 실행한다. 저장 원본은 유지한다.
+    content = message.get("content", "")
+    if message.get("response_origin") == "controller_action_plan" and isinstance(content, str):
+        return content.replace("방법을 고른 뒤 실행을 확정하세요.",
+                               "밧줄 하강은 선택 즉시 실행됩니다. 암벽 하강은 한 번 더 확인한 뒤 주사위를 굴립니다.")
+    return content
+
+
 class BaeWeb:
     """브라우저 요청 하나하나를 팀 PlaySessions의 호출로 바꾼다. sid = PlaySessions 토큰."""
 
     def __init__(self, sessions):
         self.sessions = sessions
         self.content = sessions.content
+        # 공유 모델 호출은 순서대로 처리하되 다른 게임의 조회와 저장은 기다리지 않는다.
+        self._model_turn = threading.RLock() if sessions.api else nullcontext()
+
+    def _guard(self, sid):
+        try:
+            return self.sessions.session_lock(sid)
+        except ValueError as err:
+            raise KeyError(str(err)) from err
 
     # ------------------------------------------------------------ 메타
     def meta(self):
@@ -138,7 +157,7 @@ class BaeWeb:
                 "weapons": [c.rules["weapons"][w]["name"] for w in h.weapons],
                 "spells": [c.rules["spells"][s]["name"] for s in h.cantrips + h.spells],
                 "darkvision": h.darkvision})
-        return {"characters": chars, "encounters": [], "save_available": False, "bae": True,
+        return {"characters": chars, "encounters": [], "save_available": True, "max_save_bytes": MAX_SAVE_BYTES, "bae": True,
                 "scenes": {str(k): {"title": v, "status": c.scene_status[k]} for k, v in c.scene_titles.items()}}
 
     # ------------------------------------------------------------ 세션·실행
@@ -150,7 +169,7 @@ class BaeWeb:
 
     def _run(self, sid, op, label=None):
         """게임 하나를 잠그고 op(game)을 실행한 뒤 '새로 생긴 글·사건'만 담아 돌려준다."""
-        with self.sessions.lock:
+        with self._model_turn, self._guard(sid):
             game = self.get(sid)
             mark = (len(game.messages), len(game.audit))
             recorded_turns = len(game.turn_records)
@@ -167,38 +186,54 @@ class BaeWeb:
             except Exception as err:                   # 모델·검색 실패: 게임은 계속, 화면에 알린다
                 traceback.print_exc()
                 game.last_status = "실행 실패: " + str(err)
-            self._launch_recommendations(game)
+            self._launch_recommendations(sid, game)
             return self.reply(sid, game, mark)
 
-    def _launch_recommendations(self, game):
+    def _launch_recommendations(self, sid, game):
         """본문 뒤의 '다음에 할 만한 것' 추천은 따로 만든다 (느림). 화면은 /api/state를 다시 불러 가져간다."""
         job = game.take_recommendation_job()
         if job is None:
             return
 
+        guard = self._guard(sid)
         def run():
             try:
                 value = game.generate_recommendations(job)
             except Exception as err:
                 value = {"error": repr(err), "suggestions": []}
-            with self.sessions.lock:
+            with guard:
                 game.apply_recommendations(job, value)
         threading.Thread(target=run, name="web-recommendations", daemon=True).start()
 
     def new(self, body):
         sid = self.sessions.start(body["char"], seed=body.get("seed"))
-        with self.sessions.lock:
+        with self._guard(sid):
             game = self.get(sid)
             if body.get("dev"):
                 game.set_developer(True)
-            self._launch_recommendations(game)
+            self._launch_recommendations(sid, game)
             return self.reply(sid, game, (0, 0))
 
     def choose(self, body):
         cid = body["id"]
 
         def op(game):
-            if cid == "__resolve__":
+            if cid in ("__method__", "__cancel_plan__"):
+                plan = game.action_plan_view()
+                rev = body.get("revision")
+                if (not plan or plan["status"] not in ("planning", "ready")
+                        or body.get("plan_id") != plan["id"] or type(rev) is not int
+                        or rev != plan["revision"] or game.pending):
+                    raise ValueError("상황이 바뀌었습니다. 하강 방법을 다시 확인하세요.")
+                if cid == "__cancel_plan__":
+                    game.cancel_action_plan(plan["id"], rev)
+                    game.last_status = "하강 계획을 취소했습니다."
+                else:
+                    method = body.get("method")
+                    if not any(m["id"] == method and m["satisfied"] for m in plan["methods"]):
+                        raise ValueError("이 방법은 지금 사용할 수 없습니다. 준비물을 확인하세요.")
+                    game.commit_action_plan(plan["id"], method, rev)
+            elif cid == "__resolve__":
                 game.resolve_pending()
             elif cid == "__cancel__":
                 game.pending = None
@@ -239,16 +274,77 @@ class BaeWeb:
         return self._run(body["sid"], lambda game: game.set_developer(bool(body.get("on"))))
 
     def restart(self, body):
-        """체크포인트 저장은 팀 쪽에 없으므로 같은 모험가로 처음부터 다시 시작한다."""
-        game = self.get(body["sid"])
-        char = game.engine.hero.id
-        with self.sessions.lock:
+        """같은 모험가로 새 여정을 시작합니다. 파일 불러오기는 restore가 담당합니다."""
+        with self._guard(body["sid"]):
+            char = self.get(body["sid"]).engine.hero.id
             sid = self.sessions.start(char, previous=body["sid"])
+        with self._guard(sid):
             game = self.get(sid)
             if body.get("dev"):
                 game.set_developer(True)
-            self._launch_recommendations(game)
+            self._launch_recommendations(sid, game)
             return self.reply(sid, game, (0, 0))
+
+    def save(self, sid):
+        """기존 게임 저장 형식 그대로 반환합니다. 저장은 게임 상태를 바꾸지 않습니다."""
+        with self._guard(sid):
+            value = self.get(sid).save_data()
+            if len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > MAX_SAVE_BYTES:
+                raise ValueError("저장 파일이 너무 큽니다. 지원하는 최대 크기는 10 MB입니다.")
+            return value
+
+    def restore(self, body):
+        """기존 복원 검사를 통과한 JSON만 적용하고, 실패한 새 세션은 폐기합니다."""
+        data = body.get("data")
+        if not isinstance(data, dict):
+            raise ValueError("저장 파일의 JSON 객체를 확인하세요.")
+        if len(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) > MAX_SAVE_BYTES:
+            raise ValueError("저장 파일이 너무 큽니다. 지원하는 최대 크기는 10 MB입니다.")
+
+        def apply_saved(game):
+            try:
+                game.restore_data(data)
+            except (IndexError, KeyError, TypeError, OverflowError) as err:
+                raise ValueError("저장 파일의 게임 상태가 올바르지 않습니다.") from err
+
+        sid = body.get("sid")
+        if sid is not None and (not isinstance(sid, str) or not sid):
+            raise ValueError("현재 게임의 접속 정보를 확인하세요.")
+        created = False
+        if sid is None:
+            state = data.get("state")
+            party = state.get("party") if isinstance(state, dict) else None
+            first = party[0] if isinstance(party, list) and len(party) == 1 else None
+            character = first.get("id") if isinstance(first, dict) else None
+            if character not in {row["id"] for row in self.content._chars}:
+                raise ValueError("저장한 모험가를 확인할 수 없습니다.")
+            # 등록 전에 기존 복원 검사로 확인하여 잘못된 파일이 다른 여정을 회수하지 않게 합니다.
+            from gameplay import PlaySession
+            validator = PlaySession(self.content, None, character)
+            try:
+                apply_saved(validator)
+            finally:
+                validator.close()
+        try:
+            if sid is None:
+                sid = self.sessions.start(character)
+                created = True
+            with self._guard(sid):
+                game = self.get(sid)
+                # restore_data가 모든 값과 RNG를 먼저 검증한 뒤 현재 게임을 바꿉니다.
+                apply_saved(game)
+                reply = self.reply(sid, game, (len(game.messages), len(game.audit)))
+                if game.engine.s.room == "well_side" and not game.pending and not game.engine.s.ended:
+                    reply["notice"] = "우물가에서 이어갑니다. 하강 방법은 다시 선택해 주세요."
+                reply["restored_messages"] = [
+                    {"content": _web_content(message),
+                     **{key: message[key] for key in ("role", "speaker", "kind") if key in message}}
+                    for message in game.messages if isinstance(message, dict)]
+                return reply
+        except BaseException:
+            if created:
+                self.sessions.close(sid)
+            raise
 
     def transcript(self, sid):
         """/api/transcript: 지금까지의 공개 대화를 글 하나로 (복사·저장용). 진단 정보는 넣지 않는다.
@@ -259,7 +355,7 @@ class BaeWeb:
         for m in list(game.messages):
             if not isinstance(m, dict) or m.get("role") not in ("user", "assistant", "system"):
                 continue
-            body = _body(m.get("content"))
+            body = _body(_web_content(m))
             if not body:
                 continue
             name = "플레이어" if m["role"] == "user" else (m.get("speaker") or "게임 마스터")
@@ -269,7 +365,7 @@ class BaeWeb:
     def diagnostics(self, sid):
         """/api/diagnostics: 대화 + 턴별 진단(분류·검색·본문 시간, 토큰, 모델에 간 근거 카드, 검사 결과)을 글 하나로.
         BAE의 '전체 진단 복사'(diagnostic_export.build_copy_report)를 그대로 쓴다. 게임이 턴마다 스스로 쌓는
-        game.turn_records를 읽을 뿐이라 BAE 코드는 바뀌지 않는다. 진행 중 요청 정보(live)는 Gradio 화면만 모으므로 빠진다."""
+        game.turn_records를 읽을 뿐이라 게임 상태는 바뀌지 않는다. 완료한 턴 기록을 내보내며 진행 중 요청 정보(live)는 포함하지 않는다."""
         from copy import deepcopy
         from diagnostic_export import build_copy_report            # 팀 코드 (src/ 가 이미 import 경로에 있다)
         game = self.get(sid)
@@ -292,13 +388,14 @@ class BaeWeb:
 
     def state(self, sid):
         """/api/state: 새 글 없이 현재 상태만 (추천이 늦게 도착했는지 화면이 다시 읽을 때). 생성 중이면 busy."""
-        if not self.sessions.lock.acquire(timeout=0.3):
+        guard = self._guard(sid)
+        if not guard.acquire(timeout=0.3):
             return {"busy": True}
         try:
             game = self.get(sid)
             return self.reply(sid, game, (len(game.messages), len(game.audit)))
         finally:
-            self.sessions.lock.release()
+            guard.release()
 
     # ------------------------------------------------------------ 응답 만들기
     def reply(self, sid, game, mark):
@@ -342,7 +439,7 @@ class BaeWeb:
         return "\n\n".join(out)
 
     def _message_event(self, m):
-        text = _body(m.get("content", "")).strip()
+        text = _body(_web_content(m)).strip()
         speaker = (m.get("speaker") or "").strip() if isinstance(m.get("speaker"), str) else ""
         if speaker and text.startswith("**" + speaker + "**"):
             text = text.split("\n", 1)[1].strip() if "\n" in text else ""
@@ -386,10 +483,29 @@ class BaeWeb:
                       "dodging": cb["dodging"]}
 
         pending = game.pending
+        plan = game.action_plan_view()
+        planning = plan and plan["status"] in ("planning", "ready") and not (s.combat or s.ended)
         if pending:                                    # 확인 대기: 실행 / 취소 두 버튼만
             choices = [{"id": "__resolve__", "key": "1", "label": "실행: " + str(pending.get("label", "")),
                         "check": pending.get("check_text") or "", "group": "pending"},
                        {"id": "__cancel__", "key": "2", "label": "취소", "check": "", "group": "pending"}]
+        elif planning:
+            ref = {"plan_id": plan["id"], "revision": plan["revision"], "group": "pending"}
+            choices = []
+            for method in plan["methods"]:
+                check = method.get("check") or {}
+                needs = " 또는 ".join(method["requirements"])
+                risk = f"난이도 {check['dc']} 판정 · 실패 시 추락 위험" if check.get("dc") else "판정 없음"
+                if not method["satisfied"]:
+                    needs = "준비물 부족 · " + needs
+                elif method["id"] == "su_rope_down" and not s.vars.get("rope_anchored"):
+                    needs = ("밧줄과 쐐기 각 1개 사용" if s.has_item("iron_spikes")
+                             else "밧줄 1개 사용 · 등반 장비 유지")
+                choices.append({**ref, "id": "__method__", "method": method["id"],
+                                "label": method["label"], "disabled": not method["satisfied"],
+                                "check": " · ".join(filter(None, [needs, risk if method["satisfied"] else "",
+                                     ("다음 단계에서 판정" if check else "선택하면 실행") if method["satisfied"] else ""]))})
+            choices.append({**ref, "id": "__cancel_plan__", "label": "하강 계획 취소", "check": ""})
         else:
             choices = []
             for i, v in enumerate(game.shown()):
@@ -403,7 +519,7 @@ class BaeWeb:
         except Exception:
             people = []
         suggestions = []
-        if not (pending or s.combat or s.ended):
+        if not (pending or planning or s.combat or s.ended):
             for index, item in enumerate((game.suggestions or [])[:3]):
                 if item.get("action_id"):
                     suggestions.append({"index": index, "kind": "action", "label": item.get("label") or item.get("text")})
@@ -412,7 +528,7 @@ class BaeWeb:
         return {
             "scene": s.scene, "scene_title": c.scene_titles[s.scene], "scene_status": c.scene_status.get(s.scene),
             "room": room, "room_name": c.room_name(room), "minutes": s.minutes, "gold": fmt_money(s.gold_cp),
-            "ended": s.ended, "checkpoint": "처음 시작",
+            "ended": s.ended, "checkpoint": e.checkpoint_label,
             # 결말 연출에 필요한 값만 끝난 뒤에 보낸다 (진행 중 비밀 플래그는 보내지 않음)
             "flags": sorted(s.flags & {"ending_toll", "ending_drain", "ending_flee", "answered_the_call"}) if s.ended else [],
             "keeper": (s.vars.get("bell_keeper"), "found_rota" in s.flags) if s.ended else None,
@@ -428,7 +544,8 @@ class BaeWeb:
             "combat": combat, "choices": choices, "pending": (pending or {}).get("type"),
             # 통합 노트북에서만 있는 칸
             "npc": game.npc, "people": people, "suggestions": suggestions, "status": game.last_status,
-            "retry_turn_id": game.retryable_dialogue_turn_id()}
+            "recommendations_pending": bool(game._active_recommendation_job_id),
+            "revision": game.revision, "retry_turn_id": game.retryable_dialogue_turn_id()}
 
 
 # ---------------------------------------------------------------- HTTP
@@ -440,7 +557,7 @@ def make_handler(web, web_dir=None):
             pass
 
         def _send(self, code, body, ctype="application/json; charset=utf-8"):
-            data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode("utf-8")
+            data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
             try:
                 self.send_response(code)
                 self.send_header("Content-Type", ctype)
@@ -462,8 +579,14 @@ def make_handler(web, web_dir=None):
                     return self._send(200, web.diagnostics(parse_qs(url.query).get("sid", [""])[0]))
                 if url.path == "/api/transcript":
                     return self._send(200, web.transcript(parse_qs(url.query).get("sid", [""])[0]))
+                if url.path == "/api/save":
+                    return self._send(200, web.save(parse_qs(url.query).get("sid", [""])[0]))
             except KeyError as err:
                 return self._send(404, {"error": str(err)})
+            except (ValueError, RuntimeError, TypeError) as err:
+                return self._send(400, {"error": str(err)})
+            except RecursionError:
+                return self._send(400, {"error": "저장 파일의 중첩 구조가 너무 깊습니다."})
             path = (root / url.path.lstrip("/")).resolve() if url.path != "/" else root / "index.html"
             if not str(path).startswith(str(root)) or not path.is_file():
                 return self._send(404, {"error": "not found"})
@@ -517,12 +640,16 @@ def make_handler(web, web_dir=None):
         def do_POST(self):
             url = urlparse(self.path)
             try:
-                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+                length = int(self.headers.get("Content-Length") or 0)
+                if length < 0 or (url.path == "/api/restore" and length > MAX_SAVE_BYTES + 4096):
+                    raise ValueError("저장 파일이 너무 큽니다. 지원하는 최대 크기는 10 MB입니다.")
+                body = json.loads(self.rfile.read(length).decode("utf-8-sig") or "{}")
                 if not isinstance(body, dict):
                     raise ValueError("요청 내용을 확인하세요.")
                 route = {"/api/new": web.new, "/api/choose": web.choose, "/api/restart": web.restart,
                          "/api/free": web.free, "/api/suggest": web.suggest, "/api/talk": web.talk,
-                         "/api/developer": web.developer, "/api/retry": web.retry}.get(url.path)
+                         "/api/developer": web.developer, "/api/retry": web.retry,
+                         "/api/restore": web.restore}.get(url.path)
                 if not route:
                     return self._send(404, {"error": "not found"})
                 return self._send(200, route(body))
@@ -530,6 +657,8 @@ def make_handler(web, web_dir=None):
                 return self._send(404, {"error": str(err)})
             except (ValueError, RuntimeError, TypeError) as err:
                 return self._send(400, {"error": str(err)})
+            except RecursionError:
+                return self._send(400, {"error": "저장 파일의 중첩 구조가 너무 깊습니다."})
 
     return Handler
 

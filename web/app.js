@@ -102,6 +102,60 @@ async function api(path, body) {
   return j;
 }
 
+async function saveCurrentGame() {
+  if (!G.sid || G.busy) return;
+  setBusy(true);
+  try {
+    const data = await api("/api/save?sid=" + encodeURIComponent(G.sid));
+    const blob = new Blob([JSON.stringify(data)], { type: "application/json;charset=utf-8" });
+    const link = document.createElement("a"), url = URL.createObjectURL(blob);
+    link.href = url; link.download = "잠긴종_저장.json";
+    document.body.appendChild(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error) { modal("저장하지 못했습니다", error.message, [["닫기"]]); }
+  finally { setBusy(false); }
+}
+
+function openSaveFile() {
+  if (G.busy) return;
+  const input = $("#save-file-input"); input.value = ""; input.click();
+}
+
+function restoreLog(messages) {
+  const log = $("#log"); log.innerHTML = "";
+  for (const message of messages || []) {
+    const text = typeof message.content === "string" ? message.content : Array.isArray(message.content)
+      ? message.content.map(row => row && row.text || "").filter(Boolean).join("\n") : "";
+    if (!text) continue;
+    const entry = el("div", "entry");
+    if (message.role === "user") entry.append(el("div", "you", esc(text)));
+    else if (message.role === "assistant") entry.append(eventNode({kind: message.kind === "narration" ? "narr" : "say", text, speaker_name: message.speaker || ""}));
+    else continue;
+    log.append(entry);
+  }
+  scrollLog();
+}
+
+$("#btn-continue").onclick = openSaveFile;
+$("#save-file-input").onchange = async event => {
+  const file = event.target.files && event.target.files[0];
+  if (!file || G.busy) return;
+  setBusy(true);
+  try {
+    if (file.size > (G.meta && G.meta.max_save_bytes || 10000000)) throw new Error("지원하는 최대 저장 파일 크기는 10 MB입니다.");
+    let data;
+    try { data = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
+    catch (_) { throw new Error("JSON 저장 파일을 읽을 수 없습니다. 파일 내용을 확인하세요."); }
+    const result = await api("/api/restore", { sid: G.sid, data });
+    G.sid = result.sid; G.mode = "story"; G.chapter = false; G.dev = false;
+    try { localStorage.setItem("bell_dev", "0"); } catch (_) {}
+    paintDevButton(); hideDialogue(); show("game");
+    restoreLog(result.restored_messages);
+    render(result);
+  } catch (error) { modal("불러오지 못했습니다", error.message, [["닫기"]]); }
+  finally { setBusy(false); event.target.value = ""; }
+};
+
 /* ---------------------------------------------------------------- 화면 전환 */
 function show(name) {
   document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === "screen-" + name));
@@ -224,9 +278,9 @@ async function withThinking(call) {
 }
 
 async function choose(c) {
-  if (G.busy || G.chapter) return;       // 챕터 화면이 떠 있는 동안은 선택 불가
+  if (G.busy || G.chapter || c.disabled) return;       // 챕터 화면이 떠 있는 동안은 선택 불가
   setBusy(true); Sound.sfx("click");
-  try { render(await withThinking(() => api("/api/choose", { sid: G.sid, id: c.id })), c.label); }
+  try { render(await withThinking(() => api("/api/choose", { sid: G.sid, id: c.id, plan_id: c.plan_id, revision: c.revision, method: c.method })), c.label); }
   catch (err) { flash(err.message); }
   finally { setBusy(false); }
 }
@@ -556,20 +610,28 @@ function renderTalkBar(s) {
 let suggestTimer = null;
 function pollSuggestions(r) {
   clearTimeout(suggestTimer);
-  if (!G.meta || !G.meta.bae || !r.state || r.state.ended) return;
-  const sid = G.sid; let tries = 0, last = JSON.stringify(r.state.suggestions || []);
+  if (!r.state?.recommendations_pending || r.state.ended) return;
+  const sid = G.sid, state = r.state;
+  let tries = 0;
+  const current = () => G.sid === sid && G.data === state;
   const tick = async () => {
-    if (G.sid !== sid || tries++ >= 8) return;
+    if (!current() || ++tries > 8) return;
     if (!G.busy) {
       try {
-        const x = await api("/api/state?sid=" + sid);
-        if (!x.busy && x.state) {
-          const now = JSON.stringify(x.state.suggestions || []);
-          if (now !== last) { last = now; G.data = x.state; renderTalkBar(x.state); }
+        const reply = await api("/api/state?sid=" + encodeURIComponent(sid));
+        if (!current() || G.busy) return;
+        if (!reply.busy) {
+          if (reply.state?.revision !== state.revision) return;
+          if (!reply.state.recommendations_pending) {
+            state.suggestions = reply.state.suggestions || [];
+            state.recommendations_pending = false;
+            renderTalkBar(state);
+            return;
+          }
         }
-      } catch (e) { return; }
+      } catch { return; }
     }
-    suggestTimer = setTimeout(tick, 2500);
+    if (current() && tries < 8) suggestTimer = setTimeout(tick, 2500);
   };
   suggestTimer = setTimeout(tick, 2500);
 }
@@ -617,8 +679,9 @@ function renderChoices(choices) {
     if (combat) box.append(el("div", "choice-group-label", GROUP_LABEL[g]));
     byGroup[g].forEach(c => {
       const b = el("button", "choice " + g);
-      G.numbered.push(c);
-      const n = G.numbered.length;
+      b.disabled = !!c.disabled;
+      if (!c.disabled) G.numbered.push(c);
+      const n = c.disabled ? Infinity : G.numbered.length;
       const badge = n <= 9 ? `<span class="k">${n}</span>` : "";
       const help = choiceHelp(c);
       b.innerHTML = `${badge}<span>${esc(friendlyLabel(c.label))}${c.check ? `<span class="chk">${esc(c.check)}</span>` : ""}${help ? `<span class="choice-explain">${esc(help)}</span>` : ""}</span>`;
@@ -644,7 +707,7 @@ function afterTurn(prev, r) {
   if (s.ended === "game_over") {
     Sound.sfx("gameover");
     return modal("게임 오버", `${s.hero.name}의 모험이 여기서 끝났다.\n체크포인트: ${s.checkpoint}`, [
-      ["체크포인트에서 다시 시작", async () => { const x = await api("/api/restart", { sid: G.sid, dev: G.dev }); if (x.sid) G.sid = x.sid; $("#log").innerHTML = ""; render(x, "다시 시작"); }, "primary"],
+      ["같은 모험가로 다시 시작", async () => { const x = await api("/api/restart", { sid: G.sid, dev: G.dev }); if (x.sid) G.sid = x.sid; $("#log").innerHTML = ""; render(x, "다시 시작"); }, "primary"],
       ["메인 메뉴", () => show("menu")]], "gameover");
   }
   const ended = r.events.find(e => e.kind === "combat" && e.data && e.data.outcome);
@@ -665,7 +728,7 @@ function afterTurn(prev, r) {
       return modal("결말", (end ? end.text : "") + "\n\n「잠긴 종」의 이야기는 여기서 끝납니다. 다른 선택을 하면 다른 결말을 볼 수 있습니다.", [
         ["새 게임", () => show("menu"), "primary"], ["메인 메뉴", () => show("menu")]]);
     }
-    return modal(`장면 ${s.scene} 완료`, (end ? end.text : "") + `\n\n${s.hero.name} · HP ${s.hero.hp}/${s.hero.max_hp} · 소지금 ${s.gold}\n(다음 장면은 아직 구현되지 않았습니다. 진행 상황은 저장되지 않습니다.)`, [
+    return modal(`장면 ${s.scene} 완료`, (end ? end.text : "") + `\n\n${s.hero.name} · HP ${s.hero.hp}/${s.hero.max_hp} · 소지금 ${s.gold}\n(다음 장면은 아직 구현되지 않았습니다. 메뉴에서 현재 진행을 파일로 저장할 수 있습니다.)`, [
       ["메인 메뉴", () => show("menu"), "primary"]]);
   }
   if (G.mode === "story" && s.scene_status === "skeleton" && G.shownScene2 !== s.scene) {
@@ -826,8 +889,8 @@ document.querySelectorAll(".tab").forEach(t => t.onclick = () => {
   document.querySelectorAll(".tab-body").forEach(x => x.classList.toggle("active", x.id === "tab-" + t.dataset.tab));
 });
 $("#btn-panel").onclick = () => $("#sheet").classList.toggle("open");
-$("#btn-menu").onclick = () => modal("메뉴", "진행 상황은 저장되지 않습니다 (저장 기능 미구현).", [
-  ["계속하기", null, "primary"], ["메인 메뉴로", () => show("menu")]]);
+$("#btn-menu").onclick = () => modal("메뉴", "현재 진행을 JSON 파일로 저장하고 나중에 불러올 수 있습니다. 자동 저장은 하지 않습니다.", [
+  ["계속하기", null, "primary"], ["게임 저장하기", saveCurrentGame], ["저장 파일 불러오기", openSaveFile], ["메인 메뉴로", () => show("menu")]]);
 function syncSoundButtons() {
   $("#btn-sound").classList.toggle("off", !Sound.enabled);
   $("#btn-sound-menu").textContent = Sound.enabled ? "소리 끄기" : "소리 켜기";
@@ -846,7 +909,7 @@ $("#btn-sound-menu").onclick = toggleSound;
   catch (err) { document.body.innerHTML = `<p style="padding:24px">서버에 연결할 수 없습니다: ${esc(err.message)}</p>`; return; }
   if (Sound.wanted()) Sound.enable(true);       // 처음부터 소리 켬 (show("menu")가 메뉴 음악을 건다)
   syncSoundButtons();
-  if (G.meta.bae) {                             // 통합 노트북 서버: 전투 시험장·저장 안내는 쓰지 않는다
+  if (G.meta.bae) {                             // 통합 서버에서는 이야기 모험을 사용합니다.
     document.querySelector('[data-go="arena"]').classList.add("hidden");
     $("#menu-note").textContent = "SRD 5.2 기반 1인 텍스트 어드벤처 · 통합 버전 (게임 진행·입력·출력 연결)";
   }

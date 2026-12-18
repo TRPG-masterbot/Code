@@ -1,6 +1,6 @@
 # 출력 기능 실행 관리
 # 핵심 소스의 모델·대화 기록·잠금을 같은 실행 공간에서 관리합니다.
-# 출력 — 배준호 · 마지막 수정: 2026-12-10 09:41 (한국시간)
+# 출력 — 배준호 · 마지막 수정: 2026-12-17 18:26 (한국시간)
 from contextlib import contextmanager
 from copy import deepcopy
 from pathlib import Path
@@ -155,7 +155,7 @@ class OutputContext:
             return result
 
     def build_api(self):
-        """UI용 함수 묶음을 만듭니다. 모델 로딩과 화면 실행은 하지 않습니다."""
+        """게임·웹 서버가 쓸 출력 API를 만듭니다. 모델 로딩이나 서버 실행은 하지 않습니다."""
         with self._lock:
             if not self._bound:
                 raise RuntimeError("outputs.connect에서 팀 입력·시나리오 자료를 먼저 연결하세요.")
@@ -164,14 +164,9 @@ class OutputContext:
             existing_guard = sys.modules.get("response_guard")
             if existing_guard is not None and getattr(existing_guard, "_outputs_context", None) is not self:
                 raise RuntimeError("다른 출력 버전의 응답 검사기가 있습니다. 새 런타임에서 연결하세요.")
-            self.namespace["_define_gui_bridge"]()
-            self.namespace["_BAE_TEST_MODE"] = True
-            try:
-                self.namespace["_bae_connect_and_open"](self.namespace)
-            finally:
-                self.namespace.pop("_BAE_TEST_MODE", None)
+            self.namespace["_define_api_bridge"]()
+            self._api = self.namespace["_bae_build_api"](self.namespace)
             sys.modules["response_guard"]._outputs_context = self
-            self._api = self.namespace["BAE_OUTPUT_API"]
             return self._api
 
     def import_runtime(self, name):

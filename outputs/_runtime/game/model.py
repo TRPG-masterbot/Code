@@ -5,7 +5,7 @@
 출력: Character와 GameState 객체이며, 게임 진행에 따라 이 객체의 값이 갱신됩니다.
 
 content.py가 캐릭터를 만들고 engine.py·combat.py·social.py가 상태를 사용합니다.
-gameplay.py는 저장·복원 자료를 구성하며 game_ui.py는 이 값을 화면에 표시합니다.
+gameplay.py는 저장·복원 자료를 구성하며 web/server.py는 이 값을 웹 화면에 전달합니다.
 체크포인트는 GameState의 복사본이므로 진행 중 보존할 상태는 이 구조 안에 둡니다."""
 from dataclasses import dataclass, field
 
