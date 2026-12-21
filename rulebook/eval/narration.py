@@ -1,0 +1,167 @@
+# 서술 평가 세트: 실제 플레이에서 출력 모델에 들어간 입력을 녹화하고, 같은 입력으로 다시 생성해 자동 검사
+# 순서: attach(api) → 웹 게임을 평소처럼 플레이 → 녹화 파일 생김 → replay(api, "이름")으로 설정마다 비교
+# 출력 코드(outputs/)는 고치지 않는다. 팀 API의 두 함수를 감싸서 입력을 저장만 한다.
+import os
+import json
+import time
+from collections import Counter
+import pandas as pd
+
+from common import config as base
+
+CASES = "narration_cases.jsonl"     # 녹화 파일 (한 줄 = 서술 요청 하나)
+LOG = "narration_log.csv"           # 평가할 때마다 한 줄씩 쌓이는 기록
+KINDS = {"action": "generate_action_result", "talk": "generate_from_handoff"}   # 녹화할 팀 API 함수
+
+
+def place(name):                    # 파일 경로 (Colab이면 /content)
+    return os.path.join(base.LOCAL, name)
+
+
+def summary(result):                # 결과에서 비교에 쓸 값만
+    if not isinstance(result, dict):
+        return {}
+    keys = ("text", "response_origin", "model_generated", "actual_model_calls", "input_tokens", "seconds")
+    return {key: result.get(key) for key in keys}
+
+
+def attach(api, path=None):         # 팀 API의 서술 함수 두 개를 감싸 입력을 녹화 (게임 동작은 그대로)
+    path = path or place(CASES)
+    for kind, key in KINDS.items():
+        original = api.get(key)
+        if not callable(original) or getattr(original, "recorded", False):
+            continue
+
+        def wrapper(payload, *args, _kind=kind, _original=original, **options):
+            line = {"kind": _kind, "payload": payload, "args": list(args), "options": options}
+            odd = []                               # JSON으로 못 옮겨 글로 바꾼 값의 종류
+            text = json.dumps(line, ensure_ascii=False, default=lambda o: odd.append(type(o).__name__) or repr(o))
+            result = _original(payload, *args, **options)
+            line = json.loads(text)
+            line["time"] = time.strftime("%Y-%m-%d %H:%M:%S")
+            line["odd"] = sorted(set(odd))         # 비어 있지 않으면 다시 생성할 때 입력이 달라질 수 있음
+            line["live"] = json.loads(json.dumps(summary(result), ensure_ascii=False, default=str))
+            with open(path, "a", encoding="utf-8") as f:
+                f.write(json.dumps(line, ensure_ascii=False) + "\n")
+            return result
+
+        wrapper.recorded = True
+        wrapper.original = original                # 다시 생성할 때는 녹화 없이 원래 함수로
+        api[key] = wrapper
+    print("서술 입력 녹화 중:", path)
+
+
+def load(path=None):                # 녹화 파일 → 케이스 목록 (번호 붙임)
+    path = path or place(CASES)
+    rows = []
+    with open(path, encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            if line.strip():
+                row = json.loads(line)
+                row["id"] = n
+                rows.append(row)
+    return rows
+
+
+def cast():                         # 시나리오 데이터의 인물 이름 (인물 카드 "이름 — 설명" · 일행 캐릭터)
+    try:
+        from game.content import Content     # 출력 런타임 폴더가 경로에 있을 때만 (웹 게임을 준비하면 있음)
+    except ImportError:
+        return set()
+    content = Content()
+    names = {name for _, name, _ in content.characters()}
+    for card in content.cards.values():
+        if card.get("kind") == "npc" and " — " in card.get("text", ""):
+            names.add(card["text"].split(" — ")[0].strip())
+    return names
+
+
+def people(rows):                   # 검사할 인물 이름: 시나리오 인물 + 녹화에서 화자로 나온 인물
+    names = cast()
+    for row in rows:
+        for speaker in row["payload"].get("allowed_speakers", []):
+            if isinstance(speaker, dict) and isinstance(speaker.get("name"), str) and len(speaker["name"]) >= 2:
+                names.add(speaker["name"])
+    return names
+
+
+def check(row, result, names):      # 결과 하나 자동 검사 → 지표 dict
+    text = result.get("text") or ""
+    given = json.dumps(row["payload"], ensure_ascii=False) + json.dumps(row["options"], ensure_ascii=False)
+    stages = result.get("stage_metrics") or []
+    first = stages[0] if stages else {}
+    options = first.get("request_options") or result.get("request_options") or {}
+    window = options.get("num_ctx")
+    limit = result.get("generation_token_limit") or 0
+    tokens = first.get("input_tokens") or 0
+    guard = result.get("response_guard") or {}
+    codes = [issue.get("code") for issue in guard.get("warnings", []) if isinstance(issue, dict)]
+    others = sorted(name for name in names if name in text and name not in given)
+    return {"출처": result.get("response_origin"),
+            "모델 생성": bool(result.get("model_generated")),
+            "호출 수": result.get("actual_model_calls") or len(stages),
+            "고쳐 쓰기": (result.get("actual_model_calls") or len(stages)) > 1,
+            "입력 토큰": tokens,
+            "잘림 위험": bool(window) and tokens + limit >= window,
+            "경고": ",".join(code for code in codes if code),
+            "말투 경고": "speech_register" in codes,
+            "입력에 없는 인물": ",".join(others),
+            "글자 수": len(text),
+            "초": result.get("seconds") or 0}
+
+
+def run(api, row):                  # 녹화한 입력 그대로 다시 생성 (실패하면 오류 글)
+    function = api[KINDS[row["kind"]]]
+    function = getattr(function, "original", function)   # 녹화 중이어도 다시 생성한 것은 녹화하지 않음
+    try:
+        return function(row["payload"], *row["args"], **row["options"]), ""
+    except Exception as error:
+        return {}, f"{type(error).__name__}: {str(error)[:200]}"
+
+
+def replay(api, name, note="", path=None):    # 녹화 세트 전체 다시 생성 → 문항별 표 + 기록 한 줄
+    rows = load(path)
+    names = people(rows)
+    table = []
+    start = time.time()
+    for row in rows:
+        result, error = run(api, row)
+        item = {"번호": row["id"], "종류": row["kind"], "플레이어 입력": row["payload"].get("player_input", ""),
+                "오류": error}
+        if not error:
+            item.update(check(row, result, names))
+        item["출력"] = result.get("text", "")
+        item["녹화 때 출력"] = (row.get("live") or {}).get("text", "")
+        item["사람: 사실 틀림"] = ""        # 아래 세 칸은 사람이 0/1로 채움 (자동 검사가 못 보는 것)
+        item["사람: 맞장구"] = ""
+        item["사람: 어색함"] = ""
+        table.append(item)
+    sec = (time.time() - start) / len(rows)
+
+    frame = pd.DataFrame(table)
+    done = frame[frame["오류"] == ""]
+    origins = Counter(done["출처"]) if len(done) else Counter()
+    line = {"날짜": time.strftime("%Y-%m-%d %H:%M"), "이름": name, "메모": note, "케이스": len(rows),
+            "오류": int((frame["오류"] != "").sum()),
+            "모델 생성": int(done["모델 생성"].sum()) if len(done) else 0,
+            "고쳐 쓰기": int(done["고쳐 쓰기"].sum()) if len(done) else 0,
+            "잘림 위험": int(done["잘림 위험"].sum()) if len(done) else 0,
+            "말투 경고": int(done["말투 경고"].sum()) if len(done) else 0,
+            "입력에 없는 인물": int((done["입력에 없는 인물"] != "").sum()) if len(done) else 0,
+            "입력 토큰 최대": int(done["입력 토큰"].max()) if len(done) else 0,
+            "입력 토큰 평균": round(float(done["입력 토큰"].mean()), 1) if len(done) else 0,
+            "케이스당 초": round(sec, 2),
+            "출처": json.dumps(dict(origins), ensure_ascii=False)}
+
+    print(f"[서술 평가] {name}: 케이스 {line['케이스']} · 오류 {line['오류']} · 모델 생성 {line['모델 생성']}")
+    print(f"  고쳐 쓰기 {line['고쳐 쓰기']} · 잘림 위험 {line['잘림 위험']} · 말투 경고 {line['말투 경고']} · "
+          f"입력에 없는 인물 {line['입력에 없는 인물']}")
+    print(f"  입력 토큰 평균 {line['입력 토큰 평균']} / 최대 {line['입력 토큰 최대']} · 케이스당 {sec:.2f}초")
+    print("  출처:", dict(origins))
+
+    frame.to_csv(place(f"narration_{name}.csv"), index=False, encoding="utf-8-sig")
+    log = place(LOG)
+    old = pd.read_csv(log) if os.path.exists(log) else pd.DataFrame()
+    pd.concat([old, pd.DataFrame([line])], ignore_index=True).to_csv(log, index=False, encoding="utf-8-sig")
+    print("저장:", place(f"narration_{name}.csv"), "·", log)
+    return line, frame
