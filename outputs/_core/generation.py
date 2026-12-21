@@ -243,7 +243,8 @@ def response_requirements(payload):
 
     return {"mode": mode, "phase": phase, "target_speaker_id": target_id, "target_name": target_name,
         "speech_required": mode == "npc_dialogue",
-        "narration_allowed": mode != "npc_dialogue",
+        # 선택지에 없는 행동(즉흥 행동)은 NPC 대화 중이어도 GM이 시도와 결과를 서술할 수 있습니다.
+        "narration_allowed": mode != "npc_dialogue" or bool((data.get("story_progression") or {}).get("improvised_action")),
         "max_blocks": 3 if mode == "rule_explanation" else 2 if mode == "npc_dialogue" else 8}
 
 
@@ -332,6 +333,27 @@ def unique_json_keys(pairs):
             raise _rejected_response("duplicate_json_key", "JSON 필드가 중복됩니다: " + key)
         value[key] = item
     return value
+
+
+def _reject_repeat(blocks, payload, history=None):
+    """첫 초안이 같은 인물의 최근 대사를 거의 그대로 되풀이하면 재작성 단계로 넘깁니다."""
+    import difflib
+    normal = lambda value: re.sub(r"[\W_]+", "", value)
+    said = [(row.get("speaker"), row.get("text")) for row in (payload or {}).get("place_events") or []
+            if isinstance(row, dict)]
+    rows = history if isinstance(history, list) else (payload or {}).get("recent_conversation") or []
+    said += [(row.get("speaker"), row.get("content")) for row in rows
+             if isinstance(row, dict) and row.get("role") == "assistant"]
+    for block in blocks:
+        if block.get("kind") != "speech":
+            continue
+        new = normal(block["text"])
+        for speaker, text in said:
+            if speaker != block.get("speaker") or not isinstance(text, str) or not new:
+                continue
+            if difflib.SequenceMatcher(None, new, normal(text)).ratio() >= 0.85:
+                raise _rejected_response("repeated_speech",
+                    "직전에 한 자기 대사를 거의 그대로 되풀이했습니다. 상대의 이번 말·행동에 맞춰 앞의 반응에서 나아간 새 대사로 답하세요.")
 
 
 def parse_response_blocks(raw, payload, engine_result=None):
@@ -802,6 +824,7 @@ def _generate_public(messages, payload, speaker, *, engine_result=None, cancel_e
         stages.append(generated)
         try:
             blocks, report = inspect(generated)
+            _reject_repeat(blocks, payload)   # 첫 초안만 검사해, 재작성 결과는 반복이어도 에러로 만들지 않습니다.
         except (ValueError, TypeError) as error:
             stream.restart()
             if _npc_epistemic_selection_allowed(payload, error, protected):
@@ -1055,6 +1078,8 @@ def _generate_npc_conversation(payload, history, speaker, *, engine_result=None,
         first = generated = request("conversation", messages, sources, _npc_conversation_schema(payload))
         try:
             mode, blocks, report = _inspect_npc_conversation(generated, payload, engine_result)
+            if mode == "reply":
+                _reject_repeat(blocks, payload, history)   # 첫 초안만 검사합니다.
         except (ValueError, TypeError) as error:
             # 잘못된 초안이나 그 오류 문장을 사실로 다시 주입하지 않습니다. 기존 원문과
             # 최신 실제 입력으로 한 번만 다시 작성하고 남은 확인 요청은 허용하지 않습니다.

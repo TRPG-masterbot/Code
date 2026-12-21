@@ -1269,7 +1269,7 @@ class PlaySession:
             goal = "확정된 결말을 유지한다. 추가 조사나 새로운 의뢰를 안내하지 않는다."
         improvised = getattr(self, "_improvising", None)
         if improvised:
-            goal = ("플레이어가 선택지에 없는 행동(improvised_action)을 시도했다. 그 시도와 결과를 장면 속 이야기로 짧게 표현한다. "
+            goal = ("플레이어가 선택지에 없는 행동(improvised_action)을 시도했다. 그 시도와 결과를 GM 서술(narration) 블록으로 먼저 짧게 쓰고, 이어서 현재 NPC가 있으면 그 반응 대사를 쓴다. "
                     "소지품·돈·HP·위치·의뢰·판정 기록은 바뀌지 않으므로 획득·지급·부상·사망·이동이 일어났다고 말하지 않는다. "
                     "NPC는 죽거나 쓰러지지 않고 성격대로 반응한다(거절, 경계, 분노, 말리기 등). 보수·선금은 의뢰 기록에 있는 금액만 말한다.")
         return {"stage": stage, "title": title, "summary": summary, "next_step": summary,
@@ -1363,6 +1363,9 @@ class PlaySession:
         source = self.npc_cards().get(speaker, {})
         state = self.engine.s
         if state.scene != 1 or not source or not self._can_address(source) or self._travel_blocked():
+            return ""
+        if getattr(self, "_improvising", None):
+            # 즉흥 행동(때리기 등) 직후에는 안내를 붙이지 않고 다음 평범한 대화로 미룹니다.
             return ""
         if source["id"] == "scn-q1-npc-sera" and not (
                 ("sq_accept_help" in state.done or state.vars.get("sera_help_accepted"))
@@ -2679,6 +2682,11 @@ class PlaySession:
             sources.append(deepcopy(receipt))
         summary = [line for line in lines if line.startswith(("의뢰 수락:", "물품 전달 완료:", "지급 완료:", "결제 완료:", "서비스 이용 완료:"))]
         text = ("의뢰 수락됨: " + (self._request_quest(definition).get("title") or definition["label"])) if accepted else "**실행 완료**\n\n" + "\n".join(summary)
+        if accepted:
+            # 수락과 함께 실행된 행동(물건 건네기 등)의 데이터 서술을 영수증 아래에 같이 보여 줍니다.
+            says = [row["text"] for row in event.get("public_event_records", [])
+                    if row.get("kind") == "say" and isinstance(row.get("text"), str)]
+            text = "\n\n".join([text] + says)
         return {"text": text, "details": lines,
                 "speaker": speaker, "sources": sources} if lines else None
 
@@ -4333,7 +4341,9 @@ class PlaySession:
             if not isinstance(intent, str) or intent not in {"action", "accept", "ask", "hypothetical", "joke", "decline"}:
                 selected, intent = "CLARIFY", "action"
             elif intent not in {"action", "accept"}:
-                selected = ("CLARIFY" if explicit_action and selected == "CLARIFY"
+                # 질문이 아닌 행동 선언(예: 때린다)은 대화로 돌리지 않고 즉흥 행동으로 넘깁니다.
+                acting = explicit_action or (kind == "action" and not question_form and intent != "ask")
+                selected = ("CLARIFY" if acting and selected == "CLARIFY"
                             else "TALK" if self.npc and input_kind != "action" else "CLARIFY")
             if confirm and selected not in {row["id"] for row in offers}:
                 kind, selected, intent, blocked_action = "social", "TALK", "inform", None

@@ -7,8 +7,8 @@
       "sha256": "68487234c78fb1b5d7bdc184bf8d2a5bb93924d2eb7a4349f25c0bf38d41e82a"
     },
     "campaign.py": {
-      "bytes": 120720,
-      "sha256": "bd46d4515d34cc4237a468296bb8ca123c5d856a81eb1de54e1b563707bf0395"
+      "bytes": 120705,
+      "sha256": "2f9173e25149f07b330e5ea5090cdf1ea6513aafc383d0fe275e9097b3dfdc4c"
     },
     "campaign_data/scene3.json": {
       "bytes": 35761,
@@ -75,8 +75,8 @@
       "sha256": "ab1274ec923e590d84c96715cf1196b3ca2aa7196c7c92ea675bfe590f28d029"
     },
     "game/data/scene1.json": {
-      "bytes": 40261,
-      "sha256": "b89c7afc254d8a1c6ac50e4390d511ac128ded1d4d4a44b05de1abb73e87685a"
+      "bytes": 40050,
+      "sha256": "3077e560f236866ef6095ffb0cede9fafa876fda4680368d7ceb6c4b62a3c34a"
     },
     "game/data/scene2.json": {
       "bytes": 20535,
@@ -115,8 +115,8 @@
       "sha256": "3aaf17d55a32cba24f09e2ecca2b63e443e8a5b6b318b6bcd147bbba73801634"
     },
     "gameplay.py": {
-      "bytes": 353696,
-      "sha256": "64897109048676fa9947d2692a78c18e51e64917658ec3b35afaa3705f86ed0a"
+      "bytes": 354561,
+      "sha256": "b291afc3db4d289899ffa841ab82c3f58402524025ebb460bfb47e9cdbacdab8"
     },
     "gemini_backend.py": {
       "bytes": 6865,

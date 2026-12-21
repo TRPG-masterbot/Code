@@ -30,7 +30,7 @@ INTRODUCTION_CONTENT = {
     "scn-s1-npc-mera": "옛 우물에 관한 이야기가 궁금하면 우물가의 메라에게 물어볼 수 있습니다. 대화는 선택입니다.",
 }
 INTRODUCTION_SPEECH = {
-    "scn-s1-npc-halvik": "가족의 행방뿐 아니라 마을에 무슨 일이 있었는지 더 궁금하시다면, 촌장 할빅을 찾아가 보세요.",
+    "scn-s1-npc-halvik": "마을에 무슨 일이 있었는지는 촌장 할빅께서 더 잘 아실 거예요. 한번 찾아가 보세요.",
     "scn-m-npc-smith": "장비가 필요하면 대장장이 그란에게 물어보시오.",
     "scn-m-npc-innkeeper": "잠자리는 여관 주인 오단에게 알아보면 될 거요.",
     "scn-s1-npc-mera": "옛 우물 이야기는 우물가의 메라에게 들어보시오.",
