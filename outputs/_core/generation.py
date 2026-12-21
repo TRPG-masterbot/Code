@@ -1147,6 +1147,10 @@ def _prepared_opening(payload, speaker, sources, *, engine_result=None, cancel_e
         rows = [row for row in payload["retrieval"].get("scenario_results", [])
             if (row.get("card_id") or (row.get("metadata") or {}).get("card_id")) == identifier]
         texts = {row.get("text") for row in rows if isinstance(row.get("text"), str)}
+        profile = payload.get("speaker_profile") or {}
+        if not texts and profile.get("speaker_id") == identifier and isinstance(profile.get("public_text"), str):
+            # 행동 문구에 이름이 없어 검색에 인물 카드가 안 걸려도, 함께 넘어온 화자 원문으로 확인합니다.
+            texts = {profile["public_text"]}
         if not identifier or len(texts) != 1 or not isinstance(prepared, dict):
             raise OutputFormatError("현재 NPC의 원본 카드와 연결된 첫 인사 문구가 필요합니다.")
         source_hash = hashlib.sha256(next(iter(texts)).encode("utf-8")).hexdigest()
