@@ -162,6 +162,36 @@ def check(row, result, names):      # 결과 하나 자동 검사 → 지표 dic
             "초": result.get("seconds") or 0}
 
 
+class Sent(BaseException):          # 모델에 보내려던 메시지를 들고 빠져나오는 신호 (출력 코드의 except Exception에 안 잡히게)
+    pass
+
+
+def prompt(api, number, path=None):    # 녹화 한 건으로 모델에 실제 보낼 메시지를 뽑아 출력 (모델 호출 없음, 원인 확인용)
+    from outputs._context import get_context
+    space = get_context().namespace
+    original = space["run_generation"]
+
+    def catch(messages, *args, **options):
+        raise Sent(messages)
+
+    row = next(row for row in load(path) if row["id"] == number)
+    function = api[KINDS[row["kind"]]]
+    function = getattr(function, "original", function)
+    space["run_generation"] = catch
+    try:
+        function(row["payload"], *row["args"], **row["options"])
+        print("모델을 부르지 않고 끝났어요 (준비된 문장으로 답한 경우)")
+        return None
+    except Sent as sent:
+        messages = sent.args[0]
+    finally:
+        space["run_generation"] = original
+    for message in messages:
+        print(f"===== {message['role']}")
+        print(message["content"])
+    return messages
+
+
 def run(api, row):                  # 녹화한 입력 그대로 다시 생성 (실패하면 오류 글)
     function = api[KINDS[row["kind"]]]
     function = getattr(function, "original", function)   # 녹화 중이어도 다시 생성한 것은 녹화하지 않음
