@@ -36,7 +36,8 @@ def attach(api, path=None):         # 팀 API의 서술 함수 두 개를 감싸
     path = path or place(CASES)
     for kind, key in KINDS.items():
         original = api.get(key)
-        if not callable(original) or getattr(original, "recorded", False):
+        original = getattr(original, "original", original)   # 이미 녹화 중이면 원래 함수로 벗겨 새 코드로 다시 감쌈 (켜 둔 게임도 바로 반영)
+        if not callable(original):
             continue
 
         def wrapper(payload, *args, _kind=kind, _original=original, **options):
