@@ -998,36 +998,29 @@
       "effects": [
         {
           "show": "scn-s1-npc-mera"
-        },
-        {
-          "show": "scn-q4-npc-mera-song"
         }
       ],
       "source": {
         "type": "original",
-        "ref": "scn-s1-npc-mera, scn-q4-npc-mera-song"
+        "ref": "scn-s1-npc-mera (노래는 방에 들어설 때의 흥얼거림 → ws_listen_wait)"
       },
       "interaction": "talk"
     },
     {
       "id": "ws_listen_wait",
       "room": "well_side",
-      "label": "메라 곁에 앉아 노래가 끝날 때까지 조용히 기다린다",
+      "label": "메라 곁에 앉아 흥얼거리는 노래를 끝까지 듣는다",
       "once": true,
       "requires": {
-        "all": [
-          {
-            "shown": "scn-q4-npc-mera-song"
-          },
-          {
-            "not": {
-              "flag": "heard_lullaby"
-            }
-          }
-        ]
+        "not": {
+          "flag": "heard_lullaby"
+        }
       },
       "effects": [
         {
+          "show": "scn-q4-npc-mera-song"
+        },
+        {
           "flag": "heard_lullaby"
         },
         {
@@ -1039,50 +1032,7 @@
       ],
       "source": {
         "type": "original",
-        "ref": "scn-q4-npc-mera-song (방해하지 않고 기다리면 자동), p.4 heard_lullaby"
-      }
-    },
-    {
-      "id": "ws_listen_ask",
-      "room": "well_side",
-      "label": "노래를 처음부터 불러 달라고 부탁한다",
-      "once": true,
-      "requires": {
-        "all": [
-          {
-            "shown": "scn-q4-npc-mera-song"
-          },
-          {
-            "not": {
-              "flag": "heard_lullaby"
-            }
-          }
-        ]
-      },
-      "check": {
-        "ability": "cha",
-        "skill": "persuasion",
-        "dc": 10
-      },
-      "success": [
-        {
-          "flag": "heard_lullaby"
-        },
-        {
-          "show": "scn-q4-clue-lullaby"
-        },
-        {
-          "show": "scn-v8-mera-night"
-        }
-      ],
-      "failure": [
-        {
-          "say": "메라는 대답 없이 흥얼거림을 이어 간다. (곁에서 기다려 볼 수도 있다)"
-        }
-      ],
-      "source": {
-        "type": "original",
-        "ref": "scn-q4-npc-mera-song (매력(설득) DC 10)"
+        "ref": "scn-q4-npc-mera-song (물어보지 않아도 흥얼거림 → 방해하지 않고 끝까지 들으면 자동), p.4 heard_lullaby. 같은 결과의 설득 DC 10 부탁(ws_listen_ask)은 갈림길이 아니라 실패 위험만 더해 뺌"
       }
     },
     {

@@ -184,8 +184,7 @@
         ],
         "style": "오래된 기억을 더듬는 노파의 말투다. 나이 든 마을 노인으로서 일행을 '젊은이'·'손님'이라 부르고 '~라우'·'~지' 같은 편한 말을 쓴다. 자신이 기억하는 것과 이해하지 못하는 것을 구분한다.",
         "action_ids": [
-          "ws_listen_wait",
-          "ws_listen_ask"
+          "ws_listen_wait"
         ],
         "appearance": "우물 곁의 노파",
         "approach_action": "ws_mera",
