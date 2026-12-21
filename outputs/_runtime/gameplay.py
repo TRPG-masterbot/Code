@@ -812,9 +812,9 @@ class PlaySession:
         existing[identifier] = record
         self.audit.append({"kind": "offer", "text": text, "data": deepcopy(record)})
         self.revision += 1
-        # 부탁의 목적·조건은 위 UI에 실제 공개되었습니다. 수락·지급과 별개로
-        # 마을에서 도움을 받을 수 있는 선택 장소를 소개할 수 있습니다.
-        self._publish_next_introduction(self.npc)
+        # 부탁을 듣는 자리에서는 대장간·여관 같은 준비 장소를 지도에만 조용히 엽니다.
+        # 할빅의 안내 대사는 의뢰를 수락한 뒤 확정 결과와 함께 붙습니다.
+        self._publish_next_introduction(self.npc, silent=True)
         display_event = {"event_id": record["event_id"], "executed_action_ids": [],
                          "outcome": {"status": "offered", "action_id": definition["id"]}}
         self._record_turn_diagnostics("action", "부탁의 내용을 듣는다",
@@ -1252,7 +1252,7 @@ class PlaySession:
             goal = ("뒤따라 내려온 할빅으로서 지금 장면의 일을 돕는다. 처음 의뢰·선금 이야기를 다시 꺼내지 않는다. "
                     "speaker_profile.limitations의 지금 장면 태도를 따르고, 털어놓은 기록이 없으면 추궁받기 전까지 숨긴 일을 먼저 말하지 않는다.")
         elif self.npc == "할빅":
-            goal = "마을 사정과 부탁을 설명한다. 그란·오단·메라는 장비·숙박·우물 정보를 도울 선택 상대이며 방문 순서가 없다. 소개와 의뢰 수락·선금 지급을 구분한다."
+            goal = "마을 사정과 부탁을 설명한다. 다른 주민·시설 안내는 엔진이 따로 표시하므로 대사에서 새로 꺼내지 않는다. 소개와 의뢰 수락·선금 지급을 구분한다."
         elif self.npc == "그란":
             goal = "현재 장비·재고·수리·가격에 관해 응대한다. 구매는 선택이며 다른 인물을 먼저 만나야 한다고 하지 않는다."
         elif self.npc == "오단":
@@ -1332,10 +1332,20 @@ class PlaySession:
         """호환용 진입점. 생성 대사의 이름만으로 경로를 해금하지 않습니다."""
         return None
 
-    def _display_place_introductions(self, targets, source_name, provenance):
-        """소개를 화면에 먼저 표시한 뒤 같은 대상·출처를 공개 원장에 기록합니다."""
-        targets = [target for target in targets if not self._introduced(target["id"])]
+    def _display_place_introductions(self, targets, source_name, provenance, silent=False):
+        """소개를 화면에 먼저 표시한 뒤 같은 대상·출처를 공개 원장에 기록합니다.
+        silent면 표시 없이 장소만 열고, 나중의 일반 소개 때 대사를 한 번 보여 줍니다."""
+        records = self.engine.s.vars.get("campaign_introductions", {})
+        targets = [target for target in targets if not self._introduced(target["id"])
+                   or not silent and (records.get(target["id"]) or {}).get("silent")]
         if not targets:
+            return ""
+        if silent:
+            for target in targets:
+                records = self.engine.s.vars.setdefault("campaign_introductions", {})
+                records[target["id"]] = {"origin": "controller_disclosure", **deepcopy(provenance), "silent": True,
+                    "target_npc_id": target["id"], "room_id": self._person_place(target)}
+            self._update_discovery()
             return ""
         lines = []
         for target in targets:
@@ -1367,8 +1377,9 @@ class PlaySession:
         self._update_discovery()
         return text
 
-    def _publish_next_introduction(self, speaker):
-        """세라는 촌장을 권유하고, 촌장은 실제 사정 설명 뒤 선택 시설을 함께 소개합니다."""
+    def _publish_next_introduction(self, speaker, silent=False):
+        """세라는 촌장을 권유하고, 촌장은 실제 사정 설명 뒤 선택 시설을 함께 소개합니다.
+        silent면 대사 없이 장소만 지도에 엽니다."""
         source = self.npc_cards().get(speaker, {})
         state = self.engine.s
         if state.scene != 1 or not source or not self._can_address(source) or self._travel_blocked():
@@ -1380,14 +1391,17 @@ class PlaySession:
                 ("sq_accept_help" in state.done or state.vars.get("sera_help_accepted"))
                 and ("sq_take_doll" in state.done or "got_rina_doll" in state.flags)):
             return ""
-        if source["id"] == "scn-s1-npc-halvik" and not (
-                state.vars.get("halvik_briefing_completed") or "hh_accept" in state.vars.get("request_disclosures", {})
-                or "hh_accept" in state.done or state.vars.get("quest_accepted")):
-            return ""
+        if source["id"] == "scn-s1-npc-halvik":
+            accepted = (state.vars.get("halvik_briefing_completed")
+                        or "hh_accept" in state.done or state.vars.get("quest_accepted"))
+            heard = "hh_accept" in state.vars.get("request_disclosures", {})
+            # 장소는 부탁을 들은 때 열고, 안내 대사는 수락한 뒤에만 보여 줍니다.
+            if not (accepted or silent and heard):
+                return ""
         targets = [self.content.cards[target] for target, owner in INTRODUCTION_SOURCES.items()
                    if owner == source["id"] and target in self.content.cards]
         return self._display_place_introductions(targets, speaker,
-            {"source_kind": "npc", "source_npc_id": source["id"]})
+            {"source_kind": "npc", "source_npc_id": source["id"]}, silent=silent)
 
     def _publish_observed_introduction(self, action_id):
         """실제 조사 완료 뒤 준비 정보가 가리킨 장소만 공개하는 helper 연결점입니다."""
@@ -1611,7 +1625,7 @@ class PlaySession:
             for identifier, receipt in self.engine.s.vars.get("campaign_introductions", {}).items():
                 target = self.content.cards.get(identifier, {})
                 if (not target or not isinstance(receipt, dict) or receipt.get("origin") != "controller_disclosure"
-                        or receipt.get("source_npc_id") != card["id"] or receipt.get("target_npc_id") != identifier
+                        or receipt.get("silent") or receipt.get("source_npc_id") != card["id"] or receipt.get("target_npc_id") != identifier
                         or not self._introduced(identifier)):
                     continue
                 place = self._person_place(target)
@@ -4645,6 +4659,10 @@ class PlaySession:
         moves = [choice.id for choice in self.choices() if choice.id.startswith("move:")]
         back = "move:" + str((self.engine.s.vars.get("arrival") or {}).get("from"))
         target = back if back in moves else (moves[0] if moves else None)
+        # 모델 대사가 경고를 되풀이해도 내쫓김은 엔진이 실제로 실행하므로 GM 서술로 분명히 보여 줍니다.
+        self.messages.append({"role": "assistant", "speaker": "", "kind": "narration",
+                              "content": josa(npc_name(card), "이") + " 더는 참지 않고 당신을 밖으로 내몬다.",
+                              "response_origin": "npc_expel"})
         self.npc = ""
         if target:
             self.propose(target, direct=True)

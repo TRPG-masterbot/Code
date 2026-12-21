@@ -335,25 +335,48 @@ def unique_json_keys(pairs):
     return value
 
 
-def _reject_repeat(blocks, payload, history=None):
-    """첫 초안이 같은 인물의 최근 대사를 거의 그대로 되풀이하면 재작성 단계로 넘깁니다."""
-    import difflib
-    normal = lambda value: re.sub(r"[\W_]+", "", value)
+def _said(payload, history=None):
+    """이 장소와 최근 대화에서 실제로 표시된 인물 대사를 (화자, 글) 목록으로 모읍니다."""
     said = [(row.get("speaker"), row.get("text")) for row in (payload or {}).get("place_events") or []
             if isinstance(row, dict)]
     rows = history if isinstance(history, list) else (payload or {}).get("recent_conversation") or []
     said += [(row.get("speaker"), row.get("content")) for row in rows
              if isinstance(row, dict) and row.get("role") == "assistant"]
-    for block in blocks:
-        if block.get("kind") != "speech":
+    return said
+
+
+def _echo(block, said):
+    """대사 블록이 같은 인물의 최근 대사와 거의 같으면 그 옛 대사를, 아니면 None을 돌려줍니다."""
+    import difflib
+    normal = lambda value: re.sub(r"[\W_]+", "", value)
+    if block.get("kind") != "speech":
+        return None
+    new = normal(block["text"])
+    for speaker, text in said:
+        if speaker != block.get("speaker") or not isinstance(text, str) or not new:
             continue
-        new = normal(block["text"])
-        for speaker, text in said:
-            if speaker != block.get("speaker") or not isinstance(text, str) or not new:
-                continue
-            if difflib.SequenceMatcher(None, new, normal(text)).ratio() >= 0.85:
-                raise _rejected_response("repeated_speech",
-                    "직전에 한 자기 대사를 거의 그대로 되풀이했습니다. 상대의 이번 말·행동에 맞춰 앞의 반응에서 나아간 새 대사로 답하세요.")
+        if difflib.SequenceMatcher(None, new, normal(text)).ratio() >= 0.85:
+            return text
+    return None
+
+
+def _reject_repeat(blocks, payload, history=None):
+    """첫 초안이 같은 인물의 최근 대사를 거의 그대로 되풀이하면 재작성 단계로 넘깁니다."""
+    said = _said(payload, history)
+    for block in blocks:
+        old = _echo(block, said)
+        if old:
+            # 어떤 문장을 피해야 하는지 알려야 재작성이 같은 대사로 돌아가지 않습니다.
+            raise _rejected_response("repeated_speech",
+                "직전에 한 자기 대사 「" + old.strip() + "」를 거의 그대로 되풀이했습니다. "
+                "이 문장을 다시 쓰지 말고, 상대의 이번 말·행동에 맞춰 앞의 반응에서 나아간 새 대사로 답하세요.")
+
+
+def _drop_repeat(blocks, payload, history=None):
+    """재작성 뒤에도 되풀이한 대사가 남으면 그 대사만 뺍니다. 남는 블록이 없으면 그대로 둡니다."""
+    said = _said(payload, history)
+    kept = [block for block in blocks if not _echo(block, said)]
+    return kept or blocks
 
 
 def _repeated(error):
@@ -858,6 +881,8 @@ def _generate_public(messages, payload, speaker, *, engine_result=None, cancel_e
                 stages.append(generated)
                 try:
                     blocks, report = inspect(generated)
+                    if _repeated(error):
+                        blocks = _drop_repeat(blocks, payload)
                 except (ValueError, TypeError) as error:
                     fallback = _protected_answer_fallback(payload, protected, engine_result)
                     if fallback is None:
@@ -1105,6 +1130,8 @@ def _generate_npc_conversation(payload, history, speaker, *, engine_result=None,
                 sample=_repeated(error))
             try:
                 _, blocks, report = _inspect_npc_conversation(generated, payload, engine_result, envelope=False)
+                if _repeated(error):
+                    blocks = _drop_repeat(blocks, payload, history)
             except (ValueError, TypeError) as error:
                 _raise_if_cancelled(cancel_event, inherited_events=_output_stream_cancel_events.get())
                 fallback = _protected_answer_fallback(payload, _protected_answer_contract(payload, engine_result),
@@ -1517,6 +1544,11 @@ def _gm_information_sources(payload, *, source_answer=False):
     return sources
 
 
+def _flat(text):
+    """문장 사이 공백·줄바꿈 차이만 없앤 비교용 문자열입니다. 글자는 그대로 둡니다."""
+    return " ".join(text.split())
+
+
 def _gm_evidence_selection(raw, sources):
     """존재하는 출처의 완전한 문장 span만 승인하며 새 문장을 보완하지 않습니다."""
     from response_guard import unique_json_keys
@@ -1539,7 +1571,7 @@ def _gm_evidence_selection(raw, sources):
                     for last in source["spans"]:
                         if (first["start"] <= last["start"] and first["section"] == last["section"]
                                 and first["paragraph"] == last["paragraph"]
-                                and source["text"][first["start"]:last["end"]] == quote):
+                                and _flat(source["text"][first["start"]:last["end"]]) == _flat(quote)):
                             match = (first["start"], last["end"], first["section"])
                             break
                     if match:
