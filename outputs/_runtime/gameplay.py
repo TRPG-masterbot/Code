@@ -2066,7 +2066,10 @@ class PlaySession:
         self._auto_meet_target()
 
     def _auto_meet_target(self):
-        """목적지에서 현재 안내 대상과 첫 만남만 연결합니다. 수락·지급은 하지 않습니다."""
+        """목적지에서 현재 안내 대상과 첫 만남만 연결합니다. 수락·지급은 하지 않습니다.
+        방 데이터에 "meet_on_arrival": false가 있으면 연결하지 않고, 등장 문장 뒤 플레이어가 말을 걸게 둡니다."""
+        if self.content.rooms[self.engine.s.room].get("meet_on_arrival") is False:
+            return
         if self._travel_transit or self._travel_blocked() or any(row.get("kind") in {"check", "damage", "trap", "combat", "end"}
                 for row in (self.last_result or {}).get("public_event_records", [])):
             return
@@ -2160,7 +2163,7 @@ class PlaySession:
                 continue
             approach = self._approach(card)
             people.append({"card_id": card["id"], "name": self._person_label(card), "label": self._person_label(card),
-                "presence": self._person_label(card) + ("이" if (ord(self._person_label(card)[-1]) - ord("가")) % 28 else "가") + " 이곳에 있다.",
+                "presence": self._presence(card),
                 "approach_action": (approach if approach in available
                                     else "talk:" + card["id"] if "talk:" + card["id"] in available else None),
                 "met": card["id"] in self.engine.s.shown})
@@ -2181,6 +2184,21 @@ class PlaySession:
                 "aftermath": aftermath,
                 "exits": [{"id": choice.id, "destination": self._room_label(choice.id[5:])}
                           for choice in self.choices() if choice.id.startswith("move:")]}
+
+    def _presence(self, card):
+        """이곳에 있는 인물 한 줄. 아직 만나지 않았으면 카드의 등장 문장(presence_text)으로 보여 준다."""
+        text = (card.get("dialogue") or {}).get("presence_text")
+        if text and card["id"] not in self.engine.s.shown:
+            return text
+        label = self._person_label(card)
+        return label + ("이" if (ord(label[-1]) - ord("가")) % 28 else "가") + " 이곳에 있다."
+
+    def _stranger(self, card):
+        """아직 만나지 않은 인물을 부르는 말. 카드에 겉모습(appearance)이 있으면 그것, 없으면 이름(모르면 '낯선 사람')."""
+        look = (card.get("dialogue") or {}).get("appearance")
+        if look and card["id"] not in self.engine.s.shown:
+            return look
+        return self._person_label(card)
 
     def scene_opportunities(self, exclude_card_ids=()):
         context = self.scene_context()
@@ -2420,6 +2438,11 @@ class PlaySession:
                 arrival = room.get("arrival_hook")
                 if isinstance(arrival, str) and arrival.strip():
                     opening_text += "\n\n" + arrival
+                else:
+                    # 먼저 다가오는 인물이 없으면, 이곳에 있는 인물의 등장 문장을 도입 뒤에 붙인다 ('여인이 서 있다')
+                    people = [person["presence"] for person in self.scene_context()["people"] if person["presence"]]
+                    if people:
+                        opening_text += "\n\n" + "\n\n".join(people)
         opening_inserted = False
         if movement_scene and not self.engine.s.combat and not quiet_transit:
             room = self.content.rooms[self.engine.s.room]
@@ -3034,10 +3057,6 @@ class PlaySession:
                      or self.content.choices[key(view)].get("interaction") or key(view) in opened
                      or ((key(view) in talkers or self.carried(self.content.choices[key(view)].get("requires")))
                          and not person(view))]
-            # 이미 말을 주고받는 중인 상대에게 '대화를 이어간다'는 띄우지 않는다 (누르면 인사부터 다시 함). 채팅으로 이어 가면 된다
-            current = self.npc_cards().get(self.npc, {}).get("id")
-            views = [view for view in views if not (current and view.id == "talk:" + current
-                                                    and view.label.endswith("대화를 이어간다"))]
             # 'OO를 찾아간다'(이동+말 걸기)는 같은 장소로 가는 이동이 보이면 겹치므로 뺀다
             moves = {view.id[5:] for view in views if view.id.startswith("move:")}
             views = [view for view in views if not (view.id.startswith("meet:")
@@ -3159,9 +3178,10 @@ class PlaySession:
                     views.append(ChoiceView("travel:" + place, info["name"] + "으로 이동한다", [], ""))
         # 최초 만남의 일회성 선택지가 끝나도 같은 장소의 인물에게 다시 말을 걸 수 있습니다.
         arrived = chapter_arrived_npcs(self.engine)
+        # 지금 대화 상대는 빼고 만든다 (누르면 인사부터 다시 함. 대화는 채팅으로 이어 가면 된다)
         for name, card in self.npc_cards().items():
             approach = self._approach(card)
-            if (self._person_present(card) and (card["id"] in self.engine.s.shown or card["id"] in arrived)
+            if (name != self.npc and self._person_present(card) and (card["id"] in self.engine.s.shown or card["id"] in arrived)
                     and self.engine.eligible(card["id"]) and self.engine.npc_can_talk(card["id"])
                     and approach not in ids):
                 exchanged = any(row.get("role") == "assistant" and row.get("conversation_milestone") is True
@@ -3196,8 +3216,9 @@ class PlaySession:
                         and view.id != self._approach(card)):
                     continue
                 approach = next((card for card in self.npc_cards().values()
-                    if view.id == self._approach(card) and card["id"] not in self._known_npcs()), None)
-                label = (self._person_label(approach) + "에게 말을 건다" if approach else
+                    if view.id == self._approach(card) and (card["id"] not in self._known_npcs()
+                        or card["id"] not in self.engine.s.shown and self._stranger(card) != self._person_label(card))), None)
+                label = (self._stranger(approach) + "에게 말을 건다" if approach else
                          "이동: " + self._room_label(view.id[5:]) if view.id.startswith("move:") else self._public_text(view.label, executable_label=True))
                 if label is not None:
                     copied = deepcopy(view)
@@ -3550,6 +3571,11 @@ class PlaySession:
                                engine_delta=delta)
         if not outcome.get("error") and not outcome.get("generated"):
             self.last_status = "행동 결과를 게임 상태에 반영했습니다."
+        # 인물에게 다가가 인사를 주고받으면, 다음 내 차례부터 그 사람을 상대하는 행동이 열린다 (예: 메라의 노래 듣기)
+        greeted = next((name for name, card in self.npc_cards().items()
+                        if self._approach(card) == pending.get("choice")), None)
+        if greeted and not outcome.get("error"):
+            self._notice_person(greeted)
         if pending.get("choice", "").startswith("npc:attack:") and self.engine.s.combat:
             unarmed = next((choice.id for choice in self.choices() if choice.id.startswith("cmb:unarmed:")), None)
             if unarmed:

@@ -75,8 +75,8 @@
       "sha256": "ab1274ec923e590d84c96715cf1196b3ca2aa7196c7c92ea675bfe590f28d029"
     },
     "game/data/scene1.json": {
-      "bytes": 40446,
-      "sha256": "3c75e1a077e7477655e06c59edefb7a43733caea45251c29e1ea15c57962aa6d"
+      "bytes": 40261,
+      "sha256": "b89c7afc254d8a1c6ac50e4390d511ac128ded1d4d4a44b05de1abb73e87685a"
     },
     "game/data/scene2.json": {
       "bytes": 20535,
@@ -115,8 +115,8 @@
       "sha256": "3aaf17d55a32cba24f09e2ecca2b63e443e8a5b6b318b6bcd147bbba73801634"
     },
     "gameplay.py": {
-      "bytes": 352092,
-      "sha256": "0046b4fb29f6933b95f94246a66a1919305ad7061164b52396c77fd4ad006cfb"
+      "bytes": 353696,
+      "sha256": "64897109048676fa9947d2692a78c18e51e64917658ec3b35afaa3705f86ed0a"
     },
     "gemini_backend.py": {
       "bytes": 6865,

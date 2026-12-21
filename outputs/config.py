@@ -7,7 +7,7 @@ import importlib
 OUTPUT_VERSION = "output-web-r21-main-test-20261218"
 BASELINE_VERSION = "output-structural-fixes-20261207"
 LAST_MODIFIED_KST = "2026-12-18 09:58"
-RUNTIME_MANIFEST_SHA256 = "9505d85e7cb05d9d623b366c9fa39bc11cb6c3e560891877dbc184335c75d10b"
+RUNTIME_MANIFEST_SHA256 = "06ec2118dbf9c9a984d43e9f55db117aa80b12b0d6ae795cf20bf3a3d8fa2831"
 
 # 팀 공통 코드에 없는 출력 설정입니다. 새 모델을 설치하거나 GPU를 변경하지 않습니다.
 DEFAULTS = {
