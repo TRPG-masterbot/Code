@@ -206,6 +206,8 @@ def replay(api, name, note="", path=None, only=None):    # 녹화 세트 전체 
     if only:                        # 번호 몇 개만 다시 생성 (예: only=[18, 19])
         rows = [row for row in rows if row["id"] in set(only)]
     if not rows:
+        if only:
+            print(f"고른 번호 {list(only)}가 지금 녹화에 없어요 (녹화는 {len(load(path))}개). 녹화 확인 셀에서 번호를 보고 고르세요")
         return None, None
     names = people(rows)
     table = []
