@@ -2,6 +2,7 @@
 # 순서: attach(api) → 웹 게임을 평소처럼 플레이 → 녹화 파일 생김 → replay(api, "이름")으로 설정마다 비교
 # 출력 코드(outputs/)는 고치지 않는다. 팀 API의 두 함수를 감싸서 입력을 저장만 한다.
 import os
+import re
 import json
 import time
 from collections import Counter
@@ -146,6 +147,7 @@ def check(row, result, names):      # 결과 하나 자동 검사 → 지표 dic
     guard = result.get("response_guard") or {}
     codes = [issue.get("code") for issue in guard.get("warnings", []) if isinstance(issue, dict)]
     others = sorted(name for name in names if name in text and name not in given)
+    codes2 = sorted(set(re.findall(r"[A-Za-z]+_[A-Za-z0-9_]+", text)))    # 서술에 새어 나온 내부 ID (armor_corner 등)
     return {"출처": result.get("response_origin"),
             "모델 생성": bool(result.get("model_generated")),
             "호출 수": result.get("actual_model_calls") or len(stages),
@@ -155,6 +157,7 @@ def check(row, result, names):      # 결과 하나 자동 검사 → 지표 dic
             "경고": ",".join(code for code in codes if code),
             "말투 경고": "speech_register" in codes,
             "입력에 없는 인물": ",".join(others),
+            "영문 ID": ",".join(codes2),
             "글자 수": len(text),
             "초": result.get("seconds") or 0}
 
@@ -186,6 +189,7 @@ def replay(api, name, note="", path=None):    # 녹화 세트 전체 다시 생�
             item["걸린 초"] = wall
         item["출력"] = result.get("text", "")
         item["녹화 때 출력"] = (row.get("live") or {}).get("text", "")
+        item["녹화와 같음"] = item["출력"] == item["녹화 때 출력"]     # 같은 입력인데 다르면 결과가 흔들림 (비교 실험 잡음)
         item["사람: 사실 틀림"] = ""        # 아래 세 칸은 사람이 0/1로 채움 (자동 검사가 못 보는 것)
         item["사람: 맞장구"] = ""
         item["사람: 어색함"] = ""
@@ -202,6 +206,8 @@ def replay(api, name, note="", path=None):    # 녹화 세트 전체 다시 생�
             "잘림 위험": int(done["잘림 위험"].sum()) if len(done) else 0,
             "말투 경고": int(done["말투 경고"].sum()) if len(done) else 0,
             "입력에 없는 인물": int((done["입력에 없는 인물"] != "").sum()) if len(done) else 0,
+            "영문 ID": int((done["영문 ID"] != "").sum()) if len(done) else 0,
+            "녹화와 같음": int(done["녹화와 같음"].sum()) if len(done) else 0,
             "입력 토큰 최대": int(done["입력 토큰"].max()) if len(done) else 0,
             "입력 토큰 평균": round(float(done["입력 토큰"].mean()), 1) if len(done) else 0,
             "케이스당 초": round(sec, 2),
@@ -210,7 +216,7 @@ def replay(api, name, note="", path=None):    # 녹화 세트 전체 다시 생�
 
     print(f"[서술 평가] {name}: 케이스 {line['케이스']} · 오류 {line['오류']} · 모델 생성 {line['모델 생성']}")
     print(f"  고쳐 쓰기 {line['고쳐 쓰기']} · 잘림 위험 {line['잘림 위험']} · 말투 경고 {line['말투 경고']} · "
-          f"입력에 없는 인물 {line['입력에 없는 인물']}")
+          f"입력에 없는 인물 {line['입력에 없는 인물']} · 영문 ID {line['영문 ID']} · 녹화와 같음 {line['녹화와 같음']}")
     print(f"  입력 토큰 평균 {line['입력 토큰 평균']} / 최대 {line['입력 토큰 최대']} · 케이스당 {sec:.2f}초")
     print("  출처:", dict(origins))
 
