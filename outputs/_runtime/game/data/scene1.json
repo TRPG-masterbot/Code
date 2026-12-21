@@ -186,6 +186,18 @@
             "type": "supplement",
             "ref": "scn-g-halvik-house의 조건부 문장 '할빅은 일행의 시선이 서재로 가면 말을 돌린다'를 그 조건이 일어났을 때 보여 줌"
           }
+        },
+        {
+          "effects": [
+            {
+              "var": "seen_study",
+              "value": true
+            }
+          ],
+          "source": {
+            "type": "supplement",
+            "ref": "서재 서랍을 본 뒤에 할빅에게 열쇠를 청하는 순서 (hh_ask_key)"
+          }
         }
       ],
       "look_text": "촌장 집 안쪽의 서재다. 서재의 물건을 살펴보거나 바깥 방으로 돌아갈 수 있다."
@@ -516,6 +528,10 @@
       "effects": [
         {
           "say": "실종자 이야기를 꺼내자 할빅은 먼저 말을 꺼내지 않다가, 마지못해 그런 일이 있었다고 인정한다."
+        },
+        {
+          "var": "asked_halvik_missing",
+          "value": true
         }
       ],
       "source": {
@@ -529,7 +545,14 @@
       "label": "종소리에 대해 묻고 할빅의 표정을 살핀다",
       "once": true,
       "requires": {
-        "shown": "scn-s1-npc-halvik"
+        "all": [
+          {
+            "shown": "scn-s1-npc-halvik"
+          },
+          {
+            "var": "asked_halvik_missing"
+          }
+        ]
       },
       "before": [
         {
@@ -548,11 +571,19 @@
         },
         {
           "say": "'바람 소리'라는 대답은 거짓말이다. 할빅은 종소리에 대해 무언가를 숨기고 있다."
+        },
+        {
+          "var": "asked_halvik_bell",
+          "value": true
         }
       ],
       "failure": [
         {
           "say": "할빅의 대답에서 이상한 점을 찾지 못했다."
+        },
+        {
+          "var": "asked_halvik_bell",
+          "value": true
         }
       ],
       "source": {
@@ -583,7 +614,14 @@
       "actor": "cls:rogue",
       "once": true,
       "requires": {
-        "shown": "scn-s1-npc-halvik"
+        "all": [
+          {
+            "shown": "scn-s1-npc-halvik"
+          },
+          {
+            "var": "asked_halvik_bell"
+          }
+        ]
       },
       "effects": [
         {
@@ -606,7 +644,14 @@
       "actor": "not_cls:rogue",
       "once": true,
       "requires": {
-        "shown": "scn-s1-npc-halvik"
+        "all": [
+          {
+            "shown": "scn-s1-npc-halvik"
+          },
+          {
+            "var": "asked_halvik_bell"
+          }
+        ]
       },
       "check": {
         "options": [
@@ -685,6 +730,9 @@
             "not": {
               "flag": "opened_chest"
             }
+          },
+          {
+            "var": "seen_study"
           }
         ]
       },
