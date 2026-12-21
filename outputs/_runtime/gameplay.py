@@ -1271,7 +1271,16 @@ class PlaySession:
         if improvised:
             goal = ("플레이어가 선택지에 없는 행동(improvised_action)을 시도했다. 그 시도와 결과를 GM 서술(narration) 블록으로 먼저 짧게 쓰고, 이어서 현재 NPC가 있으면 그 반응 대사를 쓴다. "
                     "소지품·돈·HP·위치·의뢰·판정 기록은 바뀌지 않으므로 획득·지급·부상·사망·이동이 일어났다고 말하지 않는다. "
-                    "NPC는 죽거나 쓰러지지 않고 성격대로 반응한다(거절, 경계, 분노, 말리기 등). 보수·선금은 의뢰 기록에 있는 금액만 말한다.")
+                    "NPC는 죽거나 쓰러지지 않고 성격대로 반응한다(거절, 경계, 분노, 말리기 등). 보수·선금은 의뢰 기록에 있는 금액만 말한다. "
+                    "GM 서술은 GM의 평서문(~한다)으로 쓰고, NPC의 말투나 대사를 서술 안에 옮겨 적지 않는다. 자료에 없는 무기·갑옷·장비를 지어내지 않는다. "
+                    "NPC의 반응 대사는 마을 사정이나 부탁 설명으로 돌아가지 않고 이번 행동에 대한 반응만 말한다.")
+            attacks = getattr(self, "_attacks", 0)
+            if attacks == 1:
+                goal += " 플레이어가 이 NPC를 처음 공격했다. NPC는 크게 경계하며 한 번 더 그러면 내쫓겠다고 경고한다."
+            elif attacks >= 2:
+                # 내쫓기는 엔진이 이번 응답 직후 실제로 이동시키므로 이동을 서술해도 됩니다.
+                goal += (" 플레이어가 이 NPC를 거듭 공격했다. NPC는 대화를 끊고 플레이어를 이 장소에서 내쫓는다. "
+                         "서술로 밀려나는 모습을, 대사로 당장 나가라는 말을 쓴다. 이 내쫓김은 엔진이 실제로 실행한다.")
         return {"stage": stage, "title": title, "summary": summary, "next_step": summary,
                 "improvised_action": improvised or "",
                 "player_story_actions": deepcopy(state.vars.get("story_actions", [])[-6:]),
@@ -1810,10 +1819,8 @@ class PlaySession:
                     and self._can_address(self.content.cards[block["speaker_id"]])):
                 completed.add(block["speaker_id"])
         self.engine.s.vars["campaign_dialogues"] = sorted(completed)
-        if counts and default_npc == "할빅" and self.turn_needs_information:
-            # 첫 고정 인사와 달리, 현재 상대에게 실제 정보 답변을 들은 경우입니다.
-            # 의뢰의 수락/선금과는 분리하여 도움을 받을 시설만 소개합니다.
-            self.engine.s.vars["halvik_briefing_completed"] = True
+        # 할빅의 '설명 끝남'은 부탁 공개·의뢰 수락 같은 엔진 확정 행동으로만 기록합니다.
+        # 자유 대화의 정보 답변(공격·돈 요구 등 엉뚱한 턴 포함)으로는 시설 안내를 붙이지 않습니다.
         if counts:
             self._publish_next_introduction(default_npc)
         self._update_discovery()
@@ -2754,7 +2761,12 @@ class PlaySession:
             self.messages.append({"role": "assistant", "kind": "narration", "speaker": "",
                                   "content": text, "response_origin": "confirmed_movement"})
             # 이 장소에 도착한 화면 위치. '대화를 이어간다'가 이 장소에서 일어난 일만 보게 합니다.
-            self.engine.s.vars["arrival"] = {"room": self.engine.s.room, "index": len(self.messages) - 1}
+            previous = (self.engine.s.vars.get("arrival") or {}).get("room")
+            self.engine.s.vars["arrival"] = {"room": self.engine.s.room, "index": len(self.messages) - 1, "from": previous}
+            # 내쫓은 인물의 대화 거부는 플레이어가 이동할 때마다 한 칸씩 풀립니다.
+            for record in self.engine.s.vars.get("npcs", {}).values():
+                if record.get("refusing"):
+                    record["refusing"] -= 1
             record_displayed_room_entry_observations(self.engine,
                 (self.last_result or {}).get("public_event_records", []), choice_id=choice_id,
                 displayed_says=displayed_entry_says, message_index=len(self.messages) - 1, displayed_text=text)
@@ -4148,7 +4160,7 @@ class PlaySession:
                   for row in native_conversation_history(self.histories.get(self.npc, []))[-2:]]
         system = (
             '플레이어의 현재 발언을 분류한다. JSON으로 반환한다: '
-            '{"kind":"social|listen|accept|decline|farewell|knowledge|state|action|look|rule|clarify","needs_information":false,"fact_scope":"world|state|services|requirements|conversation","state_topics":[]}. '
+            '{"kind":"social|listen|accept|decline|farewell|knowledge|state|action|look|rule|clarify","needs_information":false,"fact_scope":"world|state|services|requirements|conversation","state_topics":[],"hostile":false}. '
             'social=일상 대화, decline=거절, farewell=작별, knowledge=설정·사건 질문, '
             'listen=현재 상대의 이야기나 부탁 설명을 들어보겠다는 응답, accept=현재 상대가 부탁한 일을 맡겠다는 약속, '
             'state=실제 상태 확인, action=행동 실행, '
@@ -4157,7 +4169,8 @@ class PlaySession:
             'fact_scope는 답에 필요한 사실의 종류다: services=현재 가게·시설의 제공 서비스/판매/가격, '
             'requirements=행동에 필요한 장비·자원·능력치의 선행조건, state=자기 소지품/수치, '
             'world=인물·사건·장소·의뢰 내용·조사 대상·위험 설명, conversation=사실 확인 없는 잡담. '
-            'state_topics는 직접 확인하는 엔진 상태 범위다: money, items, hp, rest, resources. 해당 없으면 빈 배열이다.\n'
+            'state_topics는 직접 확인하는 엔진 상태 범위다: money, items, hp, rest, resources. 해당 없으면 빈 배열이다. '
+            'hostile은 플레이어가 현재 NPC에게 실제로 폭력을 가하는 행동(때리기·공격·무기 휘두르기 등)이면 true, 말로만 위협하거나 다른 대상이면 false다.\n'
             + '현재 NPC: ' + self.npc + '\n이전 대화: ' + json.dumps(recent, ensure_ascii=False))
         if not self.api:
             return "TALK", {"route": "TALK", "no_model": True, "model_calls": 0,
@@ -4166,7 +4179,7 @@ class PlaySession:
         classification_started = time.perf_counter()
         raw = ("" if action_input else self.api["generate_answer"](
             [{"role": "system", "content": system}, {"role": "user", "content": message}],
-            max_new_tokens=64, sample=False).strip())
+            max_new_tokens=96, sample=False).strip())
         classification_seconds = time.perf_counter() - classification_started
 
         def read_object(value):
@@ -4375,6 +4388,7 @@ class PlaySession:
             "blocked_action": blocked_action,
             "navigation_resolution": navigation_resolution,
             "request_imperative": request_imperative,
+            "hostile": bool(self.npc) and classified.get("hostile") is True,
             "input_uncertain": uncertain,
             "model_calls": int(not action_input) + mapper_calls,
             "classification_calls": int(not action_input), "mapper_calls": mapper_calls,
@@ -4429,6 +4443,8 @@ class PlaySession:
         addressed = self._addressed_person(message)
         if addressed and not self._can_address(addressed[1]):
             text = "지금 이곳에서는 그 상대와 대화할 수 없습니다. 발견한 장소와 이동 경로를 확인해 주세요."
+            if self._refusing(addressed[1]):
+                text = self._refusal_text(addressed[1])
             self.messages.append({"role": "assistant", "content": text, "speaker": "", "kind": "narration"})
             self.last_status = "현재 장소의 대화 가능 여부를 확인했습니다."
             route_debug = {"kind": "locality_guard", "intent": "address", "model_calls": 0,
@@ -4558,6 +4574,12 @@ class PlaySession:
             return
         if route == "TALK" and not self.npc and not self.scene_focus_explicit:
             people = self.visible_people()
+            refusing = [card for card in self.npc_cards().values() if self._refusing(card)]
+            if refusing and not people:
+                self._controller_message(self._refusal_text(refusing[0]), origin="npc_refusing",
+                                         payload={"card_id": refusing[0]["id"]})
+                self.refresh_suggestions()
+                return
             if len(people) == 1:
                 # 한 사람이 눈앞에 있으면 대화 선택 상자를 요구하지 않고 실제 만남부터 기록합니다.
                 self.talk_to(people[0]["name"])
@@ -4585,10 +4607,50 @@ class PlaySession:
         del record[:-12]
         route_debug.update(improvised=True, _turn_started=started)
         self._improvising = message
+        self._attacks = self._count_attack() if route_debug.get("hostile") else 0
         try:
             self._generate_dialogue(message, "TALK", route_debug)
         finally:
             self._improvising = None
+        if self._attacks >= 2:
+            self._expel()
+        self._attacks = 0
+
+    def _count_attack(self):
+        """현재 NPC에 대한 공격 횟수를 엔진의 인물 기록(vars['npcs'])에 쌓고 돌려줍니다."""
+        card = self.npc_cards().get(self.npc)
+        if not card:
+            return 0
+        record = self.engine.s.vars.setdefault("npcs", {}).setdefault(card["id"], {})
+        record["attacks"] = record.get("attacks", 0) + 1
+        record["attitude"] = "hostile"
+        return record["attacks"]
+
+    def _refusing(self, card):
+        """이 장소에 있지만 내쫓은 뒤 아직 대화를 거부하는 인물인지 확인합니다."""
+        record = self.engine.s.vars.get("npcs", {}).get(card["id"], {})
+        return bool(self._person_present(card) and record.get("refusing"))
+
+    def _refusal_text(self, card):
+        """대화를 거부하는 인물에게 말을 걸었을 때 보여 줄 GM 서술입니다."""
+        return josa(npc_name(card), "은") + " 당신을 외면한 채 대꾸하지 않는다. 다른 곳에 다녀온 뒤 다시 찾아가 보자."
+
+    def _expel(self):
+        """거듭 공격당한 NPC가 플레이어를 내쫓습니다. 들어온 곳으로 내보내고, 두 번 이동할 때까지 대화를 거부합니다.
+        의뢰·선금·소지품은 그대로 둡니다."""
+        card = self.npc_cards().get(self.npc)
+        if not card:
+            return
+        record = self.engine.s.vars.setdefault("npcs", {}).setdefault(card["id"], {})
+        moves = [choice.id for choice in self.choices() if choice.id.startswith("move:")]
+        back = "move:" + str((self.engine.s.vars.get("arrival") or {}).get("from"))
+        target = back if back in moves else (moves[0] if moves else None)
+        self.npc = ""
+        if target:
+            self.propose(target, direct=True)
+        # 이동한 뒤에 걸어야 방금의 내쫓김 이동이 거부 횟수에서 빠지지 않습니다.
+        record["refusing"] = 2
+        record["attacks"] = 1   # 다시 대화가 열려도 한 번 더 공격하면 바로 내쫓습니다.
 
     def resting(self, route_debug):
         """쉬겠다는 입력에 지금 가능한 휴식 선택지나 쉴 수 없는 이유를 엔진 기준으로 답합니다."""

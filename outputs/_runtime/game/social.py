@@ -33,7 +33,9 @@ class SocialMixin:
         value.update(deepcopy(self.s.vars.get("npcs", {}).get(card_id, {})))
         value["alive"] = value["status"] != "dead"
         active = bool(self.s.combat and self.c.encounters[self.s.combat["enc"]].get("npc_card_id") == card_id)
-        value["can_talk"] = card.get("kind") == "npc" and bool(name) and value["status"] == "alive" and not active
+        # 거듭 공격당해 플레이어를 내쫓은 인물은 거부 횟수(refusing)가 남은 동안 대화하지 않습니다.
+        value["can_talk"] = (card.get("kind") == "npc" and bool(name) and value["status"] == "alive" and not active
+                             and not value.get("refusing"))
         value["combat_supported"] = bool(spec)
         return value
 

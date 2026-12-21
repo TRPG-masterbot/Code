@@ -356,6 +356,12 @@ def _reject_repeat(blocks, payload, history=None):
                     "직전에 한 자기 대사를 거의 그대로 되풀이했습니다. 상대의 이번 말·행동에 맞춰 앞의 반응에서 나아간 새 대사로 답하세요.")
 
 
+def _repeated(error):
+    """검사 실패 이유가 직전 대사 반복인지 확인합니다. 이때만 재작성에서 샘플링을 켭니다."""
+    report = _validation_failure_report(error)
+    return any(row.get("code") == "repeated_speech" for row in report.get("issues", []))
+
+
 def parse_response_blocks(raw, payload, engine_result=None):
     """모델의 블록 JSON을 확인하고 표시 이름은 엔진 목록에서만 연결합니다."""
     try:
@@ -842,7 +848,8 @@ def _generate_public(messages, payload, speaker, *, engine_result=None, cancel_e
                 # 실패한 초안은 진단에만 남기고, 실제 질문을 마지막 발언으로 유지합니다.
                 requested, repair_budget = _format_repair_messages(messages, error)
                 generated["validation"]["repair_prompt_budget"] = deepcopy(repair_budget)
-                generated = run_generation(requested, max_new_tokens=limit, sample=False,
+                # 온도 0에서는 같은 대사가 다시 나오므로, 반복 때문에 다시 쓸 때만 샘플링합니다.
+                generated = run_generation(requested, max_new_tokens=limit, sample=_repeated(error),
                     on_text=None, cancel_event=cancel_event,
                     response_format=response_format)
                 generated["stage"] = "format_repair"
@@ -1052,7 +1059,7 @@ def _generate_npc_conversation(payload, history, speaker, *, engine_result=None,
         "meaning_review": {"verdict": "not_performed", "issues": [], "model_assisted": False,
             "scope": "conversation_reference_selection_and_format_only", "draft_format_error": None}}
 
-    def request(stage, sent, provided, schema, *, repair=False):
+    def request(stage, sent, provided, schema, *, repair=False, sample=False):
         nonlocal requested, actual_sources
         if len(trace["request_trace"]) >= 2:
             raise OutputFormatError("자동 대화 요청 한도에 도달했습니다.")
@@ -1063,7 +1070,7 @@ def _generate_npc_conversation(payload, history, speaker, *, engine_result=None,
         trace["request_trace"].append(row)
         options = {"on_text": None, "cancel_event": cancel_event, "response_format": schema}
         if repair:
-            options["sample"] = False
+            options["sample"] = sample
         generated = run_generation(sent, **options)
         generated["stage"] = stage
         generated["messages"] = deepcopy(sent)
@@ -1094,7 +1101,8 @@ def _generate_npc_conversation(payload, history, speaker, *, engine_result=None,
             repair, repair_budget = _format_repair_messages(messages, error)
             first["validation"]["repair_prompt_budget"] = deepcopy(repair_budget)
             trace["response_origin"] = "model_conversation_format_repair"
-            generated = request("format_repair", repair, sources, response_blocks_schema(payload), repair=True)
+            generated = request("format_repair", repair, sources, response_blocks_schema(payload), repair=True,
+                sample=_repeated(error))
             try:
                 _, blocks, report = _inspect_npc_conversation(generated, payload, engine_result, envelope=False)
             except (ValueError, TypeError) as error:

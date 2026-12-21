@@ -517,6 +517,7 @@
       "id": "hh_ask_missing",
       "room": "halvik_house",
       "label": "할빅에게 실종자에 대해 묻는다",
+      "target_npc": "할빅",
       "once": true,
       "requires": {
         "shown": "scn-s1-npc-halvik"
@@ -539,6 +540,7 @@
       "id": "hh_ask_bell",
       "room": "halvik_house",
       "label": "종소리에 대해 묻고 할빅의 표정을 살핀다",
+      "target_npc": "할빅",
       "once": true,
       "requires": {
         "all": [
@@ -711,6 +713,7 @@
       "id": "hh_ask_key",
       "room": "halvik_house",
       "label": "할빅에게 서재 서랍 열쇠를 달라고 한다",
+      "target_npc": "할빅",
       "once": true,
       "requires": {
         "all": [
@@ -1212,6 +1215,7 @@
       "id": "hh_report_findings",
       "room": "halvik_house",
       "label": "우물 아래에서 조사한 내용을 할빅에게 보고한다",
+      "target_npc": "할빅",
       "once": true,
       "requires": {
         "all": [
