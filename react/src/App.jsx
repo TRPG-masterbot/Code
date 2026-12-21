@@ -211,6 +211,18 @@ export default function App() {
   }
 
   /* ---------------------------------------------------------------- 결과 그리기 */
+  // 한 행동에 나온 판정을 차례로 굴린다 (함정 구원 → 근력 판정처럼). 마지막 판정이 멈추면 끝나는 Promise.
+  // 앞의 판정은 결과를 보여 준 뒤 다음으로: 전투 중엔 잠깐(0.5초)만, 판정 틀은 결과가 사라지거나 화면을 누르면
+  async function rollAll(checks, fight) {
+    for (let i = 0; i < checks.length; i++) {
+      await diceRef.current.show(checks[i], fight);
+      const last = i === checks.length - 1;
+      if (last) break;
+      if (fight) await new Promise(done => setTimeout(done, 500));
+      else await diceRef.current.gone();
+    }
+  }
+
   // 서버 응답 하나를 화면에 반영: 플레이어 행동 → (주사위가 있으면 굴림) → 결과 글·대화 창·상태창·선택지 → 결과 창 판단
   // 주사위가 있으면 결과(기록창 글, HP, 선택지)는 주사위가 멈춘 뒤에 보인다 — 미리 들키지 않게.
   // label = 기록창 맨 위에 보일 플레이어 행동. 결과가 다 보인 순간 끝나는 Promise를 돌려준다
@@ -265,7 +277,7 @@ export default function App() {
       const fight = !!((prev && prev.combat) || (r.state && r.state.combat));   // 전투 중엔 작고 짧게 (턴마다 굴리니까)
       // 장면이 바뀌거나 끝나는 판정이면 결과를 본 뒤(사라지거나 한 번 더 누른 뒤)에 챕터·결말·게임 오버 화면을 띄운다
       const big = !!(prev && r.state && (r.state.scene > prev.scene || r.state.ended));
-      return diceRef.current.show(checks[checks.length - 1], fight)
+      return rollAll(checks, fight)
         .then(() => big ? diceRef.current.gone() : null)
         .then(() => { reveal(); hits(fight ? 200 : 500); });
     }
