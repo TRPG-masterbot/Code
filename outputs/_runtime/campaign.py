@@ -1594,14 +1594,9 @@ class CampaignProgressionMixin:
         dc = 12 if self.s.vars.get("gears_serviced") else 15
         ok, check = self.roll_check(self.hero, {"ability": "str", "skill": "athletics", "dc": dc})
         events.append(check)
-        # Animated Armor의 STR 14(+2), 원본 몬스터 자료의 해당 수정치만 사용합니다.
-        modifier = self.c.monsters["animated_armor"]["saves"]["str"]
-        rolled, rolls = self.dice.d20()
-        ally_ok = rolled + modifier >= dc
-        events.append(Event("check", f"갑옷의 기어 판정: d20 {rolled} {modifier:+d} = {rolled + modifier} vs DC {dc} → {'성공' if ally_ok else '실패'}",
-                            {"actor": "campaign_armor_ally", "roll": rolled, "rolls": rolls,
-                             "mod": modifier, "total": rolled + modifier, "dc": dc, "success": ally_ok, "source_card": "scn-q7-payoff-armor"}))
-        if not (ok and ally_ok):
+        # 시나리오 scn-q7-payoff-armor: 의식에 성공한 갑옷은 "수문 기어 하나를 혼자 돌릴 수 있다" → 갑옷 쪽은 판정 없이 성공
+        events.append(Event("say", "갑옷이 건너편 기어를 붙잡고 혼자 돌린다.", {"source_card": "scn-q7-payoff-armor"}))
+        if not ok:
             return events + [Event("say", "두 기어가 함께 돌아가지 않아 수문 복구가 시작되지 않았다.")]
         self.s.vars["drain_started_at"] = self.s.minutes
         self.s.vars["drain_active"] = True
