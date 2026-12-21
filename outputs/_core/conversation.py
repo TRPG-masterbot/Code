@@ -791,6 +791,22 @@ def _current_action_context(payload, engine_result):
         "current_observation": _engine_data(observed)}
 
 
+REACTION_KEY = "이번 행동으로 드러난 나의 반응 (3인칭 원문)"
+
+
+def _npc_action_instruction(frame):
+    """상대 행동에 반응하는 NPC 지시: 쓰기 자료에 있는 것(나의 반응·전달·부탁)에 맞는 문장만 붙인다."""
+    parts = ["쓰기 자료의 '나'가 상대에게 지금 직접 말한다. '상대가 실행한 표시문'은 상대가 방금 나에게 한 일이고, "
+             "나는 그 일을 직접 겪은 사람으로서 반응한다."]
+    if REACTION_KEY in frame:
+        parts.append("'나의 반응' 원문은 지금 내가 보이는 태도와 말이다. 그 감정과 말을 내 1인칭 대사로 옮기고, "
+                     "원문에 섞인 게임 진행 설명은 말하지 않는다.")
+    if "이번에 완료된 물품 전달" in frame or "공개된 부탁" in frame:
+        parts.append("완료된 전달과 부탁의 각 참여자 입장에서 반응하고 용도를 설명한다.")
+    parts.append("소개해야 할 안내가 있으면 다음 인물·장소·목적을 자연스럽게 함께 소개한다.")
+    return " ".join(parts)
+
+
 def _npc_action_writing_frame(payload, contract, engine_result, sources):
     """엔진 전체 덤프 대신 현재 화자 입장의 쓰기 자료 한 개를 만듭니다.
 
@@ -838,8 +854,13 @@ def _npc_action_writing_frame(payload, contract, engine_result, sources):
     events = [row for row in current["confirmed_events"] if not transfers or row.get("kind") != "item"]
     if events:
         frame["그 밖의 이번 확정 사건"] = events
-    if sources:
-        frame["이번에 공개한 원문 지식"] = [{"source_id": row["label"], "text": row["text"]} for row in sources]
+    # 내 이름이 나오는 공개 원문은 이번 행동에 대한 나의 반응이다. 일반 지식과 나눠, 남의 일처럼 말하지 않게 한다.
+    mine = [row for row in sources if speaker["name"] and speaker["name"] in row["text"]]
+    others = [row for row in sources if row not in mine]
+    if others:
+        frame["이번에 공개한 원문 지식"] = [{"source_id": row["label"], "text": row["text"]} for row in others]
+    if mine:
+        frame[REACTION_KEY] = [{"source_id": row["label"], "text": row["text"]} for row in mine]
     # 행동 반응도 같은 사실 관계를 읽습니다. 전달 주체는 위 영수증에 한 번만
     # 대응하고, 시간·의뢰의 확정/미확정 경계만 공통 틀에서 가져옵니다.
     facts = _meaning_preservation_context(payload, contract, sources, engine_result)
@@ -863,8 +884,7 @@ def _build_current_action_messages(payload, speaker, contract, engine_result, hi
     npc_mode = contract["mode"] == "npc_dialogue"
     if npc_mode:
         data = _npc_action_writing_frame(payload, contract, engine_result, sources)
-        instruction = ("쓰기 자료의 '나'가 상대에게 지금 직접 말한다. 완료된 전달과 부탁의 각 참여자 입장에서 "
-            "반응하고 용도를 설명한다. 소개해야 할 안내가 있으면 다음 인물·장소·목적을 자연스럽게 함께 소개한다.")
+        instruction = _npc_action_instruction(data)
     else:
         data = {"이번 실행과 현재 관찰": _current_action_context(payload, engine_result),
             "허용된 화자": _speaker_context(payload)["allowed_speakers"],
