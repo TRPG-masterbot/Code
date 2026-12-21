@@ -171,8 +171,10 @@ def run(api, row):                  # 녹화한 입력 그대로 다시 생성 (
         return {}, f"{type(error).__name__}: {str(error)[:200]}"
 
 
-def replay(api, name, note="", path=None):    # 녹화 세트 전체 다시 생성 → 문항별 표 + 기록 한 줄
+def replay(api, name, note="", path=None, only=None):    # 녹화 세트 전체 다시 생성 → 문항별 표 + 기록 한 줄
     rows = load(path)
+    if only:                        # 번호 몇 개만 다시 생성 (예: only=[18, 19])
+        rows = [row for row in rows if row["id"] in set(only)]
     if not rows:
         return None, None
     names = people(rows)
