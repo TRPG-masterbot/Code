@@ -2,13 +2,22 @@
 import os
 import hashlib
 import psycopg
-
+from pathlib import Path
 
 # 프로젝트 최상위 경로
 ROOT_DIR = Path(__file__).resolve().parent.parent
 
-# .env 파일 자동 로드
-load_dotenv(ROOT_DIR / ".env", interpolate=False)
+# .env 파일 후보 경로
+ENV_PATHS = [
+    ROOT_DIR / ".env",
+    Path("/content/.env")
+]
+
+# 존재하는 .env 파일 자동 로드
+for env_path in ENV_PATHS:
+    if env_path.is_file():
+        load_dotenv(env_path, interpolate=False)
+        break
 
 def is_configured() -> bool:
     return bool(os.getenv("DATABASE_URL", "").strip())
