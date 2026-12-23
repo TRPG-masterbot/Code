@@ -130,15 +130,16 @@ export default function App() {
     const hit = text.length === 1 ? (g.numbered || [])[CHOICE_KEYS.indexOf(text.toLowerCase())] : null;
     if (hit) { setFreeText(""); return choose(hit); }
     setBusy(true);
+    // 보낸 글은 답을 기다리기 전에 기록창에 먼저 올리고 입력칸을 비운다 — 기다리는 동안 다음 말을 미리 적어 둘 수 있다
+    const you = item("you", text), id = addEntry([you]);
+    setFreeText(""); scrollLog();
     try {
       const r = await withThinking(() => api("/api/free", { sid: g.sid, text }));
-      setFreeText("");
       const f = r.free;
       if (f.engine === "bae") {                   // 통합 노트북: 입력 해석·실행·서술을 서버가 모두 끝내고 돌려준다
-        await render(r, text);
+        await render(r, null, id);
       } else if (!f.matched) {
         // 엔진이 처리하지 못한 입력: GM의 서술이 오면 그것이 답이다. 서술이 없을 때만 "처리할 수 없음"을 보여 준다.
-        const id = addEntry([item("you", text)]); scrollLog();
         renderState(r.state);
         const fallback = () => {
           appendTo(id, item("ev say", <>{f.message}{f.suggestions.length ? <><br /><span className="muted">비슷한 선택지: {f.suggestions.join(" · ")}</span></> : null}</>));
@@ -146,10 +147,14 @@ export default function App() {
         };
         showScenarioCards(f, g.sid, id, fallback);
       } else {
-        await render(r, `${text}  →  ${f.matched}`);
+        replaceIn(id, you.k, { ...you, node: `${text}  →  ${f.matched}` });
+        await render(r, null, id);
         showScenarioCards(f, g.sid);
       }
-    } catch (err) { flash(err.message); }
+    } catch (err) {                               // 실패하면 먼저 올린 글을 거두고, 입력칸이 비어 있으면 그 글을 되돌려 다시 보낼 수 있게 한다
+      removeEntry(id); setFreeText(cur => cur || text);
+      flash(err.message);
+    }
     finally { setBusy(false); }
   }
 
@@ -226,7 +231,7 @@ export default function App() {
   // 서버 응답 하나를 화면에 반영: 플레이어 행동 → (주사위가 있으면 굴림) → 결과 글·대화 창·상태창·선택지 → 결과 창 판단
   // 주사위가 있으면 결과(기록창 글, HP, 선택지)는 주사위가 멈춘 뒤에 보인다 — 미리 들키지 않게.
   // label = 기록창 맨 위에 보일 플레이어 행동. 결과가 다 보인 순간 끝나는 Promise를 돌려준다
-  function render(r, label) {
+  function render(r, label, entryId = null) {     // entryId: 플레이어 행동 줄을 이미 올려 둔 묶음 (있으면 label로 새로 만들지 않고 거기에 결과를 붙인다)
     const prev = r.restored_messages ? null : g.data;
     g.data = r.state; g.mode = r.mode;
     const items = [], talks = [];
@@ -250,8 +255,8 @@ export default function App() {
     if (r.narration) items.push(item("ev narr", r.narration));
 
     // 플레이어 행동은 바로 기록창에 (결과는 아래 reveal에서 같은 묶음 뒤에 붙인다)
-    const id = label ? addEntry([item("you", label)]) : null;
-    if (label) scrollLog();
+    const id = entryId ?? (label ? addEntry([item("you", label)]) : null);
+    if (label && entryId == null) scrollLog();
 
     // 결과 보여 주기: 기록창 글, 대화 창, 상태창·선택지, 결과 창
     const reveal = () => {
