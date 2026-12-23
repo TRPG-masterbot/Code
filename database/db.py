@@ -11,7 +11,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT_DIR / ".env", interpolate=False)
 
 def is_configured() -> bool:
-    return bool(os.environ.get("DATABASE_URL", "").strip())
+    return bool(os.getenv("DATABASE_URL", "").strip())
 
 # PostgreSQL 연결
 def get_connection():
