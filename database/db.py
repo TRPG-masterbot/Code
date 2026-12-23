@@ -4,6 +4,15 @@ import hashlib
 import psycopg
 
 
+# 프로젝트 최상위 경로
+ROOT_DIR = Path(__file__).resolve().parent.parent
+
+# .env 파일 자동 로드
+load_dotenv(ROOT_DIR / ".env", interpolate=False)
+
+def is_configured() -> bool:
+    return bool(os.environ.get("DATABASE_URL", "").strip())
+
 # PostgreSQL 연결
 def get_connection():
 

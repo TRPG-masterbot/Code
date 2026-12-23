@@ -294,7 +294,8 @@ def free(self, body):
 
         # PostgreSQL 입력 문장 저장
         try:
-            db.save_input(sid, raw_text)
+            if db.is_configured():
+                db.save_input(sid, raw_text)
 
         except (psycopg.Error, OSError, RuntimeError):
             logging.exception("PostgreSQL 저장 실패")
@@ -861,7 +862,12 @@ def launch(context=None, port=8000, tunnel=True, web_dir=None):
     """팀 출력 준비 → 게임 진행 객체 → 웹 서버 켜기. 주소를 돌려준다.
     web_dir: 보여 줄 화면 폴더. 비우면 react/out(빌드돼 있을 때), 없으면 기존 web/."""
 
-    db.init_db()    # 입력 문장 저장 DB 초기화
+    if db.is_configured():
+        db.init_db()        # 입력 문장 저장 DB 초기화
+        print("[DB] Neon 데이터베이스 초기화 완료")
+    else:
+        print("[DB] 연결 주소 없음 - DB 저장 기능 비활성화")
+
     global _server
     from outputs import app
     sessions = (app.create_sessions(context=context, load_model=False) if context is not None
