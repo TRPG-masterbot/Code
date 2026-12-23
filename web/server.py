@@ -8,7 +8,7 @@ main.ipynb에서 쓰는 법:
     server.launch()                 # 팀 출력 준비(app.prepare)를 이미 했으면 server.launch(output_context)
 """
 
-from inputs import db
+from database import db
 
 import logging
 import sqlite3
