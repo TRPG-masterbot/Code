@@ -3,6 +3,7 @@ import os
 import hashlib
 import psycopg
 from pathlib import Path
+from dotenv import load_dotenv
 
 # 프로젝트 최상위 경로
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -41,6 +42,9 @@ def init_db():
 
     with get_connection() as conn:
 
+        if not is_configured():
+            return
+
         with conn.cursor() as cursor:
 
             cursor.execute("""
@@ -58,6 +62,9 @@ def init_db():
 
 # 사용자 입력 문장 저장
 def save_input(session_id, input_text):
+
+    if not is_configured():
+        return
 
     if not input_text or not input_text.strip():
         return
