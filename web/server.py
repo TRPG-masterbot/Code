@@ -284,37 +284,37 @@ class BaeWeb:
         return self._run(body["sid"], op)
 
 
-def free(self, body):
+    def free(self, body):
 
-    raw_text = body.get("text") or ""
-    text = raw_text.strip()
-    sid = body["sid"]
+        raw_text = body.get("text") or ""
+        text = raw_text.strip()
+        sid = body["sid"]
 
-    def op(game):
+        def op(game):
 
-        # PostgreSQL 입력 문장 저장
-        try:
-            if db.is_configured():
-                db.save_input(sid, raw_text)
+            # PostgreSQL 입력 문장 저장
+            try:
+                if db.is_configured():
+                    db.save_input(sid, raw_text)
 
-        except (psycopg.Error, OSError, RuntimeError):
-            logging.exception("PostgreSQL 저장 실패")
+            except (psycopg.Error, OSError, RuntimeError):
+                logging.exception("PostgreSQL 저장 실패")
 
-        # 기존 게임 처리
-        game.send(text)
+            # 기존 게임 처리
+            game.send(text)
 
-    out = self._run(sid, op)
+        out = self._run(sid, op)
 
-    out["free"] = {
-        "engine": "bae",
-        "matched": text,
-        "suggestions": [],
-        "cards": [],
-        "rag_id": None,
-        "message": ""
-    }
+        out["free"] = {
+            "engine": "bae",
+            "matched": text,
+            "suggestions": [],
+            "cards": [],
+            "rag_id": None,
+            "message": ""
+        }
 
-    return out
+        return out
 
 
     def suggest(self, body):
