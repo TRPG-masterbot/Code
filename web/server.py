@@ -7,6 +7,11 @@ main.ipynb에서 쓰는 법:
     from web import server
     server.launch()                 # 팀 출력 준비(app.prepare)를 이미 했으면 server.launch(output_context)
 """
+
+from inputs import db
+
+import logging
+import sqlite3
 import json
 import re
 import threading
@@ -277,11 +282,38 @@ class BaeWeb:
                     game.resolve_pending()
         return self._run(body["sid"], op)
 
-    def free(self, body):
-        text = (body.get("text") or "").strip()
-        out = self._run(body["sid"], lambda game: game.send(text))
-        out["free"] = {"engine": "bae", "matched": text, "suggestions": [], "cards": [], "rag_id": None, "message": ""}
-        return out
+
+def free(self, body):
+
+    raw_text = body.get("text") or ""
+    text = raw_text.strip()
+    sid = body["sid"]
+
+    def op(game):
+
+        # 추가: 사용자 입력 문장 DB 저장
+        try:
+            db.save_input(sid, raw_text)
+
+        except (sqlite3.Error, OSError):
+            logging.exception("입력 문장 DB 저장 실패")
+
+        # 기존 게임 입력 처리
+        game.send(text)
+
+    out = self._run(sid, op)
+
+    out["free"] = {
+        "engine": "bae",
+        "matched": text,
+        "suggestions": [],
+        "cards": [],
+        "rag_id": None,
+        "message": ""
+    }
+
+    return out
+
 
     def suggest(self, body):
         return self._run(body["sid"], lambda game: game.choose_suggestion(int(body["index"])))
@@ -827,6 +859,8 @@ def _screen():
 def launch(context=None, port=8000, tunnel=True, web_dir=None):
     """팀 출력 준비 → 게임 진행 객체 → 웹 서버 켜기. 주소를 돌려준다.
     web_dir: 보여 줄 화면 폴더. 비우면 react/out(빌드돼 있을 때), 없으면 기존 web/."""
+
+    db.init_db()    # 입력 문장 저장 DB 초기화
     global _server
     from outputs import app
     sessions = (app.create_sessions(context=context, load_model=False) if context is not None
