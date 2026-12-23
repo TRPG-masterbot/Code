@@ -1,0 +1,37 @@
+# 실행: Code 폴더에서  docker compose -f docker/compose.yml up -d --build
+# 처음 실행은 모델(qwen3.5:9b 등)을 받느라 오래 걸림. 진행은  docker compose -f docker/compose.yml logs -f game
+services:
+  ollama:
+    image: ollama/ollama:0.40.16          # main.ipynb와 같은 버전
+    environment:
+      OLLAMA_NUM_PARALLEL: "4"            # common/config.py의 NUM_PARALLEL과 맞춤
+      OLLAMA_KEEP_ALIVE: "1h"
+    volumes:
+      - ollama:/root/.ollama              # 받은 모델 보관 (다시 켜도 안 받음)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped               # 11434 포트는 밖으로 안 엶 (게임 서버만 씀)
+
+  game:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    environment:
+      OLLAMA_URL: http://ollama:11434
+      TRPG_INPUT_DB: /data/input_logs.db  # 자유 입력 기록 (database/db.py)
+    volumes:
+      - data:/data                        # 룰북 자료·e5 모델 캐시·입력 기록
+    ports:
+      - "127.0.0.1:8000:8000"             # 서버 안에서만 접속. 밖에 열려면 "8000:8000" (로그인 없음 주의)
+    depends_on:
+      - ollama
+    restart: unless-stopped
+
+volumes:
+  ollama:
+  data:

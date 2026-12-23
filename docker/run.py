@@ -1,0 +1,60 @@
+# Docker 안에서 게임 서버 실행
+# 환경변수로 Ollama 주소·저장 폴더를 받고, 모델을 받은 뒤 모든 주소(0.0.0.0)에서 웹 게임을 엽니다.
+import os
+import time
+from http.server import ThreadingHTTPServer
+
+import requests
+
+from common import config
+
+config.OLLAMA_URL = os.environ.get("OLLAMA_URL", config.OLLAMA_URL)   # compose에서는 http://ollama:11434
+config.LOCAL = os.environ.get("LOCAL", "/data")                       # 받은 파일·임베딩을 둘 볼륨
+PORT = int(os.environ.get("PORT", "8000"))
+
+
+def wait(seconds=300):
+    """Ollama 컨테이너가 켜질 때까지 기다립니다."""
+    for _ in range(seconds):
+        try:
+            if requests.get(config.OLLAMA_URL, timeout=2).status_code == 200:
+                print("Ollama 준비 완료:", config.OLLAMA_URL)
+                return
+        except requests.RequestException:
+            pass
+        time.sleep(1)
+    raise RuntimeError("Ollama가 켜지지 않았습니다: " + config.OLLAMA_URL)
+
+
+def pull(model):
+    """볼륨에 없는 모델만 받습니다. 처음 한 번만 오래 걸립니다."""
+    tags = requests.get(f"{config.OLLAMA_URL}/api/tags", timeout=10).json().get("models", [])
+    names = [t["name"] for t in tags]
+    if model in names or f"{model}:latest" in names:
+        return
+    print("모델 받는 중:", model)
+    res = requests.post(f"{config.OLLAMA_URL}/api/pull", json={"model": model, "stream": False}, timeout=3600)
+    res.raise_for_status()
+
+
+def main():
+    """모델 준비 → 팀 자료 준비 → 웹 서버를 앞에서 계속 실행합니다."""
+    os.makedirs(config.LOCAL, exist_ok=True)
+    wait()
+    for model in (config.EMBED_MODEL, config.GEN_MODEL):
+        pull(model)
+
+    from database import db
+    from outputs import app
+    from web import server
+    db.init_db()                                        # 입력 기록 테이블 (server.launch를 안 거치므로 직접)
+    context = app.prepare()
+    sessions = app.create_sessions(context=context, load_model=False)
+    handler = server.make_handler(server.BaeWeb(sessions), server.REACT)
+    httpd = ThreadingHTTPServer(("0.0.0.0", PORT), handler)
+    print(f"게임 주소: http://localhost:{PORT}")
+    httpd.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

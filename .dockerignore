@@ -1,0 +1,6 @@
+.git
+**/__pycache__
+**/*.ipynb
+react/node_modules
+react/src
+**/.env
