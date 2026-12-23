@@ -10,8 +10,9 @@ main.ipynb에서 쓰는 법:
 
 from database import db
 
+import psycopg
 import logging
-import sqlite3
+
 import json
 import re
 import threading
@@ -291,14 +292,14 @@ def free(self, body):
 
     def op(game):
 
-        # 추가: 사용자 입력 문장 DB 저장
+        # PostgreSQL 입력 문장 저장
         try:
             db.save_input(sid, raw_text)
 
-        except (sqlite3.Error, OSError):
-            logging.exception("입력 문장 DB 저장 실패")
+        except (psycopg.Error, OSError, RuntimeError):
+            logging.exception("PostgreSQL 저장 실패")
 
-        # 기존 게임 입력 처리
+        # 기존 게임 처리
         game.send(text)
 
     out = self._run(sid, op)
