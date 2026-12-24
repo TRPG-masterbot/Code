@@ -17,17 +17,38 @@ services:
       dockerfile: docker/Dockerfile
     environment:
       OLLAMA_URL: http://ollama:11434
+      # 계정·이어하기·입력 기록 DB (아래 db 컨테이너). .env의 DATABASE_URL보다 이 값이 우선
+      DATABASE_URL: postgresql://trpg:${POSTGRES_PASSWORD:-trpg-local}@db:5432/trpg
     env_file:
-      - path: ../.env                     # GEMINI_API_KEY · LLM · DATABASE_URL (깃에 안 올라감)
+      - path: ../.env                     # GEMINI_API_KEY · LLM (깃에 안 올라감)
         required: false
     volumes:
       - data:/data                        # 룰북 자료·e5 모델 캐시
     ports:
-      - "127.0.0.1:8000:8000"             # 서버 안에서만 접속. 밖에 열려면 "8000:8000" (로그인 없음 주의)
+      - "127.0.0.1:8000:8000"             # 서버 안에서만 접속. 밖에 열려면 "8000:8000"
     depends_on:
-      - ollama
+      ollama:
+        condition: service_started
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: trpg
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trpg-local}   # 5432 포트는 밖으로 안 엶 (게임 서버만 접속)
+      POSTGRES_DB: trpg
+    volumes:
+      - pg:/var/lib/postgresql/data       # 계정·저장 (다시 켜도 남음, down -v 하면 지워짐)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trpg -d trpg"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
     restart: unless-stopped
 
 volumes:
   ollama:
   data:
+  pg:

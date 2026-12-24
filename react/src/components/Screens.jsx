@@ -4,7 +4,8 @@ import { portraitSrc, monsterSrc } from "../lib.js";
 
 // 메인 메뉴. 배경은 물에 잠긴 종 영상 (같은 영상 두 개를 겹쳐 끝→처음이 녹아서 이어지게)
 // active: 지금 보이는 화면인지, meta: 서버 정보(통합 버전이면 전투 시험장 숨김), soundOn: 소리 켜짐
-export function Menu({ active, meta, soundOn, onGo, onHelp, onSound, onLoadGame }) {
+// account: 로그인 상태 { enabled, name, saved_at } (로그인 기능이 없는 서버면 null)
+export function Menu({ active, meta, soundOn, onGo, onHelp, onSound, onLoadGame, account, onContinue, onAccount, onLogout }) {
   const aRef = useRef(null), bRef = useRef(null);
   const [video, setVideo] = useState(false);   // 영상이 재생되기 시작하면 영상이 그림을 대신한다
 
@@ -30,6 +31,7 @@ export function Menu({ active, meta, soundOn, onGo, onHelp, onSound, onLoadGame 
   }, []);
 
   const bae = !!(meta && meta.bae);   // 통합 노트북 서버: 전투 시험장은 숨긴다
+  const cloud = !!(account && account.name && account.saved_at);   // 서버에 저장된 게임이 있으면 이어하기가 그걸 연다
   return (
     <section id="screen-menu" className={"screen menu-water" + (video ? " has-video" : "") + (active ? " active" : "")}>
       {/* 메뉴 배경 그림(우물 바닥의 종) + 움직임 층들. 장식 전용 */}
@@ -46,11 +48,17 @@ export function Menu({ active, meta, soundOn, onGo, onHelp, onSound, onLoadGame 
         <p className="subtitle">우물 아래 잠긴 종, 누군가 아직 종을 울리고 있다</p>
         <nav className="menu-buttons">
           <button className="btn primary" onClick={() => onGo("charselect")}>새 게임</button>
-          <button className="btn" id="btn-continue" disabled={!meta?.save_available} onClick={onLoadGame}>이어하기 <small>저장 파일 열기</small></button>
+          {cloud
+            ? <button className="btn" id="btn-continue" onClick={onContinue}>이어하기 <small>{account.name}님의 서버 저장</small></button>
+            : <button className="btn" id="btn-continue" disabled={!meta?.save_available} onClick={onLoadGame}>이어하기 <small>저장 파일 열기</small></button>}
+          {cloud && <button className="btn ghost" onClick={onLoadGame}>저장 파일 열기</button>}
           <button className={"btn" + (bae ? " hidden" : "")} onClick={() => onGo("arena")}>전투 시험장 <small>W6 전투 엔진</small></button>
           <button className="btn ghost" onClick={e => onHelp(e.currentTarget)}>처음이라면 · 게임 도움말</button>
           <button className="btn ghost" id="btn-sound-menu" onClick={onSound}>{soundOn ? "소리 끄기" : "소리 켜기"}</button>
         </nav>
+        {account?.enabled && (account.name
+          ? <div className="acct-row">{account.name}님 <button className="btn ghost small" onClick={onLogout}>로그아웃</button></div>
+          : <div className="acct-row"><button className="btn ghost small" onClick={e => onAccount(e.currentTarget)}>로그인 · 가입 <small>서버에 저장하고 이어하기</small></button></div>)}
         <p className="menu-note" id="menu-note">{bae ? "SRD 5.2 기반 1인 텍스트 어드벤처 · 통합 버전 (게임 진행·입력·출력 연결)" : "SRD 5.2 기반 1인 텍스트 어드벤처"}</p>
       </div>
     </section>

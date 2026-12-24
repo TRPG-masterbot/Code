@@ -48,6 +48,42 @@ export async function api(path, body) {
   return gpAll(j);
 }
 
+// 로그인 API에 POST 한 번 (응답 원본 그대로: 저장 데이터는 화면용 gp 변환을 거치면 안 됨)
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+  return { status: r.status, ok: r.ok, json: await r.json() };
+}
+const pause = ms => new Promise(done => setTimeout(done, ms));
+
+// 리프레시 토큰으로 새 토큰 한 쌍 받기. 409(다른 탭이 방금 갱신)는 잠깐 기다리면 새 쿠키가 이미 와 있다
+async function refresh() {
+  const r = await post("/api/auth/refresh");
+  if (r.status === 409) return pause(800);
+  if (!r.ok) { const err = new Error(r.json.error || "다시 로그인해 주세요."); err.expired = true; throw err; }
+  return r.json;
+}
+
+// 로그인이 필요한 호출. 액세스 토큰이 만료(401)면 한 번 갱신하고 다시 보낸다. 끝내 안 되면 err.expired
+export async function authed(path, body) {
+  let r = await post(path, body);
+  if (r.status === 401) {
+    await refresh();
+    r = await post(path, body);
+  }
+  if (!r.ok) { const err = new Error(r.json.error || "요청이 실패했습니다."); err.expired = r.status === 401; throw err; }
+  return r.json;
+}
+
+// 처음 열 때 로그인 상태. 액세스가 만료됐어도 리프레시가 살아 있으면 조용히 갱신한다
+export async function whoami() {
+  const me = await (await fetch("/api/auth/me")).json();
+  if (!me.refresh) return me;
+  try {
+    const profile = await refresh();
+    return profile ? { enabled: true, ...profile } : await (await fetch("/api/auth/me")).json();
+  } catch { return { enabled: true, name: null, saved_at: null }; }
+}
+
 // 화폐 표기를 gp 하나로 통일한다 (1 gp = 10 sp = 100 cp). 서버가 보낸 글자 속 "3 sp", "2 gp 5 sp", "20 cp"를 gp로 바꿔 보여 준다.
 // 계산은 서버가 하고, 여기서는 읽는 글자만 바꾼다. 숫자 사이에 낱말이 끼면 따로 계산한다.
 const CP = { gp: 100, sp: 10, cp: 1 };

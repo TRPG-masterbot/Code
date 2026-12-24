@@ -55,13 +55,16 @@ def main():
     from rulebook import config as rb
     from web import server
     rb.LLM = LLM                                        # 룰북 번역·선택·검증 모델
-    if db.is_configured():                              # 입력 기록 테이블 (server.launch를 안 거치므로 직접)
+    from web import accounts
+    if db.is_configured():                              # 입력 기록·계정·저장 테이블 (server.launch를 안 거치므로 직접)
         db.init_db()
+        accounts.tables()
     else:
-        print("[DB] DATABASE_URL 없음 - 입력 기록 꺼짐")
+        print("[DB] DATABASE_URL 없음 - 입력 기록·로그인 꺼짐")
     context = app.prepare(config_overrides={"LLM": LLM})   # 출력(NPC 대사) 모델
     sessions = app.create_sessions(context=context, load_model=False)
-    handler = server.make_handler(server.BaeWeb(sessions), server.REACT)
+    web = server.BaeWeb(sessions)
+    handler = accounts.wrap(server.make_handler(web, server.REACT), web)   # /api/auth/* 로그인·서버 저장
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), handler)
     print(f"게임 주소: http://localhost:{PORT}")
     httpd.serve_forever()

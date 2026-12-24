@@ -4,13 +4,14 @@
  * 서버 응답 r = { sid, mode, events, narration, state } — events는 기록창에, state는 상태창·선택지에 그린다.
  * 기존 web/app.js의 흐름·타이밍을 그대로 옮겼다. 소리는 audio.js의 window.Sound를 부른다. */
 import { useEffect, useRef, useState } from "react";
-import { BG, CHOICE_KEYS, GROUP_ORDER, SUGGEST_AFTER, api, bgUrl, load, save } from "./lib.js";
+import { BG, CHOICE_KEYS, GROUP_ORDER, SUGGEST_AFTER, api, authed, bgUrl, load, save, whoami } from "./lib.js";
 import { endingSequence } from "./ending.js";
 import { Menu, CharSelect, Arena } from "./components/Screens.jsx";
 import Game, { Rich, Thinking } from "./components/Game.jsx";
 import { Dice, Chapter, Ending } from "./components/Effects.jsx";
 import { Modal, Help } from "./components/Overlays.jsx";
 import DevPanel from "./components/DevPanel.jsx";
+import Account from "./components/Account.jsx";
 
 const Sound = window.Sound;
 // 플레이어가 맞았을 때 신음 목소리 (게임 데이터에는 성별이 없어서 초상 그림 기준)
@@ -56,6 +57,8 @@ export default function App() {
   const fileInput = useRef(null);
   const [freeText, setFreeText] = useState("");
   const [ending, setEnding] = useState(null);
+  const [account, setAccount] = useState(null);   // 로그인 상태 { enabled, name, saved_at } (로그인 없는 서버면 null)
+  const accountRef = useRef(null);
 
   const diceRef = useRef(null), chapterRef = useRef(null), helpRef = useRef(null), fxRef = useRef(null), gameRef = useRef(null), devRef = useRef(null);
 
@@ -498,31 +501,71 @@ export default function App() {
       let data;
       try { data = JSON.parse((await file.text()).replace(/^\uFEFF/, "")); }
       catch { throw new Error("게임에서 저장한 JSON 파일을 선택해 주세요."); }
-      const result = await api("/api/restore", { sid: g.sid, data });
-      g.sid = result.sid;
-      g.chapter = false; g.dev = false; g.stayRoom = "";
-      setDev(false); save("bell_dev", "0");
-      setFreeText(""); setSheetOpen(false); hideDialogue();
-      const history = [];
-      for (const msg of result.restored_messages || []) {
-        const text = typeof msg.content === "string" ? msg.content :
-          Array.isArray(msg.content) ? msg.content.map(row => row?.text || "").filter(Boolean).join("\n") : "";
-        if (!text || !["user", "assistant"].includes(msg.role)) continue;
-        const line = msg.role === "user" ? item("you", text) :
-          eventItem({ kind: msg.kind === "narration" ? "narr" : "say", text, speaker_name: msg.speaker });
-        history.push({ id: ++g.entryId, items: [line] });
-      }
-      setEntries(history);
-      show("game");
-      render(result);
-      scrollLog();
+      await applyRestore(data);
     } catch (err) { modal("불러오지 못했습니다", err.message, [["닫기"]]); }
     finally { setBusy(false); }
+  }
+
+  // 저장 데이터(파일이든 서버든)를 기존 복원 API로 적용하고 게임 화면을 다시 그린다
+  async function applyRestore(data) {
+    const result = await api("/api/restore", { sid: g.sid, data });
+    g.sid = result.sid;
+    g.chapter = false; g.dev = false; g.stayRoom = "";
+    setDev(false); save("bell_dev", "0");
+    setFreeText(""); setSheetOpen(false); hideDialogue();
+    const history = [];
+    for (const msg of result.restored_messages || []) {
+      const text = typeof msg.content === "string" ? msg.content :
+        Array.isArray(msg.content) ? msg.content.map(row => row?.text || "").filter(Boolean).join("\n") : "";
+      if (!text || !["user", "assistant"].includes(msg.role)) continue;
+      const line = msg.role === "user" ? item("you", text) :
+        eventItem({ kind: msg.kind === "narration" ? "narr" : "say", text, speaker_name: msg.speaker });
+      history.push({ id: ++g.entryId, items: [line] });
+    }
+    setEntries(history);
+    show("game");
+    render(result);
+    scrollLog();
+  }
+
+  // 서버에 저장된 내 게임으로 이어하기
+  async function continueCloud() {
+    if (g.busy) return;
+    setBusy(true);
+    try { await applyRestore((await authed("/api/auth/load")).data); }
+    catch (err) { authFail(err, "불러오지 못했습니다"); }
+    finally { setBusy(false); }
+  }
+
+  // 로그인 API 실패: 로그인이 끝났으면(expired) 로그아웃 상태로 바꾸고 다시 로그인을 권한다
+  function authFail(err, title) {
+    if (!err.expired) return modal(title, err.message, [["닫기"]]);
+    setAccount(a => ({ ...a, name: null, saved_at: null }));
+    modal(title, err.message, [["다시 로그인", () => accountRef.current.open(), "primary"], ["닫기"]]);
+  }
+
+  // 지금 게임을 내 계정에 저장 (계정마다 하나, 덮어씀)
+  async function saveCloud() {
+    if (!g.sid || g.busy) return;
+    setBusy(true);
+    try {
+      const r = await authed("/api/auth/save", { sid: g.sid });
+      setAccount(a => ({ ...a, saved_at: r.saved_at }));
+      modal("저장했습니다", "메인 메뉴의 이어하기에서 언제든 이어 할 수 있어요.", [["닫기"]]);
+    } catch (err) { authFail(err, "저장하지 못했습니다"); }
+    finally { setBusy(false); }
+  }
+
+  // 로그아웃 (서버 저장은 계정에 그대로 남는다)
+  async function logout() {
+    try { await api("/api/auth/logout", {}); } catch { /* 이미 끊긴 로그인이면 그냥 화면만 바꾼다 */ }
+    setAccount(a => ({ ...a, name: null, saved_at: null }));
   }
 
   function openMenu() {
     if (g.busy) return;
     const buttons = [["계속하기", null, "primary"]];
+    if (account?.name) buttons.push(["내 계정에 저장하기", saveCloud]);
     if (g.meta?.save_available) buttons.push(["게임 저장하기", saveGame], ["저장 파일 불러오기", openSaveFile]);
     buttons.push(["메인 메뉴로", () => show("menu")]);
     modal("메뉴", g.meta?.save_available ? "저장한 JSON 파일로 모험을 이어갈 수 있습니다." : "", buttons);
@@ -553,6 +596,7 @@ export default function App() {
     (async () => {
       try { g.meta = await api("/api/meta"); setMeta(g.meta); }
       catch (err) { setBootError(err.message); return; }
+      whoami().then(setAccount).catch(() => setAccount(null));   // 로그인 기능이 없는 서버(코랩 등)면 숨김
       if (Sound.wanted()) Sound.enable(true);       // 처음부터 소리 켬 (show("menu")가 메뉴 음악을 건다)
       setSoundOn(Sound.enabled);
       show("menu");
@@ -597,7 +641,8 @@ export default function App() {
       </filter></svg>
 
       <input id="save-file-input" ref={fileInput} type="file" hidden accept=".json,application/json" onChange={restoreGame} />
-      <Menu onLoadGame={openSaveFile} active={screen === "menu"} meta={meta} soundOn={soundOn} onGo={go} onHelp={b => helpRef.current.open(b)} onSound={toggleSound} />
+      <Menu onLoadGame={openSaveFile} account={account} onContinue={continueCloud} onAccount={() => accountRef.current.open()} onLogout={logout}
+        active={screen === "menu"} meta={meta} soundOn={soundOn} onGo={go} onHelp={b => helpRef.current.open(b)} onSound={toggleSound} />
       <CharSelect active={screen === "charselect"} meta={meta} pick={pickChar} seed={seed}
         onPick={id => { Sound.sfx("click"); g.pickChar = id; setPickChar(id); }} onSeed={setSeed}
         onStart={() => startGame({ char: g.pickChar, seed: seed === "" ? null : Number(seed) })} onGo={go} />
@@ -614,6 +659,7 @@ export default function App() {
       <Dice ref={diceRef} />
       <Modal box={modalBox} onClose={() => { g.modalOpen = false; setModalBox(null); }} />
       <Help ref={helpRef} />
+      <Account ref={accountRef} onDone={a => setAccount({ enabled: true, ...a })} />
       <DevPanel ref={devRef} v={{ sid: g.sid, dev, story: g.mode === "story", combat: !!(data && data.combat) }} on={devtools} />
       <div id="hit-fx" aria-hidden="true" ref={fxRef}></div>
     </>
