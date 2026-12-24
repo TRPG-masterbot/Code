@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/wh
 
 COPY common common
 COPY database database
+COPY auth auth
 COPY rulebook rulebook
 COPY scenario scenario
 COPY inputs inputs

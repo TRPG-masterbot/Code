@@ -1,11 +1,14 @@
 /* 로그인 창·메뉴의 계정 줄. 모든 이름은 acct- 로 시작 (style.css 전역 이름과 겹치지 않게) */
 .acct-dialog { width: min(420px, calc(100vw - 28px)); }
-.acct-dialog h2 { margin: 0 0 6px; }
+.acct-dialog h2 { margin: 0; }
+.acct-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.acct-field input.acct-bad { border-color: var(--blood); }
+.acct-submit { width: 100%; margin-top: 4px; }
+.acct-switch { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--ink-dim); }
+.acct-link { appearance: none; background: none; border: none; padding: 0; color: var(--gold); font-size: 13px; text-decoration: underline; cursor: pointer; }
 .acct-note { margin: 0 0 16px; color: var(--ink-dim); font-size: 14px; }
 .acct-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; font-size: 14px; color: var(--ink-dim); }
 .acct-field input { padding: 10px 12px; font-size: 16px; color: var(--ink); background: #0b1213; border: 1px solid rgba(111,184,173,.35); border-radius: 3px; }
 .acct-field input:focus { outline: none; border-color: var(--gold); }
-.acct-warn { margin: 4px 0 12px; font-size: 13px; color: var(--gold); }
 .acct-error { margin: 0 0 12px; font-size: 14px; color: var(--blood); }
-.acct-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .acct-row { margin-top: 14px; display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 14px; color: #a9c2bb; }

@@ -50,12 +50,11 @@ def main():
     if LLM == "ollama":
         pull(config.GEN_MODEL)                          # qwen은 GPU 서버에서만
 
-    from database import db
+    from database import accounts, db
     from outputs import app
     from rulebook import config as rb
-    from web import server
+    from web import auth, server
     rb.LLM = LLM                                        # 룰북 번역·선택·검증 모델
-    from web import accounts
     if db.is_configured():                              # 입력 기록·계정·저장 테이블 (server.launch를 안 거치므로 직접)
         db.init_db()
         accounts.tables()
@@ -64,7 +63,7 @@ def main():
     context = app.prepare(config_overrides={"LLM": LLM})   # 출력(NPC 대사) 모델
     sessions = app.create_sessions(context=context, load_model=False)
     web = server.BaeWeb(sessions)
-    handler = accounts.wrap(server.make_handler(web, server.REACT), web)   # /api/auth/* 로그인·서버 저장
+    handler = auth.wrap(server.make_handler(web, server.REACT), web)   # /api/auth/* 로그인·서버 저장
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), handler)
     print(f"게임 주소: http://localhost:{PORT}")
     httpd.serve_forever()

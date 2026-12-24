@@ -61,8 +61,13 @@ outputs/             출력
   app.py             출력 준비·게임 세션·웹 실행
   deploy.py          외부 주소 열기 (ngrok)
 react/               기본 게임 화면 (src에서 개발하고 out에서 실행)
+auth/                로그인 규칙 (비밀번호·토큰·가입·저장 흐름)
+database/            SQL (db.py 입력 기록 · accounts.py 계정·토큰·저장)
 web/                 게임 서버와 기본 HTML 화면
-  server.py          게임 세션과 웹 화면 연결·서버 실행
+  server.py          HTTP 경로·화면 파일 전송·서버 실행
+  service.py         게임 세션 서비스 (요청 ↔ 게임 진행)
+  view.py            화면 표시용 이름표·변환
+  auth.py            로그인 HTTP (/api/auth/*)
   index.html         화면 구조·도움말
   app.js             화면 갱신·입력·전투 표시
   style.css          화면 배치·색상
