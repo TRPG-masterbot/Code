@@ -48,6 +48,24 @@ react/               기본 게임 화면 (src에서 개발하고 out에서 실�
 docker/              배포 (Dockerfile · compose.yml · run.py)
 ```
 
+## 구조 정리 (refactor/domain 브랜치)
+
+main-test와 동작은 같고, 코드 위치와 나누는 방식만 바꿨어요. 자세한 그림은 `ARCHITECTURE.md`.
+
+| 바뀐 것 | 예전 | 지금 |
+|---|---|---|
+| 폴더 이름 | `inputs/` · `outputs/` | `intent/` · `play/` (파일 이름도 소문자 한 단어: `Regex.py` → `patterns.py` 등) |
+| 웹 서버 | `web/server.py` 한 파일 | `server/`(HTTP) · `session/`(게임 세션) · `account/`(로그인) · `inputlog/`(입력 기록) |
+| 옛 화면 | `web/` (index.html·app.js·style.css) | 삭제. 화면은 `react/`만 |
+| 도메인 안 | 한 파일에 HTTP·규칙·SQL | controller(HTTP) → service(규칙) → repository(SQL), dto(요청 검사·응답 모양)·entity(DB 행)·provider(다른 도메인 입구) |
+| DB 연결 | `database/` | `common/db.py`(연결만), 테이블·쿼리는 각 도메인 `repository.py` |
+| 설정 | LLM을 `rulebook/config`·`play` 설정에 따로 | `common/config.py` 한곳 (환경 변수로 덮어씀). 튜닝 값은 각 도메인 config에 그대로 |
+| 긴 파일 | `gameplay.py` 5367줄 등 500줄 넘는 파일 12개 | 역할별로 나눠 모두 500줄 이내. 원래 파일이 나눈 파일을 다시 내보내 예전 import 그대로 |
+| React | `App.jsx` 667줄 · `style.css` 하나 | `App.jsx` + `turns.jsx`(턴 결과) + `saves.js`(저장·계정), `Dice.jsx` 분리, css 4개 (base → screens → game → theme) |
+
+- 노트북에서 `rb.LLM = "gemini"` 대신 `from common import config` → `config.LLM = "gemini"`
+- `play/` 안을 나눈 뒤에도 실행 파일 무결성 목록(`runtime-manifest.json`·`source-manifest.json`)과 해시를 새로 맞췄어요
+
 ## 쓰는 법
 
 - `main.ipynb`에서 공통·룰북·시나리오·입력·출력 준비를 순서대로 실행한 뒤 마지막 웹 실행 셀을 실행해요. 게임 화면은 웹 서버 하나로 열려요.
