@@ -23,9 +23,11 @@ services:
       dockerfile: docker/Dockerfile
     environment:
       OLLAMA_URL: http://ollama:11434
-      TRPG_INPUT_DB: /data/input_logs.db  # 자유 입력 기록 (database/db.py)
+    env_file:
+      - path: ../.env                     # DATABASE_URL (입력 기록 DB). 없으면 기록만 꺼지고 게임은 돎
+        required: false
     volumes:
-      - data:/data                        # 룰북 자료·e5 모델 캐시·입력 기록
+      - data:/data                        # 룰북 자료·e5 모델 캐시
     ports:
       - "127.0.0.1:8000:8000"             # 서버 안에서만 접속. 밖에 열려면 "8000:8000" (로그인 없음 주의)
     depends_on:

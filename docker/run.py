@@ -47,7 +47,10 @@ def main():
     from database import db
     from outputs import app
     from web import server
-    db.init_db()                                        # 입력 기록 테이블 (server.launch를 안 거치므로 직접)
+    if db.is_configured():                              # 입력 기록 테이블 (server.launch를 안 거치므로 직접)
+        db.init_db()
+    else:
+        print("[DB] DATABASE_URL 없음 - 입력 기록 꺼짐")
     context = app.prepare()
     sessions = app.create_sessions(context=context, load_model=False)
     handler = server.make_handler(server.BaeWeb(sessions), server.REACT)

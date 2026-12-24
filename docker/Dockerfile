@@ -9,7 +9,8 @@ ENV PYTHONUNBUFFERED=1 \
 # e5 임베딩은 CPU로 충분 → CPU용 torch를 먼저 깔아 CUDA 패키지(수 GB)를 피함
 COPY requirements.txt .
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
- && pip install --no-cache-dir -r requirements.txt
+ && pip install --no-cache-dir -r requirements.txt \
+ && pip install --no-cache-dir python-dotenv "psycopg[binary]>=3.2,<3.4"   # database/db.py (main.ipynb와 같은 버전)
 
 COPY common common
 COPY database database
