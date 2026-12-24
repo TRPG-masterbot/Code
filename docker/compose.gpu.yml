@@ -1,0 +1,10 @@
+# GPU 서버용 덧붙임: compose.yml 뒤에 -f docker/compose.gpu.yml 로 같이 주면 ollama가 GPU를 씀
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

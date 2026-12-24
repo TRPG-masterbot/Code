@@ -11,6 +11,7 @@ from common import config
 config.OLLAMA_URL = os.environ.get("OLLAMA_URL", config.OLLAMA_URL)   # compose에서는 http://ollama:11434
 config.LOCAL = os.environ.get("LOCAL", "/data")                       # 받은 파일·임베딩을 둘 볼륨
 PORT = int(os.environ.get("PORT", "8000"))
+LLM = os.environ.get("LLM", "gemini")    # 생성 모델: "gemini"(GPU 없이, GEMINI_API_KEY 필요) 또는 "ollama"(GPU 서버의 qwen)
 
 
 def wait(seconds=300):
@@ -39,19 +40,26 @@ def pull(model):
 
 def main():
     """모델 준비 → 팀 자료 준비 → 웹 서버를 앞에서 계속 실행합니다."""
+    if LLM not in ("gemini", "ollama"):
+        raise RuntimeError('LLM은 "gemini" 또는 "ollama"여야 합니다: ' + LLM)
+    if LLM == "gemini" and not os.environ.get("GEMINI_API_KEY"):
+        raise RuntimeError(".env에 GEMINI_API_KEY를 넣어 주세요 (컨테이너에서는 키를 물어볼 수 없음)")
     os.makedirs(config.LOCAL, exist_ok=True)
     wait()
-    for model in (config.EMBED_MODEL, config.GEN_MODEL):
-        pull(model)
+    pull(config.EMBED_MODEL)                            # 룰북 임베딩은 어느 쪽이든 Ollama (CPU로 충분)
+    if LLM == "ollama":
+        pull(config.GEN_MODEL)                          # qwen은 GPU 서버에서만
 
     from database import db
     from outputs import app
+    from rulebook import config as rb
     from web import server
+    rb.LLM = LLM                                        # 룰북 번역·선택·검증 모델
     if db.is_configured():                              # 입력 기록 테이블 (server.launch를 안 거치므로 직접)
         db.init_db()
     else:
         print("[DB] DATABASE_URL 없음 - 입력 기록 꺼짐")
-    context = app.prepare()
+    context = app.prepare(config_overrides={"LLM": LLM})   # 출력(NPC 대사) 모델
     sessions = app.create_sessions(context=context, load_model=False)
     handler = server.make_handler(server.BaeWeb(sessions), server.REACT)
     httpd = ThreadingHTTPServer(("0.0.0.0", PORT), handler)
