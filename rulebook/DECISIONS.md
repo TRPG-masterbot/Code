@@ -43,6 +43,7 @@ rb.MATCH_ENDING = False
 | `THINK` (룰북) | minimal | – | 3.x 모델은 끌 수 없어 최소. 출력 파트는 low (없는 인물 지어내기 때문, 12-17) | 실험40 |
 
 - `LLM`은 팀 기본이 `"ollama"`다. Gemini는 키가 필요해서 내 노트북(`gemini_play.ipynb`)에서만 `rb.LLM = "gemini"`로 켠다.
+  - 12-24: `LLM`·`GEMINI_MODEL`·키 이름은 `common/config.py`로 옮김 (룰북과 출력이 한 값을 같이 따르게). 이제 `config.LLM = "gemini"`
 
 ### 기각 후 코드 삭제 (실험 요약과 코드는 `archive/`에 보관)
 

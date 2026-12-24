@@ -1,0 +1,55 @@
+{
+  "schema": "output_core_sources.v1",
+  "version": "output-web-r22-refactor-20261224",
+  "modified_kst": "2026-12-24 12:58",
+  "files": {
+    "_core/answers.py": {
+      "bytes": 28447,
+      "sha256": "78cad0fbb9e0fd8a73f3fafce94d6e11842baacb2a7a70c3b62532e42404034c"
+    },
+    "_core/bridge.py": {
+      "bytes": 7854,
+      "sha256": "292e4021d799676da1b3ab07a67991019c768f7b0867be6226d6c9b7367c45ab"
+    },
+    "_core/configuration.py": {
+      "bytes": 4419,
+      "sha256": "c696149efbdc0f690dcf0cbc858a5c5b550b0244a1b4c493400822bed6cb7603"
+    },
+    "_core/connection.py": {
+      "bytes": 13293,
+      "sha256": "2ea0c665db3f23c657a6339cee4275b95165d381a33376528313c98c947910b8"
+    },
+    "_core/disclosure.py": {
+      "bytes": 29820,
+      "sha256": "c8d93089cfe2da5f55b733b94411f99998a0d19337e8e43a8fa372a43344806f"
+    },
+    "_core/framing.py": {
+      "bytes": 26184,
+      "sha256": "a4f847b4fcf612c08e2da1d4aa6bcb6567c4244d5d46e3f533633cbfc2c4c254"
+    },
+    "_core/information.py": {
+      "bytes": 29787,
+      "sha256": "26db6fb186f682d8de0c45f0bb86ad6033c696fe27fc76c607b1a12570c90298"
+    },
+    "_core/messages.py": {
+      "bytes": 31338,
+      "sha256": "16a3e3abbe6baee6a81830548d30c8cea544e49cb31eab0f8c8f1afb5c2f615b"
+    },
+    "_core/npcmessages.py": {
+      "bytes": 8940,
+      "sha256": "b41382c2a0e06663f7721facdc90e906543aca9156c3b05a510fd35a345c24ab"
+    },
+    "_core/recommendations.py": {
+      "bytes": 4667,
+      "sha256": "68b9531ed6dc3b121fd0a83078c8062391cf73b3414f7385961aa27135139863"
+    },
+    "_core/responses.py": {
+      "bytes": 26641,
+      "sha256": "8535032347522e2c137feee2a67a0905273cdf9aa4f3dcfc7bff1e5eccde01af"
+    },
+    "_core/results.py": {
+      "bytes": 30829,
+      "sha256": "11745b1d76dcdbda0a00d0e46a448341621c77d738a8d86834cf698ac9c15ab0"
+    }
+  }
+}

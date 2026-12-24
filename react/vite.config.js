@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-// 빌드 결과(out/)를 web/server.py가 그대로 보여 준다 (react/out/index.html이 있으면 server.launch가 자동으로 이쪽을 연다).
+// 빌드 결과(out/)를 server/가 그대로 보여 준다 (react/out/index.html이 있으면 server/launch.py가 자동으로 이쪽을 연다).
 // 폴더 이름이 dist/·build/가 아닌 이유: 저장소 .gitignore(파이썬 기본 틀)가 그 이름을 무시해서 git에 안 올라간다.
 export default defineConfig({
   plugins: [react()],

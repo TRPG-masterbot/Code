@@ -1,4 +1,4 @@
-/* 던지는 주사위 연출 (Effects.jsx Dice). public/style.css는 기존 web/ 복사본이라 손대지 않고 여기 따로 둔다 */
+/* 던지는 주사위 연출 (Dice.jsx). 공통 화면 모양(public/의 css)과 따로 둔다 */
 
 /* 화면 전체를 덮는 층. 굴러가는 동안만 클릭을 받고(건너뛰기), 멈춘 뒤에는 클릭이 아래 게임 화면으로 지나간다 */
 .dice-throw { position: fixed; inset: 0; z-index: 30; pointer-events: none; transition: background .35s ease, opacity .4s ease; }

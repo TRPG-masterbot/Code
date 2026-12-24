@@ -1,0 +1,173 @@
+/* 시작 화면들: 메뉴, 캐릭터 선택, 전투 시험장 (index.html이 base → screens → game → theme 순서로 불러온다. 뒤 파일이 앞 규칙을 덮어쓴다) */
+/* ---------- 메뉴 */
+/* 왼쪽: 우물 바닥의 종 그림(움직임 있음) / 오른쪽: 어둡게 이어지는 그라데이션 위에 시작 패널 */
+#screen-menu { align-items: flex-end; justify-content: center; padding-right: clamp(24px, 7vw, 120px); overflow: hidden; }
+.menu-art { position: absolute; inset: 0; z-index: 0; background: #07060a; overflow: hidden; }
+/* 그림 틀: 16:9 비율 그대로 화면을 덮고, 종이 왼쪽(약 32%)에 오도록 왼쪽으로 18% 민다.
+   아래 움직임 층(빛줄기·불빛·먼지)은 이 틀 안의 % 좌표라서 그림과 항상 같이 움직인다. */
+.art-stage { position: absolute; left: 0; top: 50%; width: max(100vw, 177.78vh); aspect-ratio: 16 / 9; transform: translate(-18%, -50%);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 54%, rgba(0,0,0,.55) 80%, transparent 100%); mask-image: linear-gradient(to right, #000 0, #000 54%, rgba(0,0,0,.55) 80%, transparent 100%); }
+.art-stage > * { position: absolute; inset: 0; }
+.art-img { background: url("assets/bg/menu_well.webp") center / cover no-repeat; transform-origin: 51% 72%; animation: artzoom 36s ease-in-out infinite alternate; }
+@keyframes artzoom { from { transform: scale(1); } to { transform: scale(1.07); } }
+.art-fog { background: radial-gradient(ellipse 38% 22% at 42% 78%, rgba(150,190,185,.16), transparent 70%), radial-gradient(ellipse 34% 18% at 64% 70%, rgba(130,170,170,.12), transparent 70%); mix-blend-mode: screen; animation: artfog 22s ease-in-out infinite alternate; }
+@keyframes artfog { from { transform: translateX(-3%); opacity: .7; } to { transform: translateX(3%); opacity: 1; } }
+/* 위에서 내려오는 빛줄기: 한 점(우물 입구)에서 퍼지는 부채꼴을 천천히 흔들고 깜빡이게 한다 */
+.art-rays { mix-blend-mode: screen; transform-origin: 60% -6%; -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 35%, transparent 78%); mask-image: linear-gradient(to bottom, #000 0, #000 35%, transparent 78%); }
+.art-rays.r1 { background: conic-gradient(from 160deg at 60% -6%, transparent 0deg, rgba(190,232,226,.20) 5deg, transparent 10deg, transparent 15deg, rgba(190,232,226,.14) 19deg, transparent 24deg, transparent 30deg, rgba(190,232,226,.22) 35deg, transparent 41deg, transparent 50deg); filter: blur(5px); animation: raysway 11s ease-in-out infinite alternate; }
+.art-rays.r2 { background: conic-gradient(from 168deg at 61% -6%, transparent 0deg, rgba(220,245,240,.16) 4deg, transparent 8deg, transparent 17deg, rgba(220,245,240,.18) 21deg, transparent 26deg, transparent 38deg); filter: blur(9px); animation: raysway2 17s ease-in-out infinite alternate; }
+@keyframes raysway { 0% { transform: rotate(-2.2deg); opacity: .55; } 50% { opacity: 1; } 100% { transform: rotate(2.2deg); opacity: .7; } }
+@keyframes raysway2 { 0% { transform: rotate(2deg); opacity: 1; } 55% { opacity: .5; } 100% { transform: rotate(-2.5deg); opacity: .85; } }
+/* 종 밑의 호박색 불빛: 숨 쉬듯 일렁임 */
+.art-glow { background: radial-gradient(ellipse 9% 12% at 52% 77%, rgba(255,150,60,.55), rgba(255,120,40,.18) 55%, transparent 100%); mix-blend-mode: screen; animation: glow 5.5s ease-in-out infinite; }
+@keyframes glow { 0%,100% { opacity: .55; transform: scale(.96); } 30% { opacity: 1; transform: scale(1.04); } 55% { opacity: .7; } 78% { opacity: .95; transform: scale(1.02); } }
+/* 떠다니는 먼지: 점 몇 개를 box-shadow로 찍어 두고 천천히 위로 올린다 */
+.art-dust { inset: auto; left: 0; top: 0; width: 2px; height: 2px; border-radius: 50%; background: transparent; }
+.art-dust.d1 { box-shadow: 36vw 20vh 0 0 rgba(210,240,235,.6), 41vw 34vh 0 0 rgba(210,240,235,.45), 47vw 12vh 0 1px rgba(210,240,235,.5), 52vw 44vh 0 0 rgba(210,240,235,.5), 44vw 56vh 0 0 rgba(210,240,235,.4), 58vw 28vh 0 1px rgba(210,240,235,.5), 39vw 66vh 0 0 rgba(210,240,235,.35), 55vw 60vh 0 0 rgba(210,240,235,.4); animation: dustup 16s linear infinite; }
+.art-dust.d2 { box-shadow: 34vw 40vh 0 0 rgba(255,225,180,.5), 49vw 26vh 0 0 rgba(255,225,180,.55), 56vw 50vh 0 1px rgba(255,225,180,.4), 42vw 8vh 0 0 rgba(255,225,180,.45), 60vw 16vh 0 0 rgba(255,225,180,.4), 46vw 70vh 0 0 rgba(255,225,180,.35); animation: dustup 23s linear infinite -9s; }
+@keyframes dustup { from { transform: translate(0, 6vh); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { transform: translate(2vw, -12vh); opacity: 0; } }
+/* 오른쪽을 어둡게 이어 주고 가장자리를 눌러 글씨가 읽히게 한다 */
+.art-shade { position: absolute; inset: 0; background: linear-gradient(to right, transparent 38%, rgba(7,6,10,.22) 56%, rgba(7,6,10,.52) 76%, rgba(7,6,10,.84) 100%), radial-gradient(ellipse at 36% 50%, transparent 45%, rgba(0,0,0,.42) 100%); }
+/* ---- 비교용 변형: 주소 끝에 ?menu=water → 물에 잠긴 종 그림 + 물결·빛 움직임 (index.html 끝의 작은 스크립트가 클래스를 붙인다) */
+.art-ripples, .art-sheen, .art-water { display: none; }
+/* 물결: 그림 위에 고리를 얹지 않고, 같은 그림의 물 영역만 한 장 더 겹쳐 SVG 왜곡 필터(index.html의 #water-warp)로 일렁이게 한다.
+   마스크 PNG가 종 몸통·바위를 빼고 물만 고르므로 종은 흔들리지 않는다. 그림과 같은 확대 애니메이션을 써서 어긋나지 않는다. */
+.menu-water .art-water { display: block; background: url("assets/bg/menu_water.webp") center / cover no-repeat; transform-origin: 30% 66%; animation: artzoom 36s ease-in-out infinite alternate;
+  -webkit-mask: url("assets/bg/menu_water_mask.png") center / cover no-repeat; mask: url("assets/bg/menu_water_mask.png") center / cover no-repeat; filter: url(#water-warp); }
+.menu-water .art-stage { transform: translate(-3%, -50%);
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 62%, rgba(0,0,0,.6) 84%, transparent 100%); mask-image: linear-gradient(to right, #000 0, #000 62%, rgba(0,0,0,.6) 84%, transparent 100%); }
+/* 영상이 재생되기 시작하면(has-video) 영상이 그림을 대신한다. 재생 전·실패 시에는 그림(포스터)이 그대로 보인다. */
+.art-video { width: 100%; height: 100%; object-fit: cover; pointer-events: none; opacity: 0; }
+.art-video.on { opacity: 1; transition: opacity 1.3s linear; }
+.menu-water.has-video .art-water { display: none; }
+.menu-water .art-img { background-image: url("assets/bg/menu_water.webp"); transform-origin: 30% 66%; }
+.menu-water .art-fog { background: radial-gradient(ellipse 30% 14% at 40% 72%, rgba(150,190,185,.16), transparent 70%), radial-gradient(ellipse 30% 14% at 62% 80%, rgba(130,170,170,.10), transparent 70%); }
+/* 빛줄기: 그림 속 빛이 위(약 47%)에서 왼쪽 아래로 내려오는 각도에 맞춘다 */
+.menu-water .art-rays { transform-origin: 47% -6%; }
+.menu-water .art-rays.r1 { background: conic-gradient(from 176deg at 47% -6%, transparent 0deg, rgba(190,232,226,.20) 5deg, transparent 10deg, transparent 15deg, rgba(190,232,226,.14) 19deg, transparent 24deg, transparent 30deg, rgba(190,232,226,.22) 35deg, transparent 41deg, transparent 50deg); }
+.menu-water .art-rays.r2 { background: conic-gradient(from 182deg at 48% -6%, transparent 0deg, rgba(220,245,240,.16) 4deg, transparent 8deg, transparent 17deg, rgba(220,245,240,.18) 21deg, transparent 26deg, transparent 38deg); }
+.menu-water .art-glow { background: radial-gradient(ellipse 7% 10% at 33% 60%, rgba(255,170,80,.34), rgba(255,130,50,.10) 60%, transparent 100%); }
+/* 물결: 종이 물에 닿은 자리(약 36%, 67%)에서 타원 고리가 번져 나가며 사라진다 */
+.art-ripples i { position: absolute; left: 36%; top: 67%; width: 34%; height: 15%; border: 1.5px solid rgba(190,235,230,.42); border-radius: 50%; transform: translate(-50%, -50%) scale(.2); opacity: 0; filter: blur(.6px); animation: ripple 9s ease-out infinite; }
+.art-ripples i:nth-child(2) { animation-delay: -3s; }
+.art-ripples i:nth-child(3) { animation-delay: -6s; }
+@keyframes ripple { 0% { transform: translate(-50%, -50%) scale(.2); opacity: 0; } 12% { opacity: .65; } 100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; } }
+/* 물 표면의 일렁임: 가는 빛 줄무늬 두 겹을 서로 반대로 천천히 흘려 찰랑이는 느낌을 낸다 */
+.art-sheen { inset: auto; left: 20%; top: 60%; width: 62%; height: 40%; mix-blend-mode: screen; filter: blur(1.2px); opacity: .85;
+  background: repeating-linear-gradient(172deg, transparent 0 16px, rgba(185,235,228,.10) 18px 20px, transparent 22px 44px), repeating-linear-gradient(8deg, transparent 0 26px, rgba(185,235,228,.08) 28px 30px, transparent 32px 62px);
+  background-size: 120% 100%, 120% 100%; -webkit-mask-image: radial-gradient(ellipse at 42% 40%, #000 8%, transparent 70%); mask-image: radial-gradient(ellipse at 42% 40%, #000 8%, transparent 70%);
+  animation: sheen 14s linear infinite; }
+@keyframes sheen { 0% { background-position: 0 0, 0 0; opacity: .55; } 50% { opacity: 1; } 100% { background-position: 44px 18px, -62px 12px; opacity: .55; } }
+.menu-water .art-shade { background: linear-gradient(to right, transparent 45%, rgba(7,6,10,.2) 62%, rgba(7,6,10,.5) 80%, rgba(7,6,10,.82) 100%), radial-gradient(ellipse at 30% 55%, transparent 45%, rgba(0,0,0,.4) 100%); }
+@media (max-width: 900px) { .menu-water .art-stage { left: 50%; top: 0; transform: translate(-27%, -50%); -webkit-mask-image: none; mask-image: none; } }
+@media (prefers-reduced-motion: reduce) { .art-ripples i, .art-sheen { animation: none; } }
+/* 시작 패널: 우물 벽(청록 이끼 돌)과 구리 틀, 종의 호박색 불빛으로 그림과 같은 재질·색을 쓴다 */
+.menu-wrap { --moss: #6fb8ad; --verd: #4a8c83; --amber: #ffb060; --ember: #e07a3c;
+  position: relative; z-index: 1; text-align: center; width: min(430px, 100%); padding: 44px 36px 32px; border-radius: 3px;
+  border: 1px solid rgba(111,184,173,.34);
+  background:
+    /* 네 모서리의 L자 쇠장식(호박색)과 리벳 */
+    linear-gradient(var(--amber), var(--amber)) 9px 9px / 20px 2px no-repeat, linear-gradient(var(--amber), var(--amber)) 9px 9px / 2px 20px no-repeat,
+    linear-gradient(var(--amber), var(--amber)) right 9px top 9px / 20px 2px no-repeat, linear-gradient(var(--amber), var(--amber)) right 9px top 9px / 2px 20px no-repeat,
+    linear-gradient(var(--amber), var(--amber)) 9px bottom 9px / 20px 2px no-repeat, linear-gradient(var(--amber), var(--amber)) 9px bottom 9px / 2px 20px no-repeat,
+    linear-gradient(var(--amber), var(--amber)) right 9px bottom 9px / 20px 2px no-repeat, linear-gradient(var(--amber), var(--amber)) right 9px bottom 9px / 2px 20px no-repeat,
+    radial-gradient(circle, #d9a15a 0 1.6px, #3a2410 2.4px, transparent 3.2px) 16px 16px / 7px 7px no-repeat,
+    radial-gradient(circle, #d9a15a 0 1.6px, #3a2410 2.4px, transparent 3.2px) right 16px top 16px / 7px 7px no-repeat,
+    radial-gradient(circle, #d9a15a 0 1.6px, #3a2410 2.4px, transparent 3.2px) 16px bottom 16px / 7px 7px no-repeat,
+    radial-gradient(circle, #d9a15a 0 1.6px, #3a2410 2.4px, transparent 3.2px) right 16px bottom 16px / 7px 7px no-repeat,
+    /* 돌 질감: 잔 노이즈 + 벽돌 줄눈 */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .8 0 0 0 0 .75 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E"),
+    repeating-linear-gradient(180deg, transparent 0 41px, rgba(0,0,0,.28) 41px 43px),
+    linear-gradient(180deg, rgba(18,30,31,.90), rgba(8,14,15,.95));
+  box-shadow: inset 0 0 0 5px rgba(6,11,12,.92), inset 0 0 0 6px rgba(111,184,173,.20), inset 0 0 70px rgba(0,0,0,.65), 0 22px 70px rgba(0,0,0,.7), 0 0 46px rgba(60,150,140,.14); }
+/* 위쪽: 구리색 가는 선(가운데가 밝음) / 아래쪽: 종 불빛이 바닥에서 올라오는 듯한 은은한 호박색 */
+.menu-wrap::before { content: ""; position: absolute; left: 36px; right: 36px; top: -1px; height: 2px; background: linear-gradient(90deg, transparent, var(--amber), transparent); box-shadow: 0 0 14px rgba(255,160,70,.5); }
+.menu-wrap::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 90px; pointer-events: none; background: radial-gradient(ellipse 70% 100% at 50% 100%, rgba(255,140,50,.16), transparent 75%); animation: panelglow 5.5s ease-in-out infinite; }
+@keyframes panelglow { 0%,100% { opacity: .6; } 30% { opacity: 1; } 55% { opacity: .75; } 78% { opacity: .95; } }
+.menu-bell { display: none; width: 92px; margin: 0 auto 6px; filter: drop-shadow(0 0 18px rgba(214,176,106,.45)); animation: sway 6s ease-in-out infinite; transform-origin: 50% 8%; }
+@keyframes sway { 0%,100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.title { font-family: var(--title); font-size: clamp(46px, 6vw, 76px); margin: 0; letter-spacing: .12em; color: #f6e6c4; text-shadow: 0 0 26px rgba(255,150,60,.38), 0 2px 0 #1c1007, 0 0 3px rgba(0,0,0,.8); animation: titleglow 5.5s ease-in-out infinite; }
+@keyframes titleglow { 0%,100% { text-shadow: 0 0 18px rgba(255,150,60,.25), 0 2px 0 #1c1007, 0 0 3px rgba(0,0,0,.8); } 30% { text-shadow: 0 0 34px rgba(255,160,70,.55), 0 2px 0 #1c1007, 0 0 3px rgba(0,0,0,.8); } }
+.subtitle { color: #9db8b1; margin: 12px 0 30px; font-size: 15px; line-height: 1.6; }
+.subtitle::after { content: ""; display: block; width: 150px; height: 1px; margin: 22px auto 0; background: linear-gradient(90deg, transparent, var(--moss), var(--amber), var(--moss), transparent); opacity: .75; }
+.menu-buttons { display: flex; flex-direction: column; gap: 12px; width: min(320px, 100%); margin: 0 auto; }
+/* 시작 패널 안의 버튼만: 어두운 돌판 → 마우스를 올리면 종 불빛이 번진다 (다른 화면의 .btn은 그대로) */
+.menu-buttons .btn { position: relative; border-radius: 3px; border: 1px solid rgba(111,184,173,.30); color: #dbe8e3; letter-spacing: .08em; text-shadow: 0 1px 2px rgba(0,0,0,.7);
+  background: linear-gradient(180deg, rgba(34,52,52,.88), rgba(14,24,25,.95)); box-shadow: inset 0 1px 0 rgba(170,225,215,.10), inset 0 -10px 16px rgba(0,0,0,.35); transition: border-color .25s, box-shadow .25s, color .25s, background .25s, transform .1s; }
+.menu-buttons .btn small { color: #86a39b; }
+.menu-buttons .btn:hover:not(:disabled) { border-color: var(--amber); color: #fff0d6; background: linear-gradient(180deg, rgba(60,46,32,.9), rgba(22,18,14,.96)); box-shadow: inset 0 0 22px rgba(255,150,60,.16), 0 0 24px rgba(255,140,50,.28); }
+.menu-buttons .btn.primary { border-color: rgba(255,176,96,.75); color: #ffeccd; background: linear-gradient(180deg, rgba(150,88,36,.95), rgba(68,36,14,.97)); box-shadow: inset 0 1px 0 rgba(255,214,160,.32), inset 0 -10px 16px rgba(0,0,0,.3), 0 0 22px rgba(255,140,50,.22); animation: btnglow 5.5s ease-in-out infinite; }
+.menu-buttons .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, rgba(190,112,46,.97), rgba(88,46,18,.98)); box-shadow: inset 0 1px 0 rgba(255,224,176,.45), 0 0 34px rgba(255,150,60,.5); }
+@keyframes btnglow { 0%,100% { box-shadow: inset 0 1px 0 rgba(255,214,160,.32), inset 0 -10px 16px rgba(0,0,0,.3), 0 0 14px rgba(255,140,50,.14); } 30% { box-shadow: inset 0 1px 0 rgba(255,214,160,.32), inset 0 -10px 16px rgba(0,0,0,.3), 0 0 28px rgba(255,140,50,.34); } }
+.menu-buttons .btn.ghost { background: transparent; box-shadow: none; }
+.menu-note { color: #6f8a84; font-size: 12px; margin-top: 26px; }
+@media (max-width: 900px) {
+  #screen-menu { align-items: center; justify-content: center; padding: 0 16px; }
+  .art-stage { left: 50%; top: 0; transform: translate(-50.5%, -50%); -webkit-mask-image: none; mask-image: none; }
+  .art-shade { background: linear-gradient(to bottom, rgba(7,6,10,.2), rgba(7,6,10,.75) 60%, #07060a 100%); }
+  .menu-wrap { margin-top: 36vh; padding: 34px 22px 22px; }
+  .menu-bell { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .art-img, .art-fog, .art-rays, .art-glow, .art-dust, .menu-wrap::after, .title, .menu-buttons .btn.primary { animation: none; } }
+
+/* ---------- 캐릭터 선택 */
+.char-list { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; padding: 8px 24px 16px; align-content: start; max-width: 1200px; width: 100%; margin: 0 auto; }
+/* 뒷배경(폐허가 된 선술집 지하)은 흐리고 어둡게 눌러 두고, 캐릭터 초상과 카드만 또렷하게 보이게 한다.
+   배경 그림은 화면(section) 안의 ::before/::after로 깔아서 index.html·app.js를 건드리지 않는다. */
+#screen-charselect { --amber: #ffb060; --moss: #6fb8ad; overflow: hidden;
+  --noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .8 0 0 0 0 .75 0 0 0 .5 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.16'/%3E%3C/svg%3E"); }
+#screen-charselect::before { content: ""; position: absolute; inset: -40px; z-index: -1; background: url("assets/bg/select_cellar.webp") center / cover no-repeat; filter: blur(7px) brightness(.5) saturate(.85); }
+#screen-charselect::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, rgba(5,9,10,.10) 0%, rgba(4,7,8,.62) 100%), linear-gradient(to bottom, rgba(4,7,8,.35), transparent 22%, transparent 78%, rgba(4,7,8,.75)); }
+#screen-charselect .screen-head h2 { color: #f6e6c4; letter-spacing: .08em; text-shadow: 0 0 22px rgba(255,150,60,.35), 0 2px 0 #1c1007; }
+.char-card { position: relative; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-start; background:
+    linear-gradient(var(--amber), var(--amber)) 7px 7px / 14px 2px no-repeat, linear-gradient(var(--amber), var(--amber)) 7px 7px / 2px 14px no-repeat,
+    linear-gradient(var(--amber), var(--amber)) right 7px top 7px / 14px 2px no-repeat, linear-gradient(var(--amber), var(--amber)) right 7px top 7px / 2px 14px no-repeat,
+    linear-gradient(var(--amber), var(--amber)) 7px bottom 7px / 14px 2px no-repeat, linear-gradient(var(--amber), var(--amber)) 7px bottom 7px / 2px 14px no-repeat,
+    linear-gradient(var(--amber), var(--amber)) right 7px bottom 7px / 14px 2px no-repeat, linear-gradient(var(--amber), var(--amber)) right 7px bottom 7px / 2px 14px no-repeat,
+    var(--noise), linear-gradient(180deg, rgba(18,30,31,.92), rgba(8,14,15,.96));
+  border: 1px solid rgba(111,184,173,.30); border-radius: 3px; padding: 18px 18px 16px; cursor: pointer; text-align: left; color: var(--ink);
+  box-shadow: inset 0 0 0 4px rgba(6,11,12,.92), inset 0 0 0 5px rgba(111,184,173,.16), 0 14px 40px rgba(0,0,0,.6);
+  transition: border-color .25s, transform .25s, box-shadow .25s, opacity .25s; }
+.char-card:hover { transform: translateY(-4px); border-color: rgba(255,176,96,.6); }
+.char-card.selected { transform: translateY(-6px); border-color: var(--amber);
+  box-shadow: inset 0 0 0 4px rgba(6,11,12,.92), inset 0 0 0 5px rgba(255,176,96,.4), 0 0 34px rgba(255,140,50,.32), 0 18px 46px rgba(0,0,0,.65); }
+/* 하나를 고르면 나머지는 살짝 물러나 초점이 고른 캐릭터에 모인다 */
+.char-list:has(.char-card.selected) .char-card:not(.selected) { opacity: .66; }
+.char-list:has(.char-card.selected) .char-card:not(.selected):hover { opacity: .95; }
+.char-card .portrait { position: relative; overflow: hidden; border: 1px solid rgba(255,176,96,.38); border-radius: 2px; box-shadow: 0 0 18px rgba(0,0,0,.6); }
+.char-card .portrait::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(6,11,12,.62), transparent 40%), radial-gradient(ellipse at 50% 38%, transparent 55%, rgba(0,0,0,.35) 100%); }
+.char-card img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #0d0b10; filter: saturate(.85) brightness(.86); transition: filter .35s, transform .6s ease; }
+.char-card:hover img { filter: saturate(1) brightness(1); transform: scale(1.04); }
+.char-card.selected img { filter: saturate(1.05) brightness(1.05); transform: scale(1.04); }
+.char-card h3 { margin: 14px 0 2px; font-family: var(--title); font-size: 24px; color: #f6e6c4; text-shadow: 0 2px 0 #1c1007; }
+.char-card .cls { color: #e0b078; font-size: 13px; }
+.char-card .mini { display: flex; gap: 12px; margin: 10px 0; font-size: 14px; color: #9db8b1; }
+.char-card .mini b { color: #dbe8e3; }
+.abil { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.abil div { text-align: center; background: rgba(0,0,0,.34); border: 1px solid rgba(111,184,173,.22); border-radius: 2px; padding: 4px 0; font-size: 11px; color: #86a39b; }
+.abil b { display: block; font-size: 15px; color: #dbe8e3; }
+.char-card .line { font-size: 13px; color: #9db8b1; margin-top: 8px; line-height: 1.5; }
+.charselect-foot { display: flex; justify-content: center; align-items: center; gap: 16px; padding: 16px; flex-wrap: wrap; }
+.seed { color: #9db8b1; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.seed input { width: 100px; background: rgba(0,0,0,.5); border: 1px solid rgba(111,184,173,.3); color: var(--ink); padding: 6px 8px; border-radius: 3px; font-family: inherit; }
+/* 이 화면의 버튼도 메뉴와 같은 돌판 + 호박색 불빛 */
+#screen-charselect .btn { border-radius: 3px; border: 1px solid rgba(111,184,173,.30); color: #dbe8e3; letter-spacing: .06em; text-shadow: 0 1px 2px rgba(0,0,0,.7);
+  background: linear-gradient(180deg, rgba(34,52,52,.88), rgba(14,24,25,.95)); box-shadow: inset 0 1px 0 rgba(170,225,215,.10), inset 0 -8px 14px rgba(0,0,0,.35); }
+#screen-charselect .btn:hover:not(:disabled) { border-color: var(--amber); color: #fff0d6; box-shadow: inset 0 0 20px rgba(255,150,60,.16), 0 0 22px rgba(255,140,50,.28); }
+#screen-charselect .btn.primary { border-color: rgba(255,176,96,.75); color: #ffeccd; background: linear-gradient(180deg, rgba(150,88,36,.95), rgba(68,36,14,.97)); box-shadow: inset 0 1px 0 rgba(255,214,160,.32), 0 0 20px rgba(255,140,50,.22); }
+#screen-charselect .btn.primary:hover:not(:disabled) { background: linear-gradient(180deg, rgba(190,112,46,.97), rgba(88,46,18,.98)); box-shadow: inset 0 1px 0 rgba(255,224,176,.45), 0 0 32px rgba(255,150,60,.5); }
+#screen-charselect .btn.ghost { background: rgba(8,14,15,.5); box-shadow: none; }
+
+/* ---------- 전투 시험장 */
+.arena-body { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 340px; gap: 24px; padding: 8px 24px 24px; max-width: 1100px; width: 100%; margin: 0 auto; }
+.arena-body h3 { font-family: var(--title); color: var(--gold); margin: 6px 0 10px; }
+.enc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+.enc { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; cursor: pointer; color: var(--ink); text-align: left; display: flex; gap: 10px; align-items: center; }
+.enc img { width: 54px; height: 54px; border-radius: 6px; background: #0d0b10; }
+.enc.selected { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold); }
+.enc .t { font-size: 15px; } .enc .s { font-size: 12px; color: var(--ink-dim); }
+.arena-chars { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.arena-chars button { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px; color: var(--ink); cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.arena-chars img { width: 36px; height: 36px; border-radius: 50%; }
+.arena-chars button.selected { border-color: var(--gold); }
+.hint { color: var(--ink-faint); font-size: 12px; }

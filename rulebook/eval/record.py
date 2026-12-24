@@ -256,7 +256,7 @@ def record(name, note=""):          # 개발셋 평가 → 출력 + 기록 파�
         "메모": note,
         "질문 세트": config.DEV_NAME,                 # 개발셋·테스트 세트 기록이 섞이지 않게
         "청크": config.CHUNK_NAME,
-        "모델": config.GEMINI_MODEL if config.LLM == "gemini" else base.GEN_MODEL,
+        "모델": base.GEMINI_MODEL if base.LLM == "gemini" else base.GEN_MODEL,
         "GPU": gpuname(),
         "1등": top1, "3등 안": top3, "5등 안": top5, "MRR": round(mrr, 3),
         "정답 근거": normal["정답 근거"], "다른 근거": normal["다른 근거"], "거절": normal["거절"],

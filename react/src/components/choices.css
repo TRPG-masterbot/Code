@@ -1,4 +1,4 @@
-/* 선택지 추가 모양 (Game.jsx Choices). public/style.css는 기존 web/ 복사본이라 손대지 않고 여기 따로 둔다 */
+/* 선택지 추가 모양 (Game.jsx Choices). 공통 화면 모양(public/의 css)과 따로 둔다 */
 
 /* 이동 선택지 앞 줄바꿈: 한 줄 전체를 차지하는 빈 칸 + 옅은 구분선 */
 .choices.flat .choice-break { flex: 0 0 100%; height: 0; margin: 2px 0; border-top: 1px dashed rgba(214,176,106,.18); }

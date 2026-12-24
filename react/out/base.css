@@ -1,0 +1,62 @@
+/* 「잠긴 종」 화면 스타일. 색·글꼴은 아래 :root 변수로 모아 두었다 (색을 바꿀 때는 여기만 고친다).
+   클래스 이름은 React 컴포넌트가 만드는 요소(.ev, .choice, .enemy 등)와 짝이다. 낮은·좁은 화면 배치(@media)는 game.css, 재질 덮어쓰기는 theme.css. */
+:root {
+  --ink: #e9e0cc; --ink-dim: #a99f8a; --ink-faint: #6f6757;
+  --gold: #d6b06a; --gold-deep: #9c7a3c; --ember: #e07a3c; --blood: #c4483e; --heal: #7fbf8a; --mana: #7fa2d6;
+  --panel: rgba(16, 14, 20, .78); --panel-solid: #15131a; --line: rgba(214, 176, 106, .22); --line-strong: rgba(214, 176, 106, .5);
+  --shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  --serif: "Gowun Batang", "Noto Serif KR", "Nanum Myeongjo", serif;
+  --title: "Nanum Myeongjo", "Gowun Batang", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #07060a; color: var(--ink); font-family: var(--serif); }
+body { overflow: hidden; }
+button { font-family: inherit; }
+img { display: block; }
+
+/* ---------- 배경 */
+.bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; }
+.bg-layer { position: absolute; inset: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 1.4s ease; transform: scale(1.04); animation: drift 40s ease-in-out infinite alternate; }
+/* 글이 놓이는 왼쪽 위는 배경을 거의 지우고, 오른쪽 아래로 갈수록 그림이 비치게 대각선으로 마스크한다 */
+.bg-layer { -webkit-mask-image: linear-gradient(to bottom right, transparent 14%, rgba(0,0,0,.10) 46%, rgba(0,0,0,.55) 78%, rgba(0,0,0,.92) 100%); mask-image: linear-gradient(to bottom right, transparent 14%, rgba(0,0,0,.10) 46%, rgba(0,0,0,.55) 78%, rgba(0,0,0,.92) 100%); }
+.bg-layer.show { opacity: .9; filter: brightness(.85) saturate(.9); }
+body.no-bg .bg-layer.show { opacity: 0; }               /* 상단 [배경: 꺼짐] 버튼 */
+@keyframes drift { from { transform: scale(1.04) translateX(0); } to { transform: scale(1.08) translateX(-1.2%); } }
+/* ---- 피격 효과: 맞으면 가장자리가 붉게 번쩍이고 타격 자국이 스치며 화면이 흔들린다 (추락은 더 길고 어둡게) */
+#hit-fx { position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0; overflow: hidden;
+  background: radial-gradient(ellipse at 50% 50%, rgba(140,0,0,0) 50%, rgba(175,10,10,.22) 80%, rgba(110,0,0,.5) 100%); }
+#hit-fx::before { content: ""; position: absolute; inset: 0; background: rgba(255,50,35,.07); }
+#hit-fx::after { content: ""; position: absolute; left: -10%; top: 40%; width: 120%; height: 5px; border-radius: 3px; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,238,225,.95) 30%, rgba(255,238,225,.95) 70%, transparent); box-shadow: 0 0 16px 4px rgba(255,70,50,.65); transform: rotate(-24deg) scaleX(0); }
+#hit-fx.hit { animation: hitflash .75s ease-out both; }
+#hit-fx.hit::after { animation: hitslash .45s ease-out both; }
+#hit-fx.fall { animation: fallflash 1.6s ease-out both; background-color: rgba(25,0,0,0); }
+#hit-fx.fall::after { display: none; }
+@keyframes hitflash { 0% { opacity: 0; } 7% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hitslash { 0% { opacity: 1; transform: rotate(-24deg) scaleX(0); } 35% { opacity: 1; transform: rotate(-24deg) scaleX(1); } 100% { opacity: 0; transform: rotate(-24deg) scaleX(1); } }
+@keyframes fallflash { 0% { opacity: 0; background-color: rgba(25,0,0,0); } 9% { opacity: 1; } 45% { opacity: .9; background-color: rgba(25,0,0,.4); } 100% { opacity: 0; background-color: rgba(25,0,0,0); } }
+#screen-game.shake { animation: herohit-shake .4s ease-out; }
+#screen-game.shake-fall { animation: herohit-shakefall 1s ease-out; }
+@keyframes herohit-shake { 0%, 100% { transform: none; } 15% { transform: translate(-5px, 2px); } 30% { transform: translate(4px, -3px); } 45% { transform: translate(-3px, -1px); } 60% { transform: translate(2px, 2px); } 80% { transform: translate(-1px, 1px); } }
+@keyframes herohit-shakefall { 0%, 100% { transform: none; } 8% { transform: translate(0, 16px); } 18% { transform: translate(-9px, -10px); } 30% { transform: translate(8px, 9px); } 45% { transform: translate(-6px, -5px); } 62% { transform: translate(4px, 4px); } 80% { transform: translate(-2px, -1px); } }
+@media (prefers-reduced-motion: reduce) { #screen-game.shake, #screen-game.shake-fall { animation: none; } }
+.vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 40%, transparent 30%, rgba(0,0,0,.55) 75%, rgba(0,0,0,.9) 100%); }
+.fog { position: absolute; inset: -20%; background: radial-gradient(ellipse at 30% 80%, rgba(120,110,140,.10), transparent 60%), radial-gradient(ellipse at 80% 70%, rgba(90,100,120,.10), transparent 55%); animation: fog 30s linear infinite alternate; pointer-events: none; }
+@keyframes fog { from { transform: translateX(-3%); } to { transform: translateX(3%); } }
+
+/* ---------- 화면 공통 */
+.screen { position: relative; z-index: 1; display: none; height: 100%; }
+.screen.active { display: flex; flex-direction: column; }
+.btn { appearance: none; border: 1px solid var(--line-strong); background: linear-gradient(180deg, rgba(40,34,44,.9), rgba(22,19,26,.95)); color: var(--ink); padding: 12px 22px; border-radius: 6px; font-size: 16px; cursor: pointer; letter-spacing: .02em; transition: border-color .2s, transform .1s, box-shadow .2s; }
+.btn:hover:not(:disabled) { border-color: var(--gold); box-shadow: 0 0 18px rgba(214,176,106,.25); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: linear-gradient(180deg, #6b4f22, #3d2c12); border-color: var(--gold); color: #fff3d6; }
+.btn.ghost { background: transparent; }
+.btn.small { padding: 7px 14px; font-size: 14px; }
+.btn small { display: block; font-size: 11px; color: var(--ink-dim); margin-top: 2px; }
+.screen-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 18px 24px; gap: 12px; }
+.screen-head > :first-child { justify-self: start; }
+.screen-head h2 { margin: 0; font-family: var(--title); font-size: 26px; color: var(--gold); text-align: center; }
+.screen-head .tag { justify-self: end; color: var(--ink-dim); font-size: 13px; }
+.hidden { display: none !important; }

@@ -1,0 +1,319 @@
+{
+  "schema": "bae_runtime_files.v20",
+  "version": "output-web-r22-refactor-20261224",
+  "files": {
+    "actions.py": {
+      "bytes": 725,
+      "sha256": "594eaebae4169e21d87f750f47f119451eb564450542956be823426ef257be66"
+    },
+    "actionsparts/__init__.py": {
+      "bytes": 93,
+      "sha256": "aa109e002dfe6561d5147aec3e605f70ec256489d282f858d6966c0578129865"
+    },
+    "actionsparts/intents.py": {
+      "bytes": 25705,
+      "sha256": "f1146385dd5a936fe3423a1a3378d046ee7357054fd1459c33c13d4f0897bc59"
+    },
+    "actionsparts/world.py": {
+      "bytes": 19480,
+      "sha256": "fc9c652b93cd3e29110bc725efc9773b3b9fab124c85d47ac079290b89090cb4"
+    },
+    "campaign.py": {
+      "bytes": 578,
+      "sha256": "4dba6d3b86a205d3031a722903814de027392a29d463873f2cec3b0ecc515e01"
+    },
+    "campaign_data/scene3.json": {
+      "bytes": 35761,
+      "sha256": "c557f043afdf853927358e00a1bddc2d2bb44b12b98462f16afa52c3b5522ea5"
+    },
+    "campaign_data/scene4.json": {
+      "bytes": 26205,
+      "sha256": "961fe7cdb41d8259509f69d5b001efc438719580d1736aa5375061b26d45e8a4"
+    },
+    "campaign_data/scene5.json": {
+      "bytes": 32481,
+      "sha256": "36fec260aab664896e08413e3da16156ce4f8fd25cc4fa4ae36a5f284c936252"
+    },
+    "campaign_data/scene6.json": {
+      "bytes": 32703,
+      "sha256": "35f2e848080f7e2aae801ea86a45c945591f2f6e5fe7573cd6bdd85b4d12424e"
+    },
+    "campaignparts/__init__.py": {
+      "bytes": 114,
+      "sha256": "7d058ce89c34e42fd5e6cb6988b8ad7cf28c3d749a4eeffe6e0e88b51c4ff3ea"
+    },
+    "campaignparts/base.py": {
+      "bytes": 839,
+      "sha256": "a378c4e047c69c39af28b2c550a0f4fcdaa024c4b755de4d48ffba1bd2494e6f"
+    },
+    "campaignparts/flow.py": {
+      "bytes": 29629,
+      "sha256": "806e8b944f89035cd780d6dfc55eb3a9150ff16ceb2e966c7cf42bf1297e6cc0"
+    },
+    "campaignparts/install.py": {
+      "bytes": 40719,
+      "sha256": "80272f14e3f4242ece0f89db834085d35e3a3c03e74e5e775c26355c006ac29b"
+    },
+    "campaignparts/rules.py": {
+      "bytes": 27869,
+      "sha256": "f9320e6d2ed353584543b5da59ecd6e91bd21eba383a4e8b9cd23cd58abe48ec"
+    },
+    "campaignparts/stages.py": {
+      "bytes": 23242,
+      "sha256": "92427de99a57a55fec6db2d6186cda35bd9a00baf0868ae043333fc31fd9c36d"
+    },
+    "diagnostic_export.py": {
+      "bytes": 926,
+      "sha256": "feab91357ee4e05fa374a5a42af56d43ce725803a1be64e9f72f865fd5ed2e84"
+    },
+    "evidence.py": {
+      "bytes": 864,
+      "sha256": "c45bbb2f5a20e38344666fe3d2ce78c6b997bc8acdead16e77e7aca8249fcb17"
+    },
+    "evidenceparts/__init__.py": {
+      "bytes": 95,
+      "sha256": "25ab032ef1dca8bc1ba924c769343620362fb235c737fe46bd0c5ef747ab34ca"
+    },
+    "evidenceparts/answers.py": {
+      "bytes": 29497,
+      "sha256": "1fb1d7d39003e233996c7ea3fe7f7d5fd8447ae107487db7c3f97b771d483c65"
+    },
+    "evidenceparts/claims.py": {
+      "bytes": 24574,
+      "sha256": "87289963825d1b1af83ae91337a9cdff39102b06f533263929e1f162632eec70"
+    },
+    "evidenceparts/observations.py": {
+      "bytes": 25330,
+      "sha256": "104b47b8ae5d90eea707026681f78331468d07a47827945363daac5027d59d14"
+    },
+    "evidenceparts/projection.py": {
+      "bytes": 24527,
+      "sha256": "d7db4909d895729298ecf82ac6adf8e0bf6ff86b54fb8531056a643fb7679a14"
+    },
+    "execution_environment.py": {
+      "bytes": 1478,
+      "sha256": "e7e43db69c9083ae71049d341a0c26590e543060d372c15455f1cb6cd4f96c05"
+    },
+    "exportparts/__init__.py": {
+      "bytes": 113,
+      "sha256": "e34e190171c2d69390e9f3cf59cee05b32c0ac8b36acc8f3435e73f1e9718a7f"
+    },
+    "exportparts/collect.py": {
+      "bytes": 22679,
+      "sha256": "07bc29f566e901bdbf3fea602f5160d98987226403c62a6c70d55af4cb988afc"
+    },
+    "exportparts/document.py": {
+      "bytes": 25225,
+      "sha256": "142d6c628036b0bf4e812251d7f68196e7fc1f968c91d46f385b9e8c4b5094f6"
+    },
+    "game/__init__.py": {
+      "bytes": 1170,
+      "sha256": "7c8f2149909f0c8267be696f5250b996bd2f7cd5bf0839820f965a1cd8f63bbb"
+    },
+    "game/combat.py": {
+      "bytes": 1822,
+      "sha256": "9def832a56931ad9853f64b75583f29eb52d91e7cd816f4a418655f6e4f41ad0"
+    },
+    "game/combatparts/__init__.py": {
+      "bytes": 115,
+      "sha256": "0d090e5ce62b1a1f46cdc7666223d13e43cc7d58fb33b4182c140ede348681a9"
+    },
+    "game/combatparts/attacks.py": {
+      "bytes": 22941,
+      "sha256": "c3a37118c1c6a09df98dcaca20f617185d929d3e26e23d85d55ca6b304c9f54c"
+    },
+    "game/combatparts/base.py": {
+      "bytes": 1325,
+      "sha256": "948b7e59b0efadc29952f79580e37d03b0837f554bb14ad09a2cfd02742819e1"
+    },
+    "game/combatparts/turns.py": {
+      "bytes": 22728,
+      "sha256": "c214c401712e39010d284d63c2e250ad73c53cccc15fdcd53c11b3124431efb8"
+    },
+    "game/content.py": {
+      "bytes": 8530,
+      "sha256": "06112a76d67597438bb79c65db748e183ce01e39e200a5e75be57e06346d75e1"
+    },
+    "game/data/cards.json": {
+      "bytes": 214400,
+      "sha256": "e5bac823ba1b3f139572114954e96b17b15eda239a39222a6e9708dc5edaa2f2"
+    },
+    "game/data/characters.json": {
+      "bytes": 4787,
+      "sha256": "4a867433ff952fd540723a680ac1b2146092107da458047e1a641a24ccddec6a"
+    },
+    "game/data/encounters.json": {
+      "bytes": 5377,
+      "sha256": "68d8f9fad5f9a6ab0e83586cf376db0c5df6be771361ee36bf63255444788917"
+    },
+    "game/data/items.json": {
+      "bytes": 10109,
+      "sha256": "29959c3f310094b1eaa7eb68cd606003bb674e91a935dbd58eb04daadd72d846"
+    },
+    "game/data/monsters.json": {
+      "bytes": 8121,
+      "sha256": "139f3ff70538ded630dcafae599a8f0b4e724eba233ee93f95145e0ee2837e5c"
+    },
+    "game/data/rules.json": {
+      "bytes": 5160,
+      "sha256": "ab1274ec923e590d84c96715cf1196b3ca2aa7196c7c92ea675bfe590f28d029"
+    },
+    "game/data/scene1.json": {
+      "bytes": 40174,
+      "sha256": "8b988ce8a8310e8cb2e10eead76054bd6bb5e52a1b0e8249b7ef49e7974f82d2"
+    },
+    "game/data/scene2.json": {
+      "bytes": 20535,
+      "sha256": "3a4941b4f416ee6a75687871299239a5ca5afd3fca97bb305be852e309610014"
+    },
+    "game/data/starting_equipment.json": {
+      "bytes": 8016,
+      "sha256": "57ee32c185483bea0b2f787083df93204d3d772e21c0bb35728f6b97748aff53"
+    },
+    "game/data/traps.json": {
+      "bytes": 5705,
+      "sha256": "72409f2596aa2bab578551f7de00f83f3182ff4bab1ffd6f492d9f95e58c6b61"
+    },
+    "game/dice.py": {
+      "bytes": 3991,
+      "sha256": "7281d8b88d3c0993c3564bfb2afc78aa0f53ddd57c8434c2d289825ed759f481"
+    },
+    "game/engine.py": {
+      "bytes": 3409,
+      "sha256": "d6391a9fdb3953d5db30169431aeb589c07d1f6366cf96e827b7c6d7dfd520ac"
+    },
+    "game/engineparts/__init__.py": {
+      "bytes": 112,
+      "sha256": "e04689a146283d87fa4ca8887f08650621d1157b3146448dd00518722a165042"
+    },
+    "game/engineparts/base.py": {
+      "bytes": 2457,
+      "sha256": "afb43dc58a53fac078c05ba9ddf741793934abaa0f078f3017e3244003e1999a"
+    },
+    "game/engineparts/choices.py": {
+      "bytes": 20963,
+      "sha256": "2be65e4f3a841ae155d3197e8ddb1af847911a28ddbce9b1c5cb36d2a7a4d169"
+    },
+    "game/engineparts/life.py": {
+      "bytes": 14164,
+      "sha256": "6bd6c629428f131a5a71ca3b48343ce613a06eb1f8b1ba609090dd2ad60cc989"
+    },
+    "game/engineparts/views.py": {
+      "bytes": 13498,
+      "sha256": "2fca5f224acf2ebb4c08e8f86b82dae0ad7bbad721756b43cbbecc88b2dfeb5d"
+    },
+    "game/engineparts/world.py": {
+      "bytes": 7985,
+      "sha256": "61a987886f21f5ada85e3a9a3de086ed63c98539187c93fd2abe17ef396e390b"
+    },
+    "game/events.py": {
+      "bytes": 2543,
+      "sha256": "33f37fb6bf78abc5d740b68aa11c23e357252642d3fa5aa2a3cf4269b6b84d5b"
+    },
+    "game/model.py": {
+      "bytes": 7813,
+      "sha256": "3c18e47f7825642b27e9388c2a641512f1e036c366bff333cbda2edf3d611210"
+    },
+    "game/social.py": {
+      "bytes": 6984,
+      "sha256": "8db1a1ffcf8a154bd0704643664c49ffc6d9268c83e6f3d2de12c22404bcee4c"
+    },
+    "game/startup.py": {
+      "bytes": 4475,
+      "sha256": "3aaf17d55a32cba24f09e2ecca2b63e443e8a5b6b318b6bcd147bbba73801634"
+    },
+    "gameplay.py": {
+      "bytes": 8721,
+      "sha256": "c097034be96cdd027a6db4151e6dc25a0aaa01d61c68bda0bd84fb54a51f6dd0"
+    },
+    "gemini_backend.py": {
+      "bytes": 6865,
+      "sha256": "2f7079977d3abb25a18199360cbbb3ffa07ec23fae5e12029586dd1e19ad2e51"
+    },
+    "ollama_backend.py": {
+      "bytes": 11204,
+      "sha256": "13ba10c54b436e05cdd1dbcfadef8362d364861149fca7d799b0388ad6640cb2"
+    },
+    "playsession/__init__.py": {
+      "bytes": 125,
+      "sha256": "3614ebc35b97348ee48c88d1f3a0f0e683a991736a5b518f1303a3b5ba79d73b"
+    },
+    "playsession/base.py": {
+      "bytes": 14570,
+      "sha256": "8aabba2b51e26694d31a7455327422739a7cb6331f3c9b1a6e70e557cd69163d"
+    },
+    "playsession/checks.py": {
+      "bytes": 21979,
+      "sha256": "7efcd3afdda1eb752f5773237355e08868d701d4a7c4151b4e0704e9ae063ac1"
+    },
+    "playsession/choices.py": {
+      "bytes": 18983,
+      "sha256": "9626d03bafde706ee8b405864052a8fa5bd36484bdfda24a84a57c7910cb32f3"
+    },
+    "playsession/context.py": {
+      "bytes": 23145,
+      "sha256": "8eb2eee66f69d8f7c4076e2cead6dd75358e0dd0d57c723045d73b0b636fafe5"
+    },
+    "playsession/developer.py": {
+      "bytes": 20561,
+      "sha256": "959933bc65212c2b1e1f9f29cc565b7636a171a9e6bbe371ac4c134d7898f534"
+    },
+    "playsession/diagnostics.py": {
+      "bytes": 18613,
+      "sha256": "e35ea39f2041a0a2cb0c8dfa859a908089a6ba93f22b1293114a085978d955e6"
+    },
+    "playsession/dialogue.py": {
+      "bytes": 16485,
+      "sha256": "86cb0a8e6027cf1f058f89ac33c5216afd30f33b9030b7124b3425aee2e3294b"
+    },
+    "playsession/discovery.py": {
+      "bytes": 23895,
+      "sha256": "e8edf4485c12c078f817cd7d3f4245339c04e2ff91e7b930a60f22f43ef58647"
+    },
+    "playsession/navigation.py": {
+      "bytes": 14961,
+      "sha256": "96d018b75f314209e23c9f075f17c5c5cf4bf8d81b1b95117db89c8074e7d533"
+    },
+    "playsession/recommend.py": {
+      "bytes": 18200,
+      "sha256": "76884926683255694dc35770a86c8b5ad821e63ffd2ad02b082a2ca182bd3b7f"
+    },
+    "playsession/record.py": {
+      "bytes": 20481,
+      "sha256": "dc59c6bac8382599243c64b887e98d6a4487bee16066e8c2a6cbf53c281bb914"
+    },
+    "playsession/render.py": {
+      "bytes": 25281,
+      "sha256": "107f6092843b35161867ec2a11e0d0e2b8a0618784b8f422414876f3f6e37ed2"
+    },
+    "playsession/requests.py": {
+      "bytes": 24656,
+      "sha256": "2008f2f372a48ddcf35bed68c6c6e6ac0d42790a3dd5404f93c8face8afec721"
+    },
+    "playsession/routing.py": {
+      "bytes": 26223,
+      "sha256": "8211f77d50186927092e7ed2c36b1e0e2dfcbcc715c821b45e7ce62ba0d5d384"
+    },
+    "playsession/saving.py": {
+      "bytes": 25404,
+      "sha256": "430d9b96533cbb70d59677b28449e9b8c1ac521be45b3ad6294198879d9354d2"
+    },
+    "playsession/sending.py": {
+      "bytes": 17928,
+      "sha256": "62f9d3c9a7350a82e6b9a9e10788842c6027f842e6d61dd881c82536ce3a7a32"
+    },
+    "playsession/story.py": {
+      "bytes": 25444,
+      "sha256": "1d976202276188f62ff096faf4a65b04ba8e0c751000b586193f0cd175765402"
+    },
+    "state_projection.py": {
+      "bytes": 21044,
+      "sha256": "0e5d09fb8eff84c215b7c52a7ceefa034378abe251445d6f06b9f200fa1bd848"
+    },
+    "transaction_bindings.json": {
+      "bytes": 598,
+      "sha256": "16083341ec336a7103d4dac771683ef3cab6cc22e931f4a3458531163c241785"
+    }
+  },
+  "modified_kst": "2026-12-24 12:58"
+}

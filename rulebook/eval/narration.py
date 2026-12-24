@@ -167,7 +167,7 @@ class Sent(BaseException):          # 모델에 보내려던 메시지를 들고
 
 
 def prompt(api, number, path=None):    # 녹화 한 건으로 모델에 실제 보낼 메시지를 뽑아 출력 (모델 호출 없음, 원인 확인용)
-    from outputs._context import get_context
+    from play._context import get_context
     space = get_context().namespace
     original = space["run_generation"]
 

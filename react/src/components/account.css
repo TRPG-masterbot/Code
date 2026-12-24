@@ -1,4 +1,4 @@
-/* 로그인 창·메뉴의 계정 줄. 모든 이름은 acct- 로 시작 (style.css 전역 이름과 겹치지 않게) */
+/* 로그인 창·메뉴의 계정 줄. 모든 이름은 acct- 로 시작 (public/의 css 전역 이름과 겹치지 않게) */
 .acct-dialog { width: min(420px, calc(100vw - 28px)); }
 .acct-dialog h2 { margin: 0; }
 .acct-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }

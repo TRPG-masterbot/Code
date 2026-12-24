@@ -1,5 +1,5 @@
 # LLM·임베딩 호출 (v1.9 Ex01-a 호출 수 · Ex01-b embed · Ex06 ask · Ex11 chat)
-# 생성은 config.LLM에 따라 Gemini(상용) 또는 Ollama(로컬), 임베딩은 늘 Ollama
+# 생성은 base.LLM에 따라 Gemini(상용) 또는 Ollama(로컬), 임베딩은 늘 Ollama
 import getpass, os, threading, time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
@@ -69,11 +69,11 @@ def local(texts):                   # sentence-transformers 모델로 임베딩 
 
 
 def login():                        # Gemini API 키 준비: 환경 변수에 없으면 한 번 물어봄 (main 스레드에서만, 화면·파일에 안 남음)
-    if config.LLM != "gemini" or os.environ.get(config.KEY_NAME):
+    if base.LLM != "gemini" or os.environ.get(base.GEMINI_KEY):
         return
     if threading.current_thread() is not threading.main_thread():
-        raise RuntimeError(f"Gemini API 키가 없어요: 먼저 llm.login()을 실행하거나 환경 변수 {config.KEY_NAME}를 넣어 주세요")
-    os.environ[config.KEY_NAME] = getpass.getpass("Gemini API 키: ")
+        raise RuntimeError(f"Gemini API 키가 없어요: 먼저 llm.login()을 실행하거나 환경 변수 {base.GEMINI_KEY}를 넣어 주세요")
+    os.environ[base.GEMINI_KEY] = getpass.getpass("Gemini API 키: ")
 
 
 def server(messages, limit):        # 로컬 Ollama 한 번 → (답 글, 입력 토큰, 출력 토큰)
@@ -97,11 +97,11 @@ def server(messages, limit):        # 로컬 Ollama 한 번 → (답 글, 입력
 
 def gemini(messages, limit):        # Gemini 한 번 → (답 글, 입력 토큰, 출력 토큰): 429·5xx면 쉬었다가 다시
     login()
-    body = {"model": config.GEMINI_MODEL, "messages": messages, "temperature": 0,
+    body = {"model": base.GEMINI_MODEL, "messages": messages, "temperature": 0,
             "max_tokens": max(limit or 0, config.OUT_MIN), "reasoning_effort": config.THINK}
-    head = {"Authorization": f"Bearer {os.environ[config.KEY_NAME]}"}
+    head = {"Authorization": f"Bearer {os.environ[base.GEMINI_KEY]}"}
     for wait in [1, 2, 4, 8, 16, 0]:
-        res = session.post(config.GEMINI_URL, headers=head, json=body, timeout=120)
+        res = session.post(base.GEMINI_URL, headers=head, json=body, timeout=120)
         if res.status_code not in (429, 500, 502, 503) or wait == 0:
             break
         time.sleep(wait)
@@ -118,7 +118,7 @@ def gemini(messages, limit):        # Gemini 한 번 → (답 글, 입력 토큰
 
 
 def post(messages, name, limit=None, stage=None):   # LLM 호출 한 번 (번역·선택·검증·재시도 공통): 메시지 → 답 글 (stage: 토큰 셀 단계 이름)
-    if config.LLM == "gemini":
+    if base.LLM == "gemini":
         text, tin, tout = gemini(messages, limit)
     else:
         text, tin, tout = server(messages, limit)
